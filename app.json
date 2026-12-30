@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "TradeView Pro",
+    "slug": "tradeview-pro",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0E14",
+    "splash": {
+      "backgroundColor": "#0B0E14",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.tradeviewpro.ios",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSUserTrackingUsageDescription": "TradeView Pro does not track you across other apps.",
+        "UIBackgroundModes": ["remote-notification", "fetch"]
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#2962FF"
+        }
+      ]
+    ],
+    "extra": {
+      "appEnv": "production"
+    }
+  }
+}
