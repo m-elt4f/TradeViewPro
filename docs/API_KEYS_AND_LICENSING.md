@@ -29,4 +29,6 @@ Price-bin profiles approximate volume by spreading each bar across touched bins.
 
 Use `node scripts/check-markets.mjs --all` on a permitted network with Node 22 or later. The script reads the two bulk feeds, checks all subscription acknowledgements, waits for valid trades, exercises every underlying BTC/USD REST interval, checks recent trades and fetches one-minute history for each venue product. It does not store market data or send credentials. Swift tests cover calendar boundaries, missing seconds, invalid input, fallback and venue isolation without requiring exchange connectivity.
 
+For a second independent check run `node scripts/check-live-intervals.mjs`. It loads BTC/USD history for each interval and applies public executions from two successive WebSocket sessions per venue. It checks the updated close, range, volume and UTC bucket for each interval. This is a feed check. The Swift tests exercise the native aggregation, duplicate suppression and fallback paths.
+
 The app bundles 17 token designs from [Web3Icons](https://github.com/0xa3k5/web3icons) 4.1.1. The [license](../ApexTrade/Web3Icons-License.txt) is included in the app bundle.
