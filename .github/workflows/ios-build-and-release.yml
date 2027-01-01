@@ -23,7 +23,7 @@ env:
   PROJECT: ApexTrade.xcodeproj
   CONFIGURATION: Release
   ARCHIVE_PATH: ${{ github.workspace }}/build/ApexTrade.xcarchive
-  IPA_PATH: ${{ github.workspace }}/build/ApexTrade-unsigned.ipa
+  IPA_PATH: ${{ github.workspace }}/build/TradeWorld-v1.0-Beta3.ipa
   BUILD_LOG: ${{ github.workspace }}/build/xcodebuild.log
 
 jobs:
@@ -156,7 +156,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ApexTrade-unsigned-ipa
+          name: TradeWorld-unsigned-ipa
           path: ${{ env.IPA_PATH }}
           if-no-files-found: error
           retention-days: 7
@@ -178,7 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="ios-unsigned-build-${GITHUB_RUN_NUMBER}"
-          TITLE="ApexTrade unsigned IPA — build ${GITHUB_RUN_NUMBER}"
+          TITLE="Trade World unsigned IPA — build ${GITHUB_RUN_NUMBER}"
           NOTES="$RUNNER_TEMP/release-notes.md"
           cat > "$NOTES" <<EOF
           Automatically built from commit \`${GITHUB_SHA}\`.

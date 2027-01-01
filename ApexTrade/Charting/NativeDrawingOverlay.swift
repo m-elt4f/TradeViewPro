@@ -4,6 +4,64 @@ extension DrawingToolType {
     var free: Bool { self == .freehand || self == .brush || self == .highlight }
 }
 
+extension DrawingObject {
+    func hit(_ p: CGPoint, frame f: ChartFrame) -> Bool {
+        let points = anchors.map(f.point)
+        guard let a = points.first, points.count >= type.requiredAnchorCount else { return false }
+        let b = points.count > 1 ? points[1] : a
+        let c = points.count > 2 ? points[2] : b
+        func near(_ x: CGPoint,_ y: CGPoint, ray: Bool = false, extended: Bool = false) -> Bool {
+            let dx = y.x-x.x, dy = y.y-x.y
+            var t = ((p.x-x.x)*dx+(p.y-x.y)*dy)/max(0.001,dx*dx+dy*dy)
+            if !extended { t = max(0,t) }
+            if !extended && !ray { t = min(1,t) }
+            return hypot(p.x-x.x-t*dx,p.y-x.y-t*dy) < 13
+        }
+        if points.contains(where:{ hypot($0.x-p.x,$0.y-p.y) < 12 }) { return true }
+        switch type {
+        case .horizontalLine: return abs(p.y-a.y) < 13
+        case .verticalLine: return abs(p.x-a.x) < 13
+        case .textAnnotation: return abs(p.y-a.y) < 16 && (a.x-12...a.x+max(35,CGFloat(text.count)*7)).contains(p.x)
+        case .rectangle,.supportResistanceZone,.longPosition,.shortPosition:
+            let left = type == .supportResistanceZone ? 0 : min(a.x,b.x,c.x)
+            let right = type == .supportResistanceZone ? f.width : max(a.x,b.x,c.x,points.count == 3 ? a.x+45 : a.x)
+            return (left-9...right+9).contains(p.x) && (min(a.y,b.y,c.y)-9...max(a.y,b.y,c.y)+9).contains(p.y)
+        case .fibTime: return [0,1,2,3,5,8,13,21,34,55,89].contains { abs(a.x+CGFloat($0)*(b.x-a.x)-p.x)<12 }
+        case .parallelChannel: return near(a,b) || near(c,CGPoint(x:c.x+b.x-a.x,y:c.y+b.y-a.y))
+        case .fibRetracement,.fibExtension,.fibChannel:
+            for ratio in Self.ratios {
+                if type == .fibChannel {
+                    let d = Self.channelOffset(a,b,c)*ratio
+                    if near(CGPoint(x:a.x,y:a.y+d),CGPoint(x:b.x,y:b.y+d)) { return true }
+                } else {
+                    let y = type == .fibExtension ? c.y+(b.y-a.y)*ratio : b.y+(a.y-b.y)*ratio
+                    if p.x >= min(a.x,b.x)-10 && abs(y-p.y)<10 { return true }
+                }
+            }
+            return false
+        case .freehand,.highlight,.brush:
+            for i in 1..<points.count where near(points[i-1],points[i]) { return true }
+            return false
+        default: return near(a,b,ray:type == .ray,extended:type == .extended)
+        }
+    }
+
+    static let ratios: [CGFloat] = [0,0.236,0.382,0.5,0.618,0.786,1,1.272,1.618]
+    static func channelOffset(_ a: CGPoint,_ b: CGPoint,_ c: CGPoint) -> CGFloat {
+        guard abs(b.x-a.x)>0.01 else { return c.y-a.y }
+        return c.y-a.y-(c.x-a.x)*(b.y-a.y)/(b.x-a.x)
+    }
+
+    func translated(dx: CGFloat, dy: CGFloat, frame: ChartFrame) -> [DrawingAnchor] {
+        anchors.map { a in
+            var next = a
+            next.time = frame.timestamp(frame.coordinate(a.time)+dx/frame.dx)
+            next.price = frame.price(frame.y(a.price)+dy)
+            return next
+        }
+    }
+}
+
 extension GraphicsContext {
     func paint(_ object: DrawingObject, in f: ChartFrame, selected: Bool) {
         let points = object.anchors.map { f.point($0) }
@@ -12,6 +70,10 @@ extension GraphicsContext {
         let c = points.count >= 3 ? points[2] : b
         let color = Color(hex:object.colorHex).opacity(object.opacity)
         let w = object.lineWidth
+        let dash = object.inkStyle?.dash ?? []
+        func line(_ p: CGPoint,_ q: CGPoint,_ tint: Color,_ width: CGFloat) {
+            self.line(p,q,tint,width,dash:dash)
+        }
         let rect = CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(b.x-a.x),height:abs(b.y-a.y))
         switch object.type {
         case .horizontalLine: line(CGPoint(x:0,y:a.y),CGPoint(x:f.width,y:a.y),color,w)
@@ -20,7 +82,7 @@ extension GraphicsContext {
             var box = rect
             if object.type == .supportResistanceZone { box.origin.x = 0; box.size.width = f.width }
             fill(Path(box),with:.color(color.opacity(0.16)))
-            stroke(Path(box),with:.color(color),lineWidth:w)
+            stroke(Path(box),with:.color(color),style:StrokeStyle(lineWidth:w,dash:dash))
         case .longPosition, .shortPosition:
             let sign = object.type == .longPosition ? 1.0 : -1.0
             let entry = object.anchors[0].price
@@ -33,14 +95,14 @@ extension GraphicsContext {
             line(a,CGPoint(x:right,y:a.y),color,w)
             note(risk > 0 && profit > 0 ? String(format:"R/R %.2f",profit/risk) : "Check stop & target",x:a.x,y:a.y-8,color:color)
         case .fibRetracement, .fibExtension, .fibChannel:
-            for ratio in [0.0,0.236,0.382,0.5,0.618,0.786,1,1.272,1.618] {
+            for ratio in DrawingObject.ratios {
                 if object.type == .fibChannel {
-                    let offset = (c.y-a.y) * ratio
+                    let offset = DrawingObject.channelOffset(a,b,c)*ratio
                     line(CGPoint(x:a.x,y:a.y+offset),CGPoint(x:b.x,y:b.y+offset),color,w)
                 } else {
                     let y = object.type == .fibExtension ? c.y+(b.y-a.y)*ratio : b.y+(a.y-b.y)*ratio
                     line(CGPoint(x:rect.minX,y:y),CGPoint(x:f.width,y:y),color,w)
-                    note(String(format:"%.3f",ratio),x:rect.minX,y:y-7,color:color)
+                    note(String(format:"%.3f",ratio),x:max(2,rect.minX),y:y-7,color:color)
                 }
             }
         case .fibTime:
@@ -48,13 +110,13 @@ extension GraphicsContext {
                 let x = a.x+Double(n)*(b.x-a.x)
                 line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.bottom),color,w)
             }
-        case .textAnnotation: note(object.text,x:a.x,y:a.y,color:color)
+        case .textAnnotation: note(object.text,x:a.x,y:max(7,min(f.bottom-7,a.y)),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
         case .priceRange:
             line(a,b,color,w)
             note(String(format:"%+.4f · %.1fh",object.anchors[1].price-object.anchors[0].price,
                         abs(object.anchors[1].time-object.anchors[0].time)/3600),x:a.x,y:a.y-8,color:color)
         case .ray, .extended:
-            let factor = 2 * (f.width+f.bottom)/max(0.01,hypot(b.x-a.x,b.y-a.y))
+            let factor = 2 * (f.width+f.bottom+abs(a.x)+abs(a.y)+abs(b.x)+abs(b.y))/max(0.01,hypot(b.x-a.x,b.y-a.y))
             let dx = (b.x-a.x)*factor, dy = (b.y-a.y)*factor
             line(object.type == .ray ? a : CGPoint(x:a.x-dx,y:a.y-dy),CGPoint(x:b.x+dx,y:b.y+dy),color,w)
         case .parallelChannel:
@@ -67,11 +129,12 @@ extension GraphicsContext {
             var shape = Path()
             shape.addLines(points)
             let weight = object.type == .highlight ? 12.0 : (object.type == .brush ? 3 : 1)
-            stroke(shape,with:.color(color.opacity(object.type == .highlight ? 0.32 : 1)),style:StrokeStyle(lineWidth:w*weight,lineCap:.round,lineJoin:.round))
+            stroke(shape,with:.color(color.opacity(object.type == .highlight ? 0.32 : 1)),style:StrokeStyle(lineWidth:w*weight,lineCap:.round,lineJoin:.round,dash:dash))
         case .trendLine: line(a,b,color,w)
         }
         if selected && !object.isLocked {
             for p in points where !object.type.free || p == a || p == points.last {
+                fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.white))
                 fill(Path(ellipseIn:CGRect(x:p.x-4,y:p.y-4,width:8,height:8)),with:.color(color))
             }
         }

@@ -1,5 +1,9 @@
 import SwiftUI
 
+@Observable private final class ChartViewport {
+    var value = Viewport()
+}
+
 struct ChartScreenView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.colorScheme) private var colorScheme
@@ -7,7 +11,7 @@ struct ChartScreenView: View {
     @State private var showDrawingTools = false
     @State private var showSymbolPicker = false
     @AppStorage("patterns") private var showPatterns = false
-    @State private var viewport = Viewport()
+    @State private var viewport = ChartViewport()
     @State private var spread = false
     @State private var showFlow = false
     @State private var showOptions = false
@@ -33,6 +37,10 @@ struct ChartScreenView: View {
                 if !isFullscreen {
                     headerCard
                     if vertical != .compact { timeframeBar }
+                }
+
+                if env.layoutMode == .single && !isFullscreen && vertical != .compact {
+                    QuickDrawingBar { showDrawingTools = true }.padding(.horizontal,12)
                 }
 
                 // Main Chart Card with Drawing Overlay
@@ -104,7 +112,7 @@ struct ChartScreenView: View {
             .sheet(isPresented:$spread) { SpreadView(primary:env.selectedSymbol,bars:env.candles,timeframe:env.timeframe) }
             .sheet(isPresented:$showFlow) {
                 let data = source
-                let frame = ChartFrame(data,viewport,CGSize(width:400,height:600),scale,oscillator:false)
+                let frame = ChartFrame(data,viewport.value,CGSize(width:400,height:600),scale,oscillator:false)
                 FlowView(visible:Array(frame.rows))
             }
             .sheet(isPresented:$showOptions) { options }
@@ -222,7 +230,7 @@ struct ChartScreenView: View {
     }
 
     private func reset() {
-        replay = nil; playing = false; multiple = 1; ticks = 0; export = nil; viewport = Viewport()
+        replay = nil; playing = false; multiple = 1; ticks = 0; export = nil; viewport.value = Viewport()
     }
 
     private var source: [Candle] {
@@ -243,7 +251,7 @@ struct ChartScreenView: View {
         let rows = ChartTransformations.display(source,type:env.chartType,box:box)
         let studies = replay == nil && ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
         return NativeChart(data:rows,outputs:studies,type:env.chartType,precision:env.selectedSymbol.pricePrecision,
-                           view:$viewport,editable:true,findings:showPatterns && replay == nil && ticks == 0 && multiple == 1 ? env.findings : [])
+                           view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,findings:showPatterns && replay == nil && ticks == 0 && multiple == 1 ? env.findings : [])
             .overlay {
                 if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
             }

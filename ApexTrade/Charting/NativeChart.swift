@@ -2,27 +2,53 @@ import SwiftUI
 
 struct Viewport: Equatable {
     var bars = 68.0
-    var offset = 0
+    var offset = 0.0
+    var right: Date?
+    var cursorPrice: Double?
+
+    func position(_ data: [Candle]) -> Double {
+        guard let right, offset > 0, !data.isEmpty else { return offset }
+        let i = ChartFrame.lowerBound(data,right.timeIntervalSince1970)
+        return max(0,Double(data.count-1-i) + offset.truncatingRemainder(dividingBy:1))
+    }
+
+    mutating func pan(_ proposed: Double, data: [Candle]) {
+        offset = min(max(0,Double(data.count)-bars),max(0,proposed))
+        right = offset > 0 && !data.isEmpty ? data[data.count-1-Int(offset)].timestamp : nil
+        cursor = nil
+    }
+
+    mutating func zoom(_ factor: Double, from start: Double, to end: Double, data: [Candle]) {
+        let old = min(bars,Double(data.count))
+        let anchor = position(data) + old*(1-start)
+        bars = max(8,min(1600,Double(data.count),old/max(0.01,factor)))
+        pan(anchor-bars*(1-end),data:data)
+    }
     var vertical = 1.0
     var cursor: Date?
 }
 
 struct ChartFrame {
+    let data: [Candle]
+    let origin: Double
     let rows: ArraySlice<Candle>
     let width, height, dx, bottom: CGFloat
     let low, span, base: Double
     let scale: String
 
     init(_ data: [Candle], _ view: Viewport, _ size: CGSize, _ mode: String, oscillator: Bool) {
-        let end = max(min(1,data.count), data.count - min(view.offset, max(0,data.count-8)))
-        let slice = data.prefix(end).suffix(Int(view.bars))
+        self.data = data
+        let visible = min(Double(data.count),max(1,view.bars))
+        let edge = Double(data.count) - min(max(0,Double(data.count)-visible),view.position(data))
+        origin = max(0,edge-visible)
+        let slice = data[Int(origin)..<min(data.count,Int(ceil(edge)))]
         rows = slice
         width = max(1, size.width - (size.width > 240 ? 70 : 6))
         height = max(1, size.height - 22)
         bottom = max(4, height * (oscillator ? 0.74 : 1))
-        dx = width / Double(max(1,slice.count))
-        let minP = slice.map(\.low).min() ?? 0
-        let maxP = slice.map(\.high).max() ?? 1
+        dx = width / max(1,visible)
+        var minP = slice.first?.low ?? 0, maxP = slice.first?.high ?? 1
+        for bar in slice { minP = min(minP,bar.low); maxP = max(maxP,bar.high) }
         let useLog = mode == "Log" && minP > 0
         scale = useLog ? "Log" : (mode == "Log" ? "Linear" : mode)
         let a = useLog ? log(minP) : minP
@@ -33,7 +59,7 @@ struct ChartFrame {
         low = (a+b-range)/2
     }
 
-    func x(_ index: Int) -> CGFloat { (Double(index - rows.startIndex) + 0.5) * dx }
+    func x(_ index: Int) -> CGFloat { (Double(index) - origin + 0.5) * dx }
     func y(_ price: Double) -> CGFloat {
         let value = scale == "Log" ? log(max(1e-20,price)) : price
         return bottom * (1 - (value - low)/span)
@@ -42,24 +68,37 @@ struct ChartFrame {
         let value = low + (1-y/bottom) * span
         return scale == "Log" ? exp(value) : value
     }
-    func index(_ time: Double) -> Int {
-        var a = rows.startIndex, b = rows.endIndex
+    static func lowerBound(_ data: [Candle], _ time: Double) -> Int {
+        var a = 0, b = data.count
         while a < b {
             let m = (a+b)/2
-            if rows[m].timestamp.timeIntervalSince1970 < time { a = m+1 } else { b = m }
+            if data[m].timestamp.timeIntervalSince1970 < time { a = m+1 } else { b = m }
         }
-        if a == rows.startIndex, let first = rows.first, first.timestamp.timeIntervalSince1970 > time { return a-1 }
         return a
     }
+    func index(_ time: Double) -> Int { Self.lowerBound(data,time) }
+    func coordinate(_ time: Double) -> Double {
+        guard data.count >= 2 else { return 0 }
+        let b = max(1,min(data.count-1,index(time)))
+        let left = data[b-1].timestamp.timeIntervalSince1970
+        let seconds = max(0.001,data[b].timestamp.timeIntervalSince1970-left)
+        return Double(b-1)+(time-left)/seconds
+    }
+    func timestamp(_ coordinate: Double) -> Double {
+        guard data.count >= 2 else { return data.first?.timestamp.timeIntervalSince1970 ?? 0 }
+        let i = min(data.count-2,max(0,Int(floor(coordinate))))
+        let a = data[i].timestamp
+        return a.timeIntervalSince1970 + data[i+1].timestamp.timeIntervalSince(a)*(coordinate-Double(i))
+    }
     func anchor(_ p: CGPoint, magnet: Bool) -> DrawingAnchor {
-        let i = min(rows.endIndex-1,max(rows.startIndex,rows.startIndex + Int(p.x/dx)))
+        let i = min(rows.endIndex-1,max(rows.startIndex,Int(origin + p.x/dx)))
         let c = rows[i]
-        let amount = price(p.y)
+        let amount = price(min(bottom,max(0,p.y)))
         let snapped = [c.open,c.close,c.low,c.high].min { abs($0-amount) < abs($1-amount) }
-        return DrawingAnchor(time:c.timestamp.timeIntervalSince1970, price:magnet ? snapped ?? amount : amount,
+        return DrawingAnchor(time:magnet ? c.timestamp.timeIntervalSince1970 : timestamp(origin+p.x/dx-0.5), price:magnet ? snapped ?? amount : amount,
                              normalizedX:p.x/width,normalizedY:p.y/bottom)
     }
-    func point(_ a: DrawingAnchor) -> CGPoint { CGPoint(x:x(index(a.time)),y:y(a.price)) }
+    func point(_ a: DrawingAnchor) -> CGPoint { CGPoint(x:(coordinate(a.time)-origin+0.5)*dx,y:y(a.price)) }
 }
 
 extension GraphicsContext {
@@ -86,7 +125,12 @@ struct NativeChart: View {
     @State private var start: Viewport?
     @State private var moving: Int?
     @State private var draft: [DrawingAnchor] = []
-    @State private var original: [DrawingObject]?
+    @State private var original: DrawingObject?
+    @State private var working: DrawingObject?
+    @State private var preview: DrawingAnchor?
+    @State private var touch = CGPoint.zero
+    @State private var axis = false
+    @State private var drawingStroke = false
     @AppStorage("chart.scale") private var scale = "Linear"
     @AppStorage("chart.up") private var up = "#13BB94"
     @AppStorage("chart.down") private var down = "#F43F5E"
@@ -100,73 +144,160 @@ struct NativeChart: View {
             Canvas { context, size in
                 guard !frame.rows.isEmpty else { return }
                 render(&context, frame)
-                for item in drawings { context.paint(item, in:frame, selected:item.id == selected) }
-                for a in draft {
-                    let p = frame.point(a)
-                    context.fill(Path(ellipseIn:CGRect(x:p.x-4,y:p.y-4,width:8,height:8)), with:.color(.cyan))
+                var layer = context
+                layer.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
+                for item in drawings {
+                    let actual = working?.id == item.id ? working ?? item : item
+                    layer.paint(actual,in:frame,selected:item.id == selected)
+                }
+                if editable, let tool = env.activeDrawingTool {
+                    var anchors = draft
+                    if let preview { anchors.append(preview) }
+                    if anchors.count > 1 {
+                        let kind: DrawingToolType = anchors.count < tool.requiredAnchorCount ? .trendLine : tool
+                        layer.paint(make(kind,anchors),in:frame,selected:true)
+                    } else if let first = anchors.first {
+                        let p = frame.point(first)
+                        layer.fill(Path(ellipseIn:CGRect(x:p.x-5,y:p.y-5,width:10,height:10)),with:.color(.cyan))
+                        if tool.requiredAnchorCount == 1 { layer.paint(make(tool,anchors),in:frame,selected:true) }
+                    }
                 }
             }
-            .contentShape(Rectangle())
-            .gesture(drag(frame))
-            .simultaneousGesture(MagnifyGesture().onChanged { value in
-                let initial = start ?? view
-                start = initial
-                view.bars = max(8,min(1600, initial.bars / value.magnification))
-            }.onEnded { _ in start = nil })
-            .onTapGesture(count:2) { view = Viewport() }
-            .onChange(of: env.activeDrawingTool) { draft = [] }
+            .overlay { ChartTouch { handle($0,frame) } }
+            .overlay(alignment:.topTrailing) {
+                if editable && (env.activeDrawingTool != nil || selected != nil) {
+                    Button {
+                        env.activeDrawingTool = nil; env.selectedDrawingID = nil; draft = []; clearGesture()
+                    } label: { Image(systemName:"xmark.circle.fill").padding(10).background(.regularMaterial,in:Circle()) }
+                    .accessibilityLabel("Cancel drawing").padding(5)
+                }
+            }
+            .onChange(of: env.activeDrawingTool) { draft = []; clearGesture() }
+            .onChange(of: geo.size) { clearGesture() }
             .sensoryFeedback(.selection, trigger: view.cursor)
-            .accessibilityElement(children: .ignore)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("chart.plot")
             .accessibilityLabel("Price chart")
             .accessibilityValue(frame.rows.last.map { PriceFormatter.format($0.close,precision:precision) } ?? "No data")
         }
         .clipped()
     }
 
-    private func drag(_ f: ChartFrame) -> some Gesture {
-        DragGesture(minimumDistance:0).onChanged { v in
-            guard !f.rows.isEmpty else { return }
-            if start == nil {
-                start = view
-                if editable, let item = env.drawings.first(where: { $0.id == env.selectedDrawingID && !$0.isLocked && $0.hidden != true }) {
-                    moving = item.anchors.indices.min { distance(f.point(item.anchors[$0]),v.startLocation) < distance(f.point(item.anchors[$1]),v.startLocation) }
-                    if let moving, distance(f.point(item.anchors[moving]), v.startLocation) > 28 { self.moving = nil }
-                    if moving != nil { original = env.drawings }
-                }
+    private func make(_ type: DrawingToolType,_ anchors: [DrawingAnchor]) -> DrawingObject {
+        DrawingObject(symbolID:env.selectedSymbol.id,type:type,anchors:anchors,
+                      colorHex:env.penColor,lineWidth:env.penWidth,opacity:env.penOpacity,
+                      text:env.penText,inkStyle:env.penStyle)
+    }
+
+    private func clearGesture() {
+        if drawingStroke { draft = [] }
+        drawingStroke = false; start = nil; moving = nil; original = nil; working = nil; preview = nil
+    }
+
+    private func hit(_ p: CGPoint,_ f: ChartFrame) -> DrawingObject? {
+        guard editable else { return nil }
+        return env.drawings.reversed().first {
+            $0.symbolID == env.selectedSymbol.id && $0.hidden != true && $0.hit(p,frame:f)
+        }
+    }
+
+    private func place(_ tool: DrawingToolType,_ p: CGPoint,_ f: ChartFrame) {
+        if !tool.free { draft.append(f.anchor(p,magnet:magnet)) }
+        guard draft.count >= tool.requiredAnchorCount else { return }
+        let object = make(tool,draft)
+        env.editDrawings { $0.append(object) }
+        env.selectDrawing(object)
+        draft = []
+    }
+
+    private func handle(_ action: ChartInput,_ f: ChartFrame) -> Bool {
+        guard !f.rows.isEmpty else { clearGesture(); return false }
+        let tool = editable ? env.activeDrawingTool : nil
+        switch action {
+        case .cancel: clearGesture()
+        case .reset: clearGesture(); draft = []; view = Viewport()
+        case .inspect(let p):
+            if tool == nil {
+                let i = min(f.rows.endIndex-1,max(f.rows.startIndex,Int(f.origin+p.x/f.dx)))
+                view.cursor = data[i].timestamp
+                view.cursorPrice = f.price(min(f.bottom,max(0,p.y)))
             }
-            if editable, let tool = env.activeDrawingTool {
-                if tool.free { draft.append(f.anchor(v.location,magnet:false)) }
-            } else if let moving, let i = env.drawings.firstIndex(where: { $0.id == env.selectedDrawingID }),
-                      env.drawings[i].anchors.indices.contains(moving) {
-                env.drawings[i].anchors[moving] = f.anchor(v.location,magnet:magnet)
-            } else if let start {
-                if v.startLocation.x > f.width {
-                    view.vertical = max(0.25,min(5,start.vertical * exp(-v.translation.height/140)))
-                } else if abs(v.translation.width) > 7 && start.cursor == nil {
-                    view.offset = max(0,min(data.count-8,start.offset + Int(v.translation.width/f.dx)))
-                    view.cursor = nil
+        case .tap(let p):
+            view.cursor = nil
+            guard p.x <= f.width, p.y <= f.bottom else { return false }
+            if let tool {
+                if !tool.free { place(tool,p,f) }
+            } else if let item = hit(p,f) { env.selectDrawing(item) }
+            else if editable { env.selectedDrawingID = nil }
+        case .zoom(let p,let factor):
+            if start == nil { start = view; touch = p }
+            if var v = start {
+                v.zoom(factor,from:min(1,max(0,touch.x/f.width)),to:min(1,max(0,p.x/f.width)),data:data)
+                view = v
+            }
+        case .coast(let delta):
+            let old = view.position(data)
+            view.pan(old+delta/f.dx,data:data)
+            return abs(view.offset-old) > 0.00001
+        case .start(let p):
+            touch = p; start = view; axis = p.x > f.width
+            view.cursor = nil
+            if axis { return false }
+            if let tool {
+                if tool.free || (draft.isEmpty && tool.requiredAnchorCount >= 2) {
+                    drawingStroke = true
+                    draft = [f.anchor(p,magnet:magnet && !tool.free)]
+                }
+                return false
+            }
+            if editable, let selected = env.drawings.first(where:{
+                $0.id == env.selectedDrawingID && $0.hidden != true && !$0.isLocked && $0.symbolID == env.selectedSymbol.id
+            }) {
+                var closest = 24.0
+                for i in selected.anchors.indices where !selected.type.free || i == 0 || i == selected.anchors.count-1 {
+                    let d = distance(f.point(selected.anchors[i]),p)
+                    if d < closest { moving = i; closest = d }
+                }
+                if moving != nil { original = selected; return false }
+            }
+            if let item = hit(p,f), !item.isLocked {
+                original = item; env.selectDrawing(item)
+                return false
+            }
+            return true
+        case .move(let p), .finish(let p):
+            guard let initial = start else { return false }
+            let end: Bool
+            if case .finish = action { end = true } else { end = false }
+            defer { if end { clearGesture() } }
+            if axis {
+                view.vertical = max(0.25,min(6,initial.vertical * exp((touch.y-p.y)/150)))
+            } else if let tool {
+                let clamped = CGPoint(x:min(f.width,max(0,p.x)),y:min(f.bottom,max(0,p.y)))
+                if tool.free {
+                    if let last = draft.last, distance(f.point(last),clamped) > 2 { draft.append(f.anchor(clamped,magnet:false)) }
+                } else { preview = f.anchor(clamped,magnet:magnet) }
+                if end {
+                    place(tool,clamped,f)
+                    if !tool.free { drawingStroke = false }
+                }
+            } else if var item = original {
+                if let moving {
+                    item.anchors[moving] = f.anchor(p,magnet:magnet)
                 } else {
-                    view.cursor = Date(timeIntervalSince1970:f.anchor(v.location,magnet:false).time)
+                    item.anchors = item.translated(dx:p.x-touch.x,dy:p.y-touch.y,frame:f)
                 }
-            }
-        }.onEnded { v in
-            defer { start = nil; moving = nil; original = nil }
-            guard !f.rows.isEmpty else { return }
-            if editable, let tool = env.activeDrawingTool {
-                if !tool.free { draft.append(f.anchor(v.location,magnet:magnet)) }
-                guard draft.count >= tool.requiredAnchorCount else { return }
-                let item = DrawingObject(symbolID:env.selectedSymbol.id,type:tool,anchors:draft,
-                                         colorHex:env.penColor,lineWidth:env.penWidth,text:env.penText)
-                env.editDrawings { $0.append(item) }
-                env.selectedDrawingID = item.id
-                env.activeDrawingTool = nil
-                draft = []
-            } else if let original {
-                env.recordDrawingChange(original)
-            } else if start?.cursor != nil && distance(v.startLocation,v.location) < 4 {
-                view.cursor = nil
+                if end {
+                    item.updatedAt = Date()
+                    env.editDrawings { items in
+                        if let i = items.firstIndex(where:{ $0.id == item.id && !$0.isLocked }) { items[i] = item }
+                    }
+                } else { working = item }
+            } else {
+                view.pan(initial.position(data)+(p.x-touch.x)/f.dx,data:data)
             }
         }
+        return false
     }
 
     private func distance(_ p: CGPoint, _ q: CGPoint) -> Double { hypot(p.x-q.x,p.y-q.y) }
@@ -183,12 +314,12 @@ struct NativeChart: View {
             let label = f.scale == "Percent" && f.base != 0 ? PriceFormatter.signedPercent((p/f.base-1)*100) : PriceFormatter.format(p,precision:precision)
             g.note(label,x:f.width+4,y:y)
         }
-        let maxVolume = f.rows.map(\.volume).max() ?? 0
+        let maxVolume = f.rows.reduce(0.0) { max($0,$1.volume) }
         var plot = g
         plot.clip(to:Path(CGRect(x:0,y:0,width:f.width,height:f.bottom)))
         var previous: CGPoint?
         for i in f.rows.indices {
-            let c = f.rows[i], x = f.x(i), y = f.y(c.close), o = f.y(c.open)
+            let c = f.rows[i], x = f.x(i), y = f.y(view.cursorPrice ?? c.close), o = f.y(c.open)
             let color = c.isBullish ? green : red
             let ratio = maxVolume > 0 ? c.volume/maxVolume : 0
             let w = max(0.6, f.dx * (type == .volume ? 0.2 + 0.78 * sqrt(ratio) : 0.72))
@@ -283,8 +414,16 @@ struct NativeChart: View {
                 let c = f.rows[i], x = f.x(i), y = f.y(c.close)
                 g.line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.height),.secondary,1,dash:[3,3])
                 g.line(CGPoint(x:0,y:y),CGPoint(x:f.width,y:y),.secondary,1,dash:[3,3])
-                let label = c.timestamp.formatted(date:.abbreviated,time:.shortened) + "  " + PriceFormatter.format(c.close,precision:precision)
-                g.note(label,x:6,y:14,color:.primary)
+                if f.width > 185 {
+                    let values = [c.open,c.high,c.low,c.close].map { PriceFormatter.format($0,precision:precision) }
+                    let stamp = c.timestamp.formatted(date:.abbreviated,time:.standard)
+                    let price = PriceFormatter.format(view.cursorPrice ?? c.close,precision:precision)
+                    let top: CGFloat = y < 68 ? max(0,f.bottom-56) : 0
+                    g.fill(Path(roundedRect:CGRect(x:3,y:top,width:f.width-6,height:54),cornerRadius:9),with:.color(.black.opacity(0.8)))
+                    g.note(stamp+" · "+price,x:10,y:top+10,color:.white)
+                    g.note("O "+values[0]+"   H "+values[1],x:10,y:top+27,color:.white)
+                    g.note("L "+values[2]+"   C "+values[3],x:10,y:top+43,color:.white)
+                }
             }
         }
     }

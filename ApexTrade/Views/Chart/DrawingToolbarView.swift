@@ -1,5 +1,75 @@
 import SwiftUI
 
+enum DrawingGroup: String, CaseIterable {
+    case trend = "Trend lines", levels = "Support & resistance", fib = "Fibonacci", shapes = "Shapes"
+    case annotations = "Annotations", measures = "Measurements", positions = "Long & short positions"
+    var tools: [DrawingToolType] {
+        switch self {
+        case .trend: return [.trendLine,.ray,.extended,.parallelChannel]
+        case .levels: return [.horizontalLine,.verticalLine,.supportResistanceZone]
+        case .fib: return [.fibRetracement,.fibExtension,.fibChannel,.fibTime]
+        case .shapes: return [.rectangle,.freehand,.brush,.highlight]
+        case .annotations: return [.textAnnotation,.arrow]
+        case .measures: return [.priceRange]
+        case .positions: return [.longPosition,.shortPosition]
+        }
+    }
+}
+
+struct QuickDrawingBar: View {
+    @Environment(AppEnvironment.self) private var env
+    @AppStorage("drawing.favorites") var favorites = "Trend Line|Horizontal Line|Rectangle"
+    @AppStorage("drawing.snap") var magnet = false
+    let edit: () -> Void
+
+    var body: some View {
+        ScrollView(.horizontal,showsIndicators:false) {
+            HStack(spacing:14) {
+                if let id = env.selectedDrawingID, let item = env.drawings.first(where:{ $0.id == id }) {
+                    Button("Edit",systemImage:"slider.horizontal.3",action:edit)
+                    Button(item.isLocked ? "Unlock" : "Lock",systemImage:item.isLocked ? "lock.open" : "lock") {
+                        env.editDrawings { list in
+                            if let i = list.firstIndex(where:{ $0.id == id }) { list[i].isLocked.toggle() }
+                        }
+                    }
+                    Button("Duplicate",systemImage:"plus.square.on.square") {
+                        var copy = item
+                        copy.id = UUID(); copy.isLocked = false; copy.createdAt = Date()
+                        let delta = (env.candles.last?.close ?? item.anchors.first?.price ?? 0)*0.002
+                        for i in copy.anchors.indices {
+                            if copy.type == .verticalLine { copy.anchors[i].time += env.timeframe.seconds }
+                            else { copy.anchors[i].price += delta }
+                        }
+                        env.editDrawings { $0.append(copy) }
+                        env.selectDrawing(copy)
+                    }
+                    Button("Hide",systemImage:"eye.slash") {
+                        env.editDrawings { list in
+                            if let i = list.firstIndex(where:{ $0.id == id }) { list[i].hidden = true }
+                        }
+                        env.selectedDrawingID = nil
+                    }
+                    Button("Delete",systemImage:"trash",role:.destructive) {
+                        env.editDrawings { $0.removeAll { $0.id == id } }
+                        env.selectedDrawingID = nil
+                    }.disabled(item.isLocked)
+                } else {
+                    ForEach(favorites.split(separator:"|").compactMap { DrawingToolType(rawValue:String($0)) }) { tool in
+                        Button(tool.rawValue,systemImage:tool.iconName) {
+                            env.activeDrawingTool = env.activeDrawingTool == tool ? nil : tool
+                        }.foregroundStyle(env.activeDrawingTool == tool ? Color.orange : LiquidGlassTheme.accent)
+                        .accessibilityIdentifier("quick."+tool.rawValue)
+                    }
+                }
+                Button("Snap to OHLC",systemImage:magnet ? "scope" : "circle.dashed") { magnet.toggle() }
+                    .foregroundStyle(magnet ? Color.orange : Color.secondary)
+                Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
+                Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
+            }.labelStyle(.iconOnly).font(.body.weight(.medium)).padding(.horizontal,16).frame(minHeight:40)
+        }.liquidGlassPill()
+    }
+}
+
 struct DrawingToolbarView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
@@ -10,9 +80,45 @@ struct DrawingToolbarView: View {
 
     @AppStorage("drawing.snap") var magnet = false
     @AppStorage("drawing.template") var template = ""
+    @AppStorage("drawing.favorites") var favorites = "Trend Line|Horizontal Line|Rectangle"
+    @State private var tab = 0
+    private func row(_ tool: DrawingToolType) -> some View {
+        let names = favorites.components(separatedBy:"|").filter { !$0.isEmpty }
+        let saved = names.contains(tool.rawValue)
+        return HStack {
+            Button {
+                env.selectedDrawingID = nil
+                env.activeDrawingTool = tool
+                dismiss()
+            } label: {
+                Label(tool.rawValue,systemImage:tool.iconName).frame(maxWidth:.infinity,alignment:.leading)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.borderless)
+            Button {
+                favorites = (saved ? names.filter { $0 != tool.rawValue } : names + [tool.rawValue]).joined(separator:"|")
+            } label: {
+                Image(systemName:saved ? "star.fill" : "star").foregroundStyle(saved ? Color.orange : .secondary)
+            }.buttonStyle(.borderless).accessibilityLabel("Favorite " + tool.rawValue)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                Picker("Drawing section",selection:$tab) {
+                    Text("Tools").tag(0)
+                    Text("Style").tag(1)
+                    Text("Objects").tag(2)
+                }.pickerStyle(.segmented)
+                if tab == 0 {
+                    Section("Favorites") {
+                        ForEach(favorites.split(separator:"|").compactMap { DrawingToolType(rawValue:String($0)) }) { tool in row(tool) }
+                        Text("Star a tool for quick access. Tap each anchor or drag to place a line. For positions place entry, stop and target.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(DrawingGroup.allCases,id:\.rawValue) { group in
+                        Section(group.rawValue) { ForEach(group.tools) { tool in row(tool) } }
+                    }
+                } else if tab == 1 {
                 Section("Pen & selection") {
                     @Bindable var model = env
                     Toggle("Snap to OHLC",isOn:$magnet)
@@ -22,7 +128,13 @@ struct DrawingToolbarView: View {
                             Text(value).foregroundStyle(Color(hex:value)).tag(value)
                         }
                     }
-                    Slider(value:$model.penWidth,in:1...6)
+                    Text("Width \(env.penWidth.formatted()) pt")
+                    Slider(value:$model.penWidth,in:0.5...8,step:0.5)
+                    Text("Opacity \(env.penOpacity.formatted(.percent))")
+                    Slider(value:$model.penOpacity,in:0.1...1)
+                    Picker("Line style",selection:$model.penStyle) {
+                        ForEach(InkStyle.allCases,id:\.self) { style in Text(style.rawValue.capitalized).tag(style) }
+                    }
                     Button("Save pen template") { template = "\(env.penColor)|\(env.penWidth)" }
                     if !template.isEmpty {
                         Button("Restore pen template") {
@@ -38,54 +150,24 @@ struct DrawingToolbarView: View {
                                     items[i].colorHex = env.penColor
                                     items[i].lineWidth = env.penWidth
                                     items[i].text = env.penText
+                                    items[i].opacity = env.penOpacity
+                                    items[i].inkStyle = env.penStyle
                                 }
                             }
-                        }
+                            dismiss()
+                        }.disabled(env.drawings.first(where:{ $0.id == id })?.isLocked != false)
                     }
                     Button("Pan chart") { env.activeDrawingTool = nil; env.selectedDrawingID = nil; dismiss() }
-                    Button("Undo") {
-                        if let items = env.undoStack.popLast() {
-                            env.redoStack.append(env.drawings); env.drawings = items; env.persistDrawings()
-                        }
-                    }.disabled(env.undoStack.isEmpty)
-                    Button("Redo") {
-                        if let items = env.redoStack.popLast() {
-                            env.undoStack.append(env.drawings); env.drawings = items; env.persistDrawings()
-                        }
-                    }.disabled(env.redoStack.isEmpty)
                 }
-                Section("Tap each anchor • Positions use entry, stop, target") {
-                    ForEach(DrawingToolType.allCases) { tool in
-                        Button {
-                            env.selectedDrawingID = nil
-                            env.activeDrawingTool = tool
-                            dismiss()
-                        } label: {
-                            HStack {
-                                Image(systemName: tool.iconName)
-                                    .frame(width: 24)
-                                    .foregroundStyle(LiquidGlassTheme.accent)
-                                Text(tool.rawValue)
-                                Spacer()
-                                if env.activeDrawingTool == tool {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(LiquidGlassTheme.bullish)
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                if !symbolDrawings.isEmpty {
+                } else if symbolDrawings.isEmpty {
+                    ContentUnavailableView("No drawings",systemImage:"pencil.and.ruler")
+                } else {
                     Section("Drawings on \(env.selectedSymbol.ticker)") {
                         ForEach(symbolDrawings) { d in
                             HStack {
                                 Circle().fill(Color(hex: d.colorHex)).frame(width: 10, height: 10)
                                 Button(d.type.rawValue) {
-                                    env.activeDrawingTool = nil
-                                    env.selectedDrawingID = d.id
-                                    env.penWidth = d.lineWidth; env.penColor = d.colorHex; env.penText = d.text
+                                    env.selectDrawing(d)
                                     dismiss()
                                 }.buttonStyle(.borderless)
                                 Button {
@@ -96,8 +178,7 @@ struct DrawingToolbarView: View {
                                 Spacer()
                                 Button {
                                     if let idx = env.drawings.firstIndex(where: { $0.id == d.id }) {
-                                        env.drawings[idx].isLocked.toggle()
-                                        env.persistDrawings()
+                                        env.editDrawings { $0[idx].isLocked.toggle() }
                                     }
                                 } label: {
                                     Image(systemName: d.isLocked ? "lock.fill" : "lock.open")
@@ -107,16 +188,17 @@ struct DrawingToolbarView: View {
                         }
                         .onDelete { offsets in
                             let ids = offsets.map { symbolDrawings[$0].id }
-                            env.editDrawings { $0.removeAll { ids.contains($0.id) } }
+                            env.editDrawings { $0.removeAll { ids.contains($0.id) && !$0.isLocked } }
                         }
-                        Button("Clear All Drawings on Chart", role: .destructive) {
+                        Button("Clear unlocked drawings", role: .destructive) {
                             let id = env.selectedSymbol.id
-                            env.editDrawings { $0.removeAll { $0.symbolID == id } }
+                            env.editDrawings { $0.removeAll { $0.symbolID == id && !$0.isLocked } }
                         }
                     }
                 }
             }
             .navigationTitle("Drawings")
+            .onAppear { if env.selectedDrawingID != nil { tab = 1 } }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

@@ -41,12 +41,38 @@ final class AppEnvironment {
 
     var penColor = "#38BDF8"
     var penWidth = 1.8
+    var penOpacity = 0.9
+    var penStyle: InkStyle = .solid
     var penText = "Note"
     var undoStack: [[DrawingObject]] = []
     var redoStack: [[DrawingObject]] = []
     var paneIDs: [Int:String] = [:]
 
+    func selectDrawing(_ item: DrawingObject) {
+        activeDrawingTool = nil
+        selectedDrawingID = item.id
+        penColor = item.colorHex
+        penWidth = item.lineWidth
+        penOpacity = item.opacity
+        penStyle = item.inkStyle ?? .solid
+        penText = item.text
+    }
+
+    func historyStep(redo: Bool) {
+        if redo {
+            guard let items = redoStack.popLast() else { return }
+            undoStack.append(drawings); drawings = items
+        } else {
+            guard let items = undoStack.popLast() else { return }
+            redoStack.append(drawings); drawings = items
+        }
+        activeDrawingTool = nil
+        selectedDrawingID = nil
+        persistDrawings()
+    }
+
     func recordDrawingChange(_ old: [DrawingObject]) {
+        guard old != drawings else { return }
         undoStack.append(old)
         if undoStack.count > 50 { undoStack.removeFirst() }
         redoStack = []

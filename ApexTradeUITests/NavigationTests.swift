@@ -1,6 +1,37 @@
 import XCTest
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testPanInspectDrawAndDuplicate() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let trend = app.buttons["quick.Trend Line"]
+        XCTAssertTrue(trend.waitForExistence(timeout:25))
+        let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
+        XCTAssertTrue(plot.waitForExistence(timeout:10))
+        if !app.staticTexts["LIVE"].waitForExistence(timeout:10) && app.buttons["Retry"].exists {
+            throw XCTSkip("Public history unavailable")
+        }
+        func location(_ x: CGFloat,_ y: CGFloat) -> XCUICoordinate {
+            plot.coordinate(withNormalizedOffset:CGVector(dx:x,dy:y))
+        }
+        location(0.3,0.4).press(forDuration:0.05,thenDragTo:location(0.55,0.4))
+        location(0.45,0.45).press(forDuration:0.6)
+        capture("Crosshair")
+        location(0.4,0.4).tap()
+        trend.tap()
+        location(0.25,0.45).tap()
+        location(0.64,0.28).tap()
+        let duplicate = app.buttons["Duplicate"]
+        XCTAssertTrue(duplicate.waitForExistence(timeout:6))
+        location(0.25,0.45).press(forDuration:0.05,thenDragTo:location(0.35,0.39))
+        duplicate.tap()
+        capture("Drawing")
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(trend.waitForExistence(timeout:5))
+    }
+
     @MainActor func testMarketNavigation() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
