@@ -21,7 +21,10 @@ extension DrawingObject {
         switch type {
         case .horizontalLine: return abs(p.y-a.y) < 13
         case .verticalLine: return abs(p.x-a.x) < 13
-        case .textAnnotation: return abs(p.y-a.y) < 16 && (a.x-12...a.x+max(35,CGFloat(text.count)*7)).contains(p.x)
+        case .textAnnotation:
+            let extent = max(35,CGFloat(text.count)*7)
+            let along = a.x > f.width/2 ? a.x-p.x : p.x-a.x
+            return abs(p.y-a.y) < 16 && along >= -12 && along <= extent
         case .rectangle,.supportResistanceZone,.longPosition,.shortPosition:
             let left = type == .supportResistanceZone ? 0 : min(a.x,b.x,c.x)
             let right = type == .supportResistanceZone ? f.width : max(a.x,b.x,c.x,points.count == 3 ? a.x+45 : a.x)
@@ -88,12 +91,13 @@ extension GraphicsContext {
             let entry = object.anchors[0].price
             let risk = sign * (entry-object.anchors[1].price)
             let profit = sign * (object.anchors[2].price-entry)
+            let left = min(a.x,b.x,c.x)
             let right = max(a.x+45,b.x,c.x)
             for (p,tint) in [(b,Color.red),(c,Color.green)] {
-                fill(Path(CGRect(x:a.x,y:min(p.y,a.y),width:right-a.x,height:abs(p.y-a.y))),with:.color(tint.opacity(0.18)))
+                fill(Path(CGRect(x:left,y:min(p.y,a.y),width:right-left,height:abs(p.y-a.y))),with:.color(tint.opacity(0.18*object.opacity)))
             }
-            line(a,CGPoint(x:right,y:a.y),color,w)
-            note(risk > 0 && profit > 0 ? String(format:"R/R %.2f",profit/risk) : "Check stop & target",x:a.x,y:a.y-8,color:color)
+            line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w)
+            note(risk > 0 && profit > 0 ? String(format:"R/R %.2f",profit/risk) : "Check stop & target",x:a.x,y:max(7,a.y-8),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
         case .fibRetracement, .fibExtension, .fibChannel:
             for ratio in DrawingObject.ratios {
                 if object.type == .fibChannel {
@@ -114,7 +118,7 @@ extension GraphicsContext {
         case .priceRange:
             line(a,b,color,w)
             note(String(format:"%+.4f · %.1fh",object.anchors[1].price-object.anchors[0].price,
-                        abs(object.anchors[1].time-object.anchors[0].time)/3600),x:a.x,y:a.y-8,color:color)
+                        abs(object.anchors[1].time-object.anchors[0].time)/3600),x:a.x,y:max(7,a.y-8),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
         case .ray, .extended:
             let factor = 2 * (f.width+f.bottom+abs(a.x)+abs(a.y)+abs(b.x)+abs(b.y))/max(0.01,hypot(b.x-a.x,b.y-a.y))
             let dx = (b.x-a.x)*factor, dy = (b.y-a.y)*factor

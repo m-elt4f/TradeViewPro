@@ -2,7 +2,7 @@
 
 ## Resume here · Trade World 1.0 Beta 3 in progress
 
-Continued from published Beta 2. Retain the internal ApexTrade target, bundle identifier and local namespace. Updated display name, build 3, circular token masks and backward-compatible optional ink style. Implemented fractional timestamp-based viewport, UIKit pan, pinch, long press, display-linked deceleration, precision crosshair and axis scaling. Added categorized tools, favorites, style editing, live previews, direct hit testing, whole-object dragging and handle edits. Next validate iPhone simulator tests and inspect build results. Release only after simulator and device archive checks.
+Continued from published Beta 2. Retain the internal ApexTrade target, bundle identifier and local namespace. Updated display name, build 3, circular token masks and backward-compatible optional ink style. Implemented fractional timestamp-based viewport, UIKit pan, pinch, long press, display-linked deceleration, precision crosshair and axis scaling. Added categorized tools, favorites, style editing, live previews, direct hit testing, whole-object dragging and handle edits. Initial CI [53103042460](https://github.com/m-elt4f/TradeViewPro/actions/runs/53103042460) tests the interaction changes. Do not release this first checkpoint. Review found the cursor price could override plotted closes. Separated the inspection and drawing layer, batched candle and volume paths and retained exact close values. Next test the updated revision and inspect screenshots. Release only after simulator and device archive checks.
 
 ## Previous release · ApexTrade 1.0 Beta 2 published
 

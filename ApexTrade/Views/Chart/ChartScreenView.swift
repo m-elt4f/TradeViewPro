@@ -271,7 +271,7 @@ struct ChartScreenView: View {
                     if !env.selectedSymbol.provider.requiresAPIKey {
                         Stepper(ticks == 0 ? "Tick bars off" : "\(ticks) trades per bar",value:$ticks,in:0...100)
                     }
-                    Text("Custom and tick bars use the loaded sample. Studies use standard intervals. Drag the price scale to stretch it. Tap to inspect, then tap again to pan.").font(.caption)
+                    Text("Custom and tick bars use the loaded sample. Studies use standard intervals. Drag the price scale to stretch it. Long press to inspect. Tap to dismiss, pinch to zoom or double tap to reset.").font(.caption)
                     LabeledContent("Box size • 0 for auto") {
                         TextField("Auto",value:$box,format:.number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     }

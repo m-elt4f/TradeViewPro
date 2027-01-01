@@ -141,9 +141,11 @@ struct NativeChart: View {
             let frame = ChartFrame(data, view, geo.size, scale, oscillator: outputs.contains { !$0.isOverlay })
             let drawings = editable ? env.drawings.filter { $0.symbolID == env.selectedSymbol.id && $0.hidden != true } : []
             let selected = editable ? env.selectedDrawingID : nil
-            Canvas { context, size in
+            ZStack {
+                PriceLayer(f:frame,outputs:outputs,type:type,precision:precision,findings:findings,up:up,down:down)
+                    .equatable()
+                Canvas { context, _ in
                 guard !frame.rows.isEmpty else { return }
-                render(&context, frame)
                 var layer = context
                 layer.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
                 for item in drawings {
@@ -162,8 +164,10 @@ struct NativeChart: View {
                         if tool.requiredAnchorCount == 1 { layer.paint(make(tool,anchors),in:frame,selected:true) }
                     }
                 }
+                drawCursor(&context,frame)
+                }
             }
-            .overlay { ChartTouch { handle($0,frame) } }
+            .overlay { ChartTouch(drawing:editable && env.activeDrawingTool != nil) { handle($0,frame) } }
             .overlay(alignment:.topTrailing) {
                 if editable && (env.activeDrawingTool != nil || selected != nil) {
                     Button {
@@ -178,7 +182,7 @@ struct NativeChart: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("chart.plot")
             .accessibilityLabel("Price chart")
-            .accessibilityValue(frame.rows.last.map { PriceFormatter.format($0.close,precision:precision) } ?? "No data")
+            .accessibilityValue(view.cursor != nil ? "Inspecting candle" : (frame.rows.last.map { PriceFormatter.format($0.close,precision:precision) } ?? "No data"))
         }
         .clipped()
     }
@@ -302,6 +306,55 @@ struct NativeChart: View {
 
     private func distance(_ p: CGPoint, _ q: CGPoint) -> Double { hypot(p.x-q.x,p.y-q.y) }
 
+    private func drawCursor(_ g: inout GraphicsContext,_ f: ChartFrame) {
+        if let date = view.cursor {
+            let i = f.index(date.timeIntervalSince1970)
+            if f.rows.indices.contains(i) {
+                let c = f.rows[i], x = f.x(i), y = f.y(view.cursorPrice ?? c.close)
+                g.line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.height),.secondary,1,dash:[3,3])
+                g.line(CGPoint(x:0,y:y),CGPoint(x:f.width,y:y),.secondary,1,dash:[3,3])
+                if f.width > 185 {
+                    let values = [c.open,c.high,c.low,c.close].map { PriceFormatter.format($0,precision:precision) }
+                    let stamp = c.timestamp.formatted(date:.abbreviated,time:.standard)
+                    let price = PriceFormatter.format(view.cursorPrice ?? c.close,precision:precision)
+                    let top: CGFloat = y < 68 ? max(0,f.bottom-56) : 0
+                    g.fill(Path(roundedRect:CGRect(x:3,y:top,width:f.width-6,height:54),cornerRadius:9),with:.color(.black.opacity(0.8)))
+                    g.note(stamp+" · "+price,x:10,y:top+10,color:.white)
+                    g.note("O "+values[0]+"   H "+values[1],x:10,y:top+27,color:.white)
+                    g.note("L "+values[2]+"   C "+values[3],x:10,y:top+43,color:.white)
+                }
+            }
+        }
+    }
+}
+
+/// Keep the price canvas intact during pointer, crosshair and drawing-only changes.
+private struct PriceLayer: View, Equatable {
+    let f: ChartFrame
+    let outputs: [IndicatorOutput]
+    let type: ChartType
+    let precision: Int
+    let findings: [Finding]
+    let up, down: String
+
+    static func == (a: Self,b: Self) -> Bool {
+        func sameBuffer<T>(_ l: [T],_ r: [T]) -> Bool {
+            l.count == r.count && l.withUnsafeBufferPointer { x in
+                r.withUnsafeBufferPointer { y in x.baseAddress == y.baseAddress }
+            }
+        }
+        let x = a.f, y = b.f
+        return x.origin == y.origin && x.dx == y.dx && x.bottom == y.bottom &&
+            x.width == y.width && x.height == y.height && x.low == y.low && x.span == y.span &&
+            x.scale == y.scale && a.up == b.up && a.down == b.down && a.type == b.type &&
+            a.precision == b.precision && sameBuffer(x.data,y.data) &&
+            sameBuffer(a.outputs,b.outputs) && sameBuffer(a.findings,b.findings)
+    }
+
+    var body: some View {
+        Canvas { context,_ in render(&context,f) }
+    }
+
     private func render(_ g: inout GraphicsContext, _ f: ChartFrame) {
         guard let first = f.rows.first, let last = f.rows.last else { return }
         let green = Color(hex:up), red = Color(hex:down)
@@ -317,9 +370,10 @@ struct NativeChart: View {
         let maxVolume = f.rows.reduce(0.0) { max($0,$1.volume) }
         var plot = g
         plot.clip(to:Path(CGRect(x:0,y:0,width:f.width,height:f.bottom)))
+        var rising = Path(), falling = Path(), positive = Path(), negative = Path()
         var previous: CGPoint?
         for i in f.rows.indices {
-            let c = f.rows[i], x = f.x(i), y = f.y(view.cursorPrice ?? c.close), o = f.y(c.open)
+            let c = f.rows[i], x = f.x(i), y = f.y(c.close), o = f.y(c.open)
             let color = c.isBullish ? green : red
             let ratio = maxVolume > 0 ? c.volume/maxVolume : 0
             let w = max(0.6, f.dx * (type == .volume ? 0.2 + 0.78 * sqrt(ratio) : 0.72))
@@ -339,6 +393,11 @@ struct NativeChart: View {
                         plot.fill(path,with:.color(tint.opacity(0.16)))
                     }
                 }
+            case .candlestick:
+                // One fill per direction for the common chart style, independent of zoom depth.
+                let wick = CGRect(x:x-0.5,y:high.y,width:1,height:max(0.5,low.y-high.y))
+                if c.isBullish { rising.addRect(wick); rising.addRect(rect) }
+                else { falling.addRect(wick); falling.addRect(rect) }
             case .bars:
                 plot.line(high,low,color)
                 plot.line(CGPoint(x:x-w/2,y:o),CGPoint(x:x,y:o),color)
@@ -359,9 +418,13 @@ struct NativeChart: View {
             }
             previous = end
             if ratio > 0 {
-                plot.line(CGPoint(x:x,y:f.bottom),CGPoint(x:x,y:f.bottom*(1-0.11*ratio)),color.opacity(0.3),w)
+                let h = f.bottom*0.11*ratio
+                let bar = CGRect(x:x-w/2,y:f.bottom-h,width:w,height:h)
+                if c.isBullish { positive.addRect(bar) } else { negative.addRect(bar) }
             }
         }
+        plot.fill(rising,with:.color(green)); plot.fill(falling,with:.color(red))
+        plot.fill(positive,with:.color(green.opacity(0.3))); plot.fill(negative,with:.color(red.opacity(0.3)))
         for out in outputs {
             let layer = out.isOverlay ? plot : g
             for level in out.horizontalLevels {
@@ -369,12 +432,12 @@ struct NativeChart: View {
                 layer.line(CGPoint(x:0,y:y),CGPoint(x:f.width,y:y),Color(hex:level.colorHex),1,dash:[4,4])
                 layer.note(level.label,x:4,y:y-6)
             }
-            let peak = out.volumeBins.map(\.totalVolume).max() ?? 0
+            let peak = out.volumeBins.reduce(0.0) { max($0,$1.totalVolume) }
             for bin in out.volumeBins where peak > 0 {
                 let y = f.y(bin.priceLevel)
                 layer.line(CGPoint(x:f.width,y:y),CGPoint(x:f.width*(1-0.3*bin.totalVolume/peak),y:y),.indigo.opacity(0.45),5)
             }
-            var visible: [[IndicatorSeriesPoint]] = []
+            var visible: [ArraySlice<IndicatorSeriesPoint>] = []
             for name in out.series.keys.sorted() {
                 guard let points = out.series[name] else { continue }
                 var a = 0, b = points.count
@@ -382,15 +445,20 @@ struct NativeChart: View {
                     let m = (a+b)/2
                     if points[m].time < first.timestamp.timeIntervalSince1970 { a = m+1 } else { b = m }
                 }
-                visible.append(Array(points[a...].prefix { $0.time <= last.timestamp.timeIntervalSince1970 }))
+                visible.append(points[a...].prefix { $0.time <= last.timestamp.timeIntervalSince1970 })
             }
-            let values = visible.joined().map(\.value)
-            let minV = values.min() ?? 0, range = max(1e-12,(values.max() ?? 1) - minV)
+            var minV = Double.infinity, maxV = -Double.infinity
+            if !out.isOverlay {
+                for series in visible { for point in series { minV = min(minV,point.value); maxV = max(maxV,point.value) } }
+            }
+            let range = max(1e-12,maxV-minV)
             for (j,line) in visible.enumerated() {
                 var path = Path()
+                var bar = f.rows.startIndex
                 for (k,p) in line.enumerated() {
+                    while bar < f.rows.endIndex && f.rows[bar].timestamp.timeIntervalSince1970 < p.time { bar += 1 }
                     let y = out.isOverlay ? f.y(p.value) : f.height - 6 - (p.value-minV)/range * max(1,f.height-f.bottom-17)
-                    let pt = CGPoint(x:f.x(f.index(p.time)),y:y)
+                    let pt = CGPoint(x:f.x(bar),y:y)
                     if k == 0 { path.move(to:pt) } else { path.addLine(to:pt) }
                 }
                 layer.stroke(path,with:.color(Color(hex:j == 0 ? out.colorHex : out.secondaryColorHex)),lineWidth:out.lineWidth)
@@ -408,23 +476,5 @@ struct NativeChart: View {
         if !names.isEmpty { g.note(names,x:6,y:f.bottom+7) }
         g.note(first.timestamp.formatted(date:.abbreviated,time:.shortened),x:4,y:f.height+11)
         if f.width > 245 { g.note(last.timestamp.formatted(date:.abbreviated,time:.shortened),x:f.width,y:f.height+11,anchor:.trailing) }
-        if let date = view.cursor {
-            let i = f.index(date.timeIntervalSince1970)
-            if f.rows.indices.contains(i) {
-                let c = f.rows[i], x = f.x(i), y = f.y(c.close)
-                g.line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.height),.secondary,1,dash:[3,3])
-                g.line(CGPoint(x:0,y:y),CGPoint(x:f.width,y:y),.secondary,1,dash:[3,3])
-                if f.width > 185 {
-                    let values = [c.open,c.high,c.low,c.close].map { PriceFormatter.format($0,precision:precision) }
-                    let stamp = c.timestamp.formatted(date:.abbreviated,time:.standard)
-                    let price = PriceFormatter.format(view.cursorPrice ?? c.close,precision:precision)
-                    let top: CGFloat = y < 68 ? max(0,f.bottom-56) : 0
-                    g.fill(Path(roundedRect:CGRect(x:3,y:top,width:f.width-6,height:54),cornerRadius:9),with:.color(.black.opacity(0.8)))
-                    g.note(stamp+" · "+price,x:10,y:top+10,color:.white)
-                    g.note("O "+values[0]+"   H "+values[1],x:10,y:top+27,color:.white)
-                    g.note("L "+values[2]+"   C "+values[3],x:10,y:top+43,color:.white)
-                }
-            }
-        }
     }
 }

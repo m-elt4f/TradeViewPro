@@ -7,9 +7,10 @@ enum ChartInput {
 }
 
 struct ChartTouch: UIViewRepresentable {
+    let drawing: Bool
     var send: (ChartInput) -> Bool
     func makeUIView(context: Context) -> Surface { Surface() }
-    func updateUIView(_ ui: Surface, context: Context) { ui.send = send }
+    func updateUIView(_ ui: Surface, context: Context) { ui.send = send; ui.drawing = drawing }
     static func dismantleUIView(_ ui: Surface, coordinator: ()) { ui.stop(); ui.send = nil }
 
     final class Surface: UIView, UIGestureRecognizerDelegate {
@@ -18,6 +19,7 @@ struct ChartTouch: UIViewRepresentable {
         private var velocity: CGFloat = 0
         private var previous: CFTimeInterval = 0
         private var canCoast = false
+        var drawing = false
         private var pinching = false
         init() {
             super.init(frame:.zero)
@@ -41,6 +43,7 @@ struct ChartTouch: UIViewRepresentable {
         override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { stop() } }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             stop()
+            if drawing, let taps = gestureRecognizer as? UITapGestureRecognizer, taps.numberOfTapsRequired == 2 { return false }
             return true
         }
         func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
@@ -50,7 +53,15 @@ struct ChartTouch: UIViewRepresentable {
         @objc private func hit(_ g: UITapGestureRecognizer) { _ = send?(.tap(g.location(in:self))) }
         @objc private func reset(_ g: UITapGestureRecognizer) { _ = send?(.reset) }
         @objc private func hold(_ g: UILongPressGestureRecognizer) {
-            if g.state == .began || g.state == .changed { _ = send?(.inspect(g.location(in:self))) }
+            let p = g.location(in:self)
+            if drawing {
+                switch g.state {
+                case .began: _ = send?(.start(p))
+                case .changed: _ = send?(.move(p))
+                case .ended: _ = send?(.finish(p))
+                default: _ = send?(.cancel)
+                }
+            } else if g.state == .began || g.state == .changed { _ = send?(.inspect(p)) }
         }
         @objc private func scale(_ g: UIPinchGestureRecognizer) {
             let p = g.location(in:self)
