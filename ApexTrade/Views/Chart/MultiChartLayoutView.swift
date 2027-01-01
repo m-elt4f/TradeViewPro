@@ -31,16 +31,18 @@ private struct GridPane: View {
     var body: some View {
         let tf = env.timeframe
         let data = index == 0 ? env.candles : rows
+        let resolved = index == 0 ? symbol : (source ?? symbol)
+        let epoch = symbol.routes.map { String(env.feedGenerations[$0.provider] ?? 0) }.joined(separator:"-")
         VStack(spacing:1) {
             Menu {
-                ForEach(SymbolCatalog.defaults) { sym in
+                ForEach(SymbolCatalog.searchable.filter { $0.supports(tf) }) { sym in
                     Button("\(sym.ticker) · \(sym.exchange)") {
                         if index == 0 { Task { await env.loadChart(symbol:sym,timeframe:tf) } }
                         else { env.paneIDs[index] = sym.id }
                     }
                 }
             } label: {
-                Text("\((index == 0 ? symbol : source ?? symbol).ticker) \(tf.rawValue) \(index == 0 ? env.dataFreshness.badgeText : status)")
+                Text("\(resolved.ticker) \(tf.rawValue) \(index == 0 ? env.dataFreshness.badgeText : status)")
                     .font(.system(size:10,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6)
             }
             NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:.candlestick,
@@ -48,7 +50,7 @@ private struct GridPane: View {
         }
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         .background(.thinMaterial,in:RoundedRectangle(cornerRadius:8))
-        .task(id:symbol.id + tf.rawValue + String(env.feedGenerations[symbol.provider] ?? 0) + "-" + String(env.feedGenerations[symbol.alternate?.provider ?? symbol.provider] ?? 0)) {
+        .task(id:symbol.id + tf.rawValue + epoch) {
             guard index != 0 else { return }
             rows = []; source = nil; status = "…"
             do {

@@ -4,9 +4,9 @@ struct RiskCalculatorView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var accountEquityText = "100000"
     @State private var riskPercentText = "1.0"
-    @State private var entryText = "100"
-    @State private var stopLossText = "95"
-    @State private var takeProfitText = "112"
+    @State private var entryText = ""
+    @State private var stopLossText = ""
+    @State private var takeProfitText = ""
 
     private var equity: Double { Double(accountEquityText) ?? 0 }
     private var riskPct: Double { Double(riskPercentText) ?? 0 }
@@ -50,14 +50,14 @@ struct RiskCalculatorView: View {
                     Text("Take Profit")
                     TextField("112", text: $takeProfitText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 }
+                let canMark = env.paperEngine.positions.allSatisfy { env.freshPrice($0.symbolID) != nil }
                 Button("Use Active Paper Equity & Price") {
                     accountEquityText = String(format: "%.2f", env.paperEngine.totalEquity(livePrices: env.livePriceDictionary))
-                    if let p = env.quotes[env.selectedSymbol.id]?.price {
-                        entryText = String(format: "%.2f", p)
-                        stopLossText = String(format: "%.2f", p * 0.97)
-                        takeProfitText = String(format: "%.2f", p * 1.06)
+                    if let p = env.freshPrice(env.selectedSymbol.id) {
+                        entryText = String(format:"%.*f",env.selectedSymbol.pricePrecision,p)
                     }
                 }
+                .disabled(!canMark || env.freshPrice(env.selectedSymbol.id) == nil)
             }
 
             Section("Calculated Output") {

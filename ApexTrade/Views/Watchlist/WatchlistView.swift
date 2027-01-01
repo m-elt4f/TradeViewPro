@@ -67,7 +67,7 @@ struct WatchlistView: View {
                             ForEach(wl.symbolIDs, id: \.self) { symID in
                                 if let sym = SymbolCatalog.symbol(forID: symID) {
                                     let quote = env.displayQuote(sym)
-                                    Button { onSelectSymbol(sym) } label: {
+                                    Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
                                         HStack {
                                             MarketIcon(symbol:sym)
                                             VStack(alignment: .leading, spacing: 2) {

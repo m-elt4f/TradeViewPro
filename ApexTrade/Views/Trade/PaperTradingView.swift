@@ -14,6 +14,10 @@ struct PaperTradingView: View {
         env.paperEngine.totalUnrealizedPnL(livePrices: env.livePriceDictionary)
     }
 
+    private var marked: Bool {
+        env.paperEngine.positions.allSatisfy { env.freshPrice($0.symbolID) != nil }
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 10) {
@@ -24,7 +28,7 @@ struct PaperTradingView: View {
                             Text("SIMULATED EQUITY (PAPER ONLY)")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(.secondary)
-                            Text(PriceFormatter.currency(equity))
+                            Text(marked ? PriceFormatter.currency(equity) : "Awaiting quotes")
                                 .font(.title.bold().monospacedDigit())
                         }
                         Spacer()
@@ -41,7 +45,7 @@ struct PaperTradingView: View {
                     HStack {
                         statItem("Cash", PriceFormatter.currency(env.paperEngine.account.cashBalance))
                         Spacer()
-                        statItem("Unrealized", PriceFormatter.currency(unrealized), color: unrealized >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                        statItem("Unrealized", marked ? PriceFormatter.currency(unrealized) : "—", color: unrealized >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                         Spacer()
                         statItem("Realized", PriceFormatter.currency(env.paperEngine.account.realizedPnL), color: env.paperEngine.account.realizedPnL >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                         Spacer()
@@ -66,7 +70,7 @@ struct PaperTradingView: View {
                             ContentUnavailableView("No Open Positions", systemImage: "chart.bar.xaxis", description: Text("Place a simulated order to track PnL, SL/TP, and risk/reward."))
                         } else {
                             ForEach(env.paperEngine.positions) { pos in
-                                let current = env.livePriceDictionary[pos.symbolID] ?? pos.entryPrice
+                                let current = env.freshPrice(pos.symbolID) ?? pos.entryPrice
                                 let pnl = pos.unrealizedPnL(currentPrice: current)
                                 let pct = pos.unrealizedPnLPercent(currentPrice: current)
                                 VStack(alignment: .leading, spacing: 6) {
@@ -76,6 +80,9 @@ struct PaperTradingView: View {
                                         Text(env.freshPrice(pos.symbolID) == nil ? "Awaiting live price" : "\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
                                             .font(.subheadline.monospacedDigit().bold())
                                             .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                                    }
+                                    if SymbolCatalog.symbol(forID:pos.symbolID)?.id != pos.symbolID {
+                                        Text("Original venue unavailable. Simulation paused.").font(.caption).foregroundStyle(.orange)
                                     }
                                     HStack {
                                         Text("Qty \(PriceFormatter.format(pos.quantity, precision: 4)) @ \(PriceFormatter.format(pos.entryPrice))")
@@ -101,6 +108,9 @@ struct PaperTradingView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text("\(ord.side.rawValue) \(ord.type.rawValue) • \(ord.ticker)").font(.subheadline.bold())
+                                    if SymbolCatalog.symbol(forID:ord.symbolID)?.id != ord.symbolID {
+                                        Text("Original venue unavailable. Order paused.").font(.caption).foregroundStyle(.orange)
+                                    }
                                     Text("Qty \(PriceFormatter.format(ord.quantity, precision: 4)) @ \(ord.limitPrice.map { PriceFormatter.format($0) } ?? "MKT")")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }

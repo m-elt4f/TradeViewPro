@@ -135,8 +135,8 @@ struct ChartScreenView: View {
 
     private var headerCard: some View {
         let quote = replay == nil ? env.quotes[env.selectedSymbol.id] : nil
-        let price: Double? = replay.map { env.candles.prefix($0).last?.close } ??
-            (env.livePriceTick?.price ?? quote?.price ?? env.candles.last?.close)
+        let lastPrice = quote?.price ?? env.livePriceTick?.price ?? env.candles.last?.close
+        let price = replay.flatMap { env.candles.prefix($0).last?.close } ?? lastPrice
         return HStack(spacing: 8) {
             Button { showSymbolPicker = true } label: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -217,6 +217,7 @@ struct ChartScreenView: View {
         if multiple > 1 { return "\(multiple) × \(env.timeframe.rawValue)" }
         guard env.dataFreshness == .realTime else { return env.dataFreshness.badgeText }
         guard let stamp = env.livePriceTick?.time else { return "REST" }
+        guard env.connected.contains(env.selectedSymbol.provider) else { return "STALE" }
         return date.timeIntervalSince(stamp) < 60 ? "LIVE" : "STALE"
     }
 

@@ -22,9 +22,11 @@ struct TwelveDataProvider: MarketDataProvider {
         }
 
         let df1 = DateFormatter()
+        df1.locale = Locale(identifier:"en_US_POSIX")
         df1.dateFormat = "yyyy-MM-dd HH:mm:ss"
         df1.timeZone = TimeZone(identifier: "UTC")
         let df2 = DateFormatter()
+        df2.locale = Locale(identifier:"en_US_POSIX")
         df2.dateFormat = "yyyy-MM-dd"
         df2.timeZone = TimeZone(identifier: "UTC")
 
@@ -52,7 +54,8 @@ struct TwelveDataProvider: MarketDataProvider {
               let open = Double(dto.open),
               let high = Double(dto.high),
               let low = Double(dto.low),
-              let prev = Double(dto.previous_close ?? dto.open) else {
+              let prev = Double(dto.previous_close ?? dto.open),
+              [price,open,high,low,prev].allSatisfy({ $0.isFinite && $0 > 0 }), high >= low else {
             throw NetworkError.decodingFailed("Invalid quote response from Twelve Data")
         }
         return MarketQuote(

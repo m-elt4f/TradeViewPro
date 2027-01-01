@@ -28,8 +28,9 @@ struct AlertsView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(env.alertRules) { rule in
+                        let retired = SymbolCatalog.symbol(forID:rule.symbolID)?.id != rule.symbolID
                         Toggle(isOn: Binding(
-                            get: { env.alertRules.first { $0.id == rule.id }?.isEnabled ?? false },
+                            get: { !retired && (env.alertRules.first { $0.id == rule.id }?.isEnabled ?? false) },
                             set: {
                                 guard let idx = env.alertRules.firstIndex(where:{ $0.id == rule.id }) else { return }
                                 if $0 { env.alertRules[idx].lastTriggeredAt = nil }
@@ -40,6 +41,7 @@ struct AlertsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(rule.symbolTicker) • \(rule.condition.rawValue)")
                                     .font(.subheadline.weight(.semibold))
+                                if retired { Text("Venue unavailable. Create a new rule on an active pair.").font(.caption).foregroundStyle(.orange) }
                                 if let custom = rule.customCondition, rule.condition == .customExpression {
                                     Text(custom).font(.caption).foregroundStyle(.secondary)
                                 } else {
@@ -47,7 +49,7 @@ struct AlertsView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
-                        }
+                        }.disabled(retired)
                     }
                     .onDelete { offsets in
                         env.alertRules.remove(atOffsets: offsets)

@@ -64,6 +64,26 @@ async function history() {
   const prints = (await get(kr+'Trades?pair=XBTUSD')).result.XXBTZUSD
   assert.ok(prints.length>0 && prints.every(t=>+t[0]>0&&+t[1]>0&&t[2]>0&&t[6]>0))
   console.log('Kraken OHLCV and trade history passed')
+  if (process.argv.includes('--all')) {
+    const failures = []
+    for (const id of coinbase) {
+      await sleep(350)
+      try {
+        const candles = await get(cb+id+'/candles?granularity=60')
+        assert.ok(candles.length > 0 && candles[0][4]>0,id)
+      } catch(e) { failures.push([id,e.message]) }
+    }
+    for (const k of pairs.map(key)) {
+      await sleep(1200)
+      try {
+        const json = await get(kr+'OHLC?pair='+k+'&interval=1')
+        const candles = json.result[krKeys[k]??k]
+        assert.ok(candles?.length > 0 && +candles.at(-1)[4]>0,k+' returned '+Object.keys(json.result))
+      } catch(e) { failures.push([k,e.message]) }
+    }
+    assert.deepEqual(failures,[])
+    console.log('All 51 mapped history feeds passed')
+  }
 }
 const checks = await Promise.allSettled([
   history(),

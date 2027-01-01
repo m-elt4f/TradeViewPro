@@ -3,7 +3,7 @@ import Foundation
 enum History {
     static func merge(_ old: [Candle], _ incoming: [Candle]) -> [Candle] {
         var rows: [Date: Candle] = [:]
-        let cutoff = Date().addingTimeInterval(60)
+        let cutoff = Date().addingTimeInterval(10)
         for c in [old,incoming].joined() where c.timestamp.timeIntervalSince1970 >= 0 &&
             c.timestamp <= cutoff &&
             [c.open,c.close,c.high,c.low,c.volume].allSatisfy({ $0.isFinite }) &&

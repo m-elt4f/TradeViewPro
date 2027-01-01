@@ -323,11 +323,13 @@ enum SymbolCatalog {
         MarketSymbol(ticker: "WTI/USD", displayName: "WTI Crude Oil", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 2)
     ]
 
+    private static let byID = Dictionary(uniqueKeysWithValues:searchable.map { ($0.id,$0) })
+
     static func symbol(forID id: String) -> MarketSymbol? {
         if id.hasPrefix("Binance:BINANCE:") {
             return usdt.first { "Binance:BINANCE:" + $0.base + "USDT" == id }
         }
-        return searchable.first { $0.id == id }
+        return byID[id]
     }
 
     static func migrated(_ ids: [String]) -> [String] {

@@ -55,7 +55,8 @@ struct FlowView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
             .onAppear { fixed = env.candles }
-            .task(id:section) {
+            .onChange(of:env.selectedSymbol.id) { dismiss() }
+            .task(id:section + env.selectedSymbol.id) {
                 guard section == "Depth", !env.selectedSymbol.provider.requiresAPIKey else { return }
                 book = []
                 let feed = Book(), sym = env.selectedSymbol
@@ -107,7 +108,8 @@ struct FlowView: View {
         let events = env.tape
         let delta = events.reduce(0.0) { $0 + ($1.buy ? $1.size : -$1.size) }
         Section("Observed trades • \(events.count) prints") {
-            Text("Window CVD \(PriceFormatter.format(delta,precision:5))").font(.headline)
+            if !events.isEmpty { Text("Window CVD \(PriceFormatter.format(delta,precision:5))").font(.headline) }
+            else { Text("Waiting for trades…") }
             Text("Taker buys minus sells across retained prints only. The sample rolls at 2,000 trades and may have gaps during disconnects.").font(.caption)
             if section == "Trades" {
                 ForEach(events.suffix(80).reversed()) { t in

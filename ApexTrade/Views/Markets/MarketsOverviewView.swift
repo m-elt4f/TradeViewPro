@@ -56,7 +56,7 @@ struct MarketsOverviewView: View {
                     Section(cls.rawValue) {
                         ForEach(symbols) { sym in
                             let q = env.displayQuote(sym)
-                            Button { onSelectSymbol(sym) } label: {
+                            Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
                                 HStack {
                                     MarketIcon(symbol:sym)
                                     VStack(alignment: .leading) {
@@ -104,7 +104,7 @@ struct MarketsOverviewView: View {
                         if let q = env.displayQuote(sym) {
                             let isPos = q.isPositive
                             let intensity = min(0.85, max(0.22, abs(q.changePercent) / 8.0))
-                            Button { onSelectSymbol(sym) } label: {
+                            Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
                                 VStack(spacing: 4) {
                                     MarketIcon(symbol:sym,size:20)
                                     Text(sym.ticker).font(.caption.bold())

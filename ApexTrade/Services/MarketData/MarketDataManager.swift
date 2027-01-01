@@ -59,7 +59,7 @@ actor MarketDataManager {
         var cursor = before
         var pages: [Candle] = []
         let key = "ohlc_v2_\(symbol.id)_\(tf.rawValue)"
-        while pages.count + count < 40_000 {
+        while pages.isEmpty || pages.count + count - 1 < 40_000 {
             try Task.checkCancellation()
             let page: [Candle]
             do {
@@ -77,7 +77,7 @@ actor MarketDataManager {
             cursor = first.timestamp
             if pages.first?.timestamp == page.last?.timestamp { pages.removeFirst() }
             pages.insert(contentsOf:page,at:0)
-            if pages.count >= 40_000 - count { break }
+            if pages.count - 1 >= 40_000 - count { break }
         }
         try Task.checkCancellation()
         let current = await store.load([Candle].self, key: key, isCache: true) ?? []
@@ -93,19 +93,8 @@ actor MarketDataManager {
             quoteCache[symbol.id] = quote
             return quote
         } catch {
-            if let existing = quoteCache[symbol.id] {
-                return MarketQuote(
-                    symbolID: existing.symbolID,
-                    price: existing.price,
-                    open: existing.open,
-                    high: existing.high,
-                    low: existing.low,
-                    previousClose: existing.previousClose,
-                    volume: existing.volume,
-                    timestamp: existing.timestamp,
-                    freshness: .cached
-                )
-            }
+            try Task.checkCancellation()
+            if let existing = quoteCache[symbol.id] { return existing.cached() }
             throw error
         }
     }

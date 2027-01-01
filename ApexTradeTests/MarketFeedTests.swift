@@ -78,6 +78,11 @@ final class MarketFeedTests: XCTestCase {
         let other = try QuoteSnapshots.parse(kr,venue:.kraken,now:now)
         let symbol = SymbolCatalog.usd[0]
         var board = QuoteBoard()
+        var partial = QuoteBoard()
+        partial.merge([symbol.id:TradePrint(id:1,time:now,price:105,size:0.1,buy:true)])
+        XCTAssertEqual(partial.pricesOnly(connected:[.coinbase],now:now)[symbol.id],105)
+        XCTAssertTrue(partial.values(connected:[.coinbase],now:now).isEmpty)
+        XCTAssertTrue(partial.pricesOnly(connected:[.coinbase],now:now.addingTimeInterval(65)).isEmpty)
         board.seed(rates+other)
         let pending = board.values(connected:[],now:now)
         let backup = try XCTUnwrap(QuoteBoard.display(symbol,quotes:pending))
@@ -91,7 +96,15 @@ final class MarketFeedTests: XCTestCase {
         XCTAssertEqual(live[symbol.id]?.freshness,.realTime)
         XCTAssertEqual(live[symbol.id]?.price,106)
         XCTAssertEqual(live[symbol.id]?.changePercent,6)
-        XCTAssertEqual(board.values(connected:[],now:now)[symbol.id]?.freshness,.cached)
+        let afterLoss = board.values(connected:[],now:now)
+        XCTAssertEqual(afterLoss[symbol.id]?.freshness,.cached)
+        XCTAssertEqual(afterLoss[symbol.id]?.price,106)
+        let backupID = try XCTUnwrap(symbol.alternate?.id)
+        board.seed(try QuoteSnapshots.parse(cb,venue:.coinbase,now:now))
+        board.merge([backupID:TradePrint(id:8,time:now,price:107,size:0.01,buy:true)])
+        let wsFallback = board.values(connected:[.kraken],now:now)
+        XCTAssertEqual(QuoteBoard.display(symbol,quotes:wsFallback,connected:[.kraken])?.symbolID,backupID)
+        XCTAssertEqual(QuoteBoard.display(symbol,quotes:wsFallback,connected:[.coinbase,.kraken])?.symbolID,symbol.id)
         XCTAssertThrowsError(try QuoteSnapshots.parse(Data(#"{"error":["bad pair"]}"#.utf8),venue:.kraken,now:now))
     }
 

@@ -12,6 +12,14 @@ struct TradingJournalView: View {
     @State private var thesis = ""
     @State private var lessons = ""
 
+    private var validEntry: Bool {
+        guard let entry = Double(entryText), entry.isFinite, entry > 0,
+              let quantity = Double(qtyText), quantity.isFinite, quantity > 0 else { return false }
+        if exitText.isEmpty { return true }
+        guard let exit = Double(exitText) else { return false }
+        return exit.isFinite && exit > 0
+    }
+
     var body: some View {
         List {
             if env.journalEntries.isEmpty {
@@ -51,6 +59,7 @@ struct TradingJournalView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     ticker = env.selectedSymbol.ticker
+                    entryText = ""; exitText = ""; qtyText = "1"; thesis = ""; lessons = ""
                     showAdd = true
                 } label: {
                     Image(systemName: "plus")
@@ -77,20 +86,21 @@ struct TradingJournalView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showAdd = false } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") {
+                            guard validEntry, let price = Double(entryText), let quantity = Double(qtyText) else { return }
                             let entry = JournalEntry(
                                 symbolTicker: ticker.isEmpty ? env.selectedSymbol.ticker : ticker.uppercased(),
                                 side: side,
                                 setupTag: setupTag,
-                                entryPrice: Double(entryText) ?? 0,
+                                entryPrice: price,
                                 exitPrice: Double(exitText),
-                                quantity: Double(qtyText) ?? 1,
+                                quantity: quantity,
                                 thesis: thesis,
                                 lessonsLearned: lessons
                             )
                             env.journalEntries.insert(entry, at: 0)
                             env.persistJournal()
                             showAdd = false
-                        }
+                        }.disabled(!validEntry)
                     }
                 }
             }

@@ -119,6 +119,7 @@ actor TradeHub {
     private var clients: [String:[UUID:Sink]] = [:]
     private var cursors: [String:TradeCursor] = [:]
     private var pending: [String:[TradePrint]] = [:]
+    private var sessions: [DataProviderID:UUID] = [:]
     private var connections = Set<DataProviderID>()
     private var generations: [DataProviderID:Int] = [:]
     private let symbols = Dictionary(uniqueKeysWithValues:SymbolCatalog.crypto.map { ($0.providerSymbol,$0) })
@@ -164,18 +165,23 @@ actor TradeHub {
         default: return
         }
         guard let url = URL(string:endpoint), let payload = try? JSONSerialization.data(withJSONObject:body) else { return }
+        let session = UUID()
+        sessions[venue] = session
+        connections.remove(venue)
         await WebSocketClient.run(url:url,subscribe:String(decoding:payload,as:UTF8.self),disconnected:{
-            await self.lost(venue)
+            await self.lost(venue,session)
         }) { data in
-            await self.receive(data,venue)
+            await self.receive(data,venue,session)
         }
-        lost(venue)
+        lost(venue,session)
     }
 
-    private func lost(_ venue: DataProviderID) { connections.remove(venue) }
+    private func lost(_ venue: DataProviderID, _ session: UUID) {
+        if sessions[venue] == session { connections.remove(venue) }
+    }
 
-    private func receive(_ data: Data, _ venue: DataProviderID) {
-        guard !Task.isCancelled else { return }
+    private func receive(_ data: Data, _ venue: DataProviderID, _ session: UUID) {
+        guard sessions[venue] == session, !Task.isCancelled else { return }
         let prints = TradePrint.decode(data,provider:venue)
         if !connections.contains(venue) {
             guard let obj = try? JSONSerialization.jsonObject(with:data) as? [String:Any],

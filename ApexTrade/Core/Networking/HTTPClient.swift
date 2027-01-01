@@ -45,6 +45,7 @@ actor HTTPClient {
         config.timeoutIntervalForRequest = 7
         config.timeoutIntervalForResource = 12
         config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
         self.session = URLSession(configuration: config)
     }
 

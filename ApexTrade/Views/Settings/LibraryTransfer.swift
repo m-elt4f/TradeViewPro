@@ -31,11 +31,21 @@ struct LibraryArchive: Codable, Sendable {
             var seen = Set(items.map(\.id))
             for value in incoming where seen.insert(value.id).inserted { items.append(value) }
         }
-        merge(lists,into:&model.watchlists)
+        let migrated = lists.map { list in
+            var copy = list
+            copy.symbolIDs = SymbolCatalog.migrated(list.symbolIDs)
+            return copy
+        }
+        merge(migrated,into:&model.watchlists)
         merge(journal,into:&model.journalEntries)
         merge(layouts,into:&model.savedLayouts)
         merge(templates,into:&model.indicatorTemplates)
-        merge(drawings,into:&model.drawings)
+        let anchors = drawings.map { drawing in
+            var copy = drawing
+            copy.symbolID = SymbolCatalog.symbol(forID:drawing.symbolID)?.id ?? drawing.symbolID
+            return copy
+        }
+        merge(anchors,into:&model.drawings)
         let disabled = rules.map { rule in var copy = rule; copy.isEnabled = false; return copy }
         merge(disabled,into:&model.alertRules)
         for (key,text) in [("strategy.library",strategies),("scans",filters)] {

@@ -13,10 +13,10 @@ extension MarketQuote {
 
     var sourceLabel: String { venue + " · " + period + " · " + freshness.badgeText }
 
-    func updating(price: Double, time: Date) -> MarketQuote {
+    func updating(price: Double, time: Date, now: Date = Date()) -> MarketQuote {
         MarketQuote(symbolID:symbolID,price:price,open:open,high:max(high,price),low:min(low,price),
                     previousClose:previousClose,volume:volume,timestamp:time,
-                    freshness:abs(time.timeIntervalSinceNow) < 60 ? .realTime : .cached)
+                    freshness:abs(time.timeIntervalSince(now)) < 60 ? .realTime : .cached)
     }
 
     func cached() -> MarketQuote {
@@ -86,25 +86,41 @@ struct QuoteBoard {
         }
     }
 
+    // If statistics are unavailable, still show real executions without inventing a reference price.
+    func pricesOnly(connected: Set<DataProviderID>, now: Date) -> [String:Double] {
+        var prices: [String:Double] = [:]
+        for (id,t) in lastTrades where snapshots[id] == nil && abs(t.time.timeIntervalSince(now)) < 60 {
+            if let venue = SymbolCatalog.symbol(forID:id)?.provider, connected.contains(venue) {
+                prices[id] = t.price
+            }
+        }
+        return prices
+    }
+
     func values(connected: Set<DataProviderID>, now: Date) -> [String:MarketQuote] {
         var out: [String:MarketQuote] = [:]
         for (id,q) in snapshots {
-            if let t = lastTrades[id], t.time >= q.timestamp, abs(now.timeIntervalSince(t.time)) < 60,
+            let tick = lastTrades[id]
+            if let t = tick, abs(now.timeIntervalSince(t.time)) < 60,
                let venue = SymbolCatalog.symbol(forID:id)?.provider, connected.contains(venue) {
-                out[id] = q.updating(price:t.price,time:t.time)
-            } else if now.timeIntervalSince(q.timestamp) < 75 {
-                out[id] = q
+                // Bulk stats have no execution timestamp. A recent trade is more precise.
+                out[id] = q.updating(price:t.price,time:t.time,now:now)
+            } else if let t = tick, t.time > q.timestamp {
+                out[id] = q.updating(price:t.price,time:t.time,now:now).cached()
             } else {
-                out[id] = q.cached()
+                out[id] = now.timeIntervalSince(q.timestamp) < 75 ? q : q.cached()
             }
         }
         return out
     }
 
-    static func display(_ symbol: MarketSymbol, quotes: [String:MarketQuote]) -> MarketQuote? {
+    static func display(_ symbol: MarketSymbol, quotes: [String:MarketQuote],
+                        connected: Set<DataProviderID> = []) -> MarketQuote? {
         let original = quotes[symbol.id]
-        guard symbol.isCrypto, original == nil || original?.freshness == .cached,
+        let lost = !connected.contains(symbol.provider) && original?.freshness != .realTime
+        guard symbol.isCrypto,
               let other = symbol.alternate, let q = quotes[other.id], q.freshness != .cached else { return original }
-        return q
+        if original == nil || original?.freshness == .cached || (lost && q.freshness == .realTime) { return q }
+        return original
     }
 }

@@ -65,7 +65,9 @@ actor Book {
         switch symbol.provider {
         case .coinbase:
             let subscription = #"{"type":"subscribe","product_ids":["\#(pair)"],"channels":["level2_batch"]}"#
-            await WebSocketClient.run(url:URL(string:"wss://ws-feed.exchange.coinbase.com")!,subscribe:subscription) { data in
+            await WebSocketClient.run(url:URL(string:"wss://ws-feed.exchange.coinbase.com")!,subscribe:subscription,disconnected:{
+                await self.reset()
+            }) { data in
                 await self.consume(data)
             }
         case .kraken:
@@ -79,9 +81,12 @@ actor Book {
         }
     }
 
+    private func reset() { bids = [:]; asks = [:]; updated = .distantPast }
+
     func consume(_ data: Data) {
         guard let obj = try? JSONSerialization.jsonObject(with:data) as? [String:Any] else { return }
         if let changes = obj["changes"] as? [[String]] {
+            guard updated != .distantPast else { return }
             for row in changes where row.count >= 3 {
                 guard let p = Double(row[1]), let size = Double(row[2]), p.isFinite, size.isFinite else { continue }
                 if row[0] == "buy" { bids[p] = size > 0 ? size : nil }

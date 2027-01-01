@@ -174,7 +174,7 @@ final class AppEnvironment {
         }
 
         if let state = await LocalStore.shared.load(PaperTradingEngine.self,key:"paper_v2") { paperEngine = state }
-        await loadChart(symbol: selectedSymbol, timeframe: timeframe)
+        if !isLoadingChart && candles.isEmpty { await loadChart(symbol: selectedSymbol, timeframe: timeframe) }
     }
 
     // MARK: - Chart Loading & Live Streaming
@@ -185,15 +185,28 @@ final class AppEnvironment {
     @ObservationIgnored private var chartGeneration: Int?
     @ObservationIgnored private var chartThrough = Date.distantPast
     @ObservationIgnored private var nextAnalysis = Date()
+    @ObservationIgnored private var needsHistory = false
+    private var pricesOnly: [String:Double] = [:]
+    var connected = Set<DataProviderID>()
     var feedGenerations: [DataProviderID:Int] = [:]
     var attemptedSnapshots = Set<DataProviderID>()
 
     func displayQuote(_ symbol: MarketSymbol) -> MarketQuote? {
-        QuoteBoard.display(symbol,quotes:quotes)
+        QuoteBoard.display(symbol,quotes:quotes,connected:connected)
+    }
+
+    func displaySymbol(_ symbol: MarketSymbol) -> MarketSymbol {
+        if let q = displayQuote(symbol), let source = SymbolCatalog.symbol(forID:q.symbolID) { return source }
+        return symbol.routes.first { pricesOnly[$0.id] != nil } ?? symbol
     }
 
     func quotePlaceholder(_ symbol: MarketSymbol) -> String {
         if !symbol.isCrypto { return APIConfiguration.hasTwelveDataKey ? "—" : "Key required" }
+        for route in symbol.routes {
+            if let price = pricesOnly[route.id] {
+                return route.exchange + " · " + PriceFormatter.format(price,precision:route.pricePrecision)
+            }
+        }
         return symbol.routes.allSatisfy { attemptedSnapshots.contains($0.provider) } ? "Unavailable" : "Loading…"
     }
 
@@ -224,15 +237,18 @@ final class AppEnvironment {
 
     private func publish(_ batch: TradeHub.Batch) {
         let now = Date()
+        if connected != batch.connected { connected = batch.connected }
         if feedGenerations != batch.generations { feedGenerations = batch.generations }
         board.merge(batch.trades.compactMapValues { $0.last })
         let current = board.values(connected:batch.connected,now:now)
+        let partial = board.pricesOnly(connected:batch.connected,now:now)
+        if pricesOnly != partial { pricesOnly = partial }
         var next = quotes
         for (id,q) in current { next[id] = q }
         if quotes != next { quotes = next }
 
         let id = selectedSymbol.id
-        if !isLoadingChart, !candles.isEmpty, let incoming = batch.trades[id] {
+        if !isLoadingChart, let incoming = batch.trades[id] {
             let prints = incoming.filter { $0.time > chartThrough && abs($0.time.timeIntervalSince(now)) < 60 }
             if let last = prints.last {
                 livePriceTick = (last.price,last.time)
@@ -272,7 +288,7 @@ final class AppEnvironment {
             guard token == requestID else { continue }
             let reconnect = generation != nil && generation != chartGeneration
             let elapsed = -lastChartCheck.timeIntervalSinceNow
-            guard reconnect || (elapsed > 15 && (generation == nil || dataFreshness != .realTime)) else { continue }
+            guard (reconnect && elapsed > 4) || (elapsed > 15 && (generation == nil || needsHistory)) else { continue }
             lastChartCheck = Date()
             var target = symbol
             if generation == nil, let other = symbol.alternate,
@@ -290,13 +306,14 @@ final class AppEnvironment {
     }
 
     private func install(_ result: MarketDataManager.HistoryResult, generation: Int?) {
-        if selectedSymbol.id != result.symbol.id {
+        if selectedSymbol.id != result.symbol.id || chartGeneration != generation {
             tape = []
             selectedDrawingID = nil
             activeDrawingTool = nil
         }
         selectedSymbol = result.symbol
         chartGeneration = generation
+        needsHistory = result.freshness == .cached
         lastChartCheck = Date()
         chartThrough = Date()
         livePriceTick = nil
@@ -315,6 +332,8 @@ final class AppEnvironment {
     func loadChart(symbol: MarketSymbol, timeframe: Timeframe) async {
         let timeframe = symbol.supports(timeframe) ? timeframe : Timeframe.m1
         chartGeneration = nil
+        chartThrough = Date()
+        needsHistory = true
         lastChartCheck = Date()
         historyTask?.cancel()
         analysisTask?.cancel()
@@ -346,6 +365,9 @@ final class AppEnvironment {
             install(res,generation:revision)
         } catch {
             guard token == requestID else { return }
+            let revision = await TradeHub.shared.revision(symbol.provider)
+            guard token == requestID else { return }
+            chartGeneration = revision
             lastErrorMessage = error.localizedDescription
         }
         isLoadingChart = false
@@ -406,8 +428,12 @@ final class AppEnvironment {
                let result = try? await MarketDataManager.shared.fetchCandles(symbol:sym,timeframe:timeframe,fallback:false),
                result.freshness == .realTime { bars = result.candles }
             if let q = try? await MarketDataManager.shared.fetchQuote(symbol:sym), !Task.isCancelled {
-                if let previous = quotes[id], previous.timestamp > q.timestamp { continue }
-                quotes[id] = q
+                let previous = quotes[id]
+                if let previous, previous.freshness == .realTime && previous.timestamp >= q.timestamp {
+                    if !bars.isEmpty { evaluateAlertsAndPaperOrders(for:previous,additional:bars) }
+                    continue
+                }
+                if previous == nil || q.freshness == .realTime { quotes[id] = q }
                 evaluateAlertsAndPaperOrders(for:q,additional:bars)
             }
         }
@@ -490,6 +516,8 @@ final class AppEnvironment {
             }
         }
 
+        guard paperEngine.openOrders.contains(where:{ $0.symbolID == quote.symbolID }) ||
+              paperEngine.positions.contains(where:{ $0.symbolID == quote.symbolID }) else { return }
         let ordersBefore = paperEngine.openOrders.count
         let closed = paperEngine.processPriceTick(symbolID: quote.symbolID, price: quote.price)
         if ordersBefore != paperEngine.openOrders.count || !closed.isEmpty {
