@@ -6,7 +6,7 @@ final class NavigationTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-drawing.favorites","Date and Price Range|Trend Line"]
-        app.launch()
+        app.launchAuthorized()
         let range = app.buttons["quick.Date and Price Range"]
         XCTAssertTrue(range.waitForExistence(timeout:20))
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
@@ -33,7 +33,16 @@ final class NavigationTests: XCTestCase {
         let finish = app.buttons["intro.finish"]
         XCTAssertTrue(finish.waitForExistence(timeout:20))
         capture("Welcome")
+        XCTAssertFalse(app.tabBars.buttons["Markets"].exists)
         finish.tap()
+        XCTAssertTrue(app.staticTexts["Enter Invite Code"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.tabBars.buttons["Charts"].exists)
+        for bad in ["wrong","Expired Fixture"] {
+            app.submitInvite(bad)
+            XCTAssertTrue(app.staticTexts["access.error"].waitForExistence(timeout:8))
+            XCTAssertFalse(app.tabBars.buttons["Markets"].exists)
+        }
+        app.submitInvite("Simulator Access")
         let session = app.buttons["chart.session"].firstMatch
         XCTAssertTrue(session.waitForExistence(timeout:12))
         session.tap()
@@ -56,8 +65,7 @@ final class NavigationTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
-        app.launch()
-        if app.buttons["intro.finish"].waitForExistence(timeout:2) { app.buttons["intro.finish"].tap() }
+        app.launchAuthorized()
         let trend = app.buttons["quick.Trend Line"]
         XCTAssertTrue(trend.waitForExistence(timeout:25))
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
@@ -90,7 +98,7 @@ final class NavigationTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
-        app.launch()
+        app.launchAuthorized()
         XCTAssertTrue(app.tabBars.buttons["Markets"].waitForExistence(timeout:25))
         app.tabBars.buttons["Markets"].tap()
         XCTAssertTrue(app.navigationBars["Markets"].waitForExistence(timeout:10))
@@ -116,8 +124,7 @@ final class NavigationTests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
-        app.launch()
-        if app.buttons["intro.finish"].waitForExistence(timeout:2) { app.buttons["intro.finish"].tap() }
+        app.launchAuthorized()
         let tools = app.tabBars.buttons["Tools"]
         XCTAssertTrue(tools.waitForExistence(timeout:25))
         let controls = app.buttons["Chart controls"]
@@ -143,5 +150,22 @@ final class NavigationTests: XCTestCase {
         image.name = name
         image.lifetime = .keepAlways
         add(image)
+    }
+}
+extension XCUIApplication {
+    @MainActor func submitInvite(_ code: String) {
+        let field = secureTextFields["access.code"]
+        XCTAssertTrue(field.waitForExistence(timeout:10))
+        field.tap()
+        field.typeText(code)
+        buttons["Activate"].tap()
+    }
+    @MainActor func launchAuthorized() {
+        launch()
+        if buttons["intro.finish"].waitForExistence(timeout:3) { buttons["intro.finish"].tap() }
+        if !tabBars.buttons["Markets"].waitForExistence(timeout:3) {
+            submitInvite("Simulator Access")
+        }
+        XCTAssertTrue(tabBars.buttons["Markets"].waitForExistence(timeout:20))
     }
 }

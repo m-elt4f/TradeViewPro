@@ -105,7 +105,7 @@ extension GraphicsContext {
             line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w)
             let rr = risk > 0 && profit > 0 ? String(format:"R/R %.2f",profit/risk) : "Check stop & target"
             let labels = ["Entry "+Study.price(entry)+" · "+rr,"Stop "+Study.change(entry,object.anchors[1].price),"Target "+Study.change(entry,object.anchors[2].price)]
-            panel(labels,at:a,in:f,color:color)
+            if selected { panel(labels,at:a,in:f,color:color) }
         case .fibRetracement, .fibExtension, .fibChannel:
             for ratio in DrawingObject.ratios {
                 if object.type == .fibChannel {
@@ -124,7 +124,7 @@ extension GraphicsContext {
             }
         case .textAnnotation: note(object.text,x:a.x,y:max(7,min(f.bottom-7,a.y)),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
         case .datePrice,.dateRange,.priceRange,.positionForecast,.sector,.barsPattern,.ghostFeed,.anchoredVWAP,.fixedProfile,.anchoredProfile:
-            paintStudy(object,f,points,color)
+            paintStudy(object,f,points,color,selected:selected)
         case .trendLine: line(a,b,color,w)
         case .ray, .extended:
             let factor = 2 * (f.width+f.bottom+abs(a.x)+abs(a.y)+abs(b.x)+abs(b.y))/max(0.01,hypot(b.x-a.x,b.y-a.y))

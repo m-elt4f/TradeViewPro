@@ -2,7 +2,7 @@
 
 ## Resume here · Beta 5 in progress
 
-Started at 9514331. Run the unchanged Beta 4 application with a repeatable Markets up/down scroll workload before optimizing. Deployment authorization for a free server has been requested. Keep credentials out of source, logs and public builds.
+Started at 9514331. Run the unchanged Beta 4 application with a repeatable Markets up/down scroll workload before optimizing. Deployment authorization for a free server has been requested. Baseline run 53186865874. Added server validation, SQL-backed sessions, limits, a dedicated Keychain item, root and background gates, explicit Continue and selected-only measurement panels. Node tests pass. Production authorization pending. Next finish chart analysis, optimization and CI.
 
 ## Previous release · Trade World 1.0 Beta 4 published
 

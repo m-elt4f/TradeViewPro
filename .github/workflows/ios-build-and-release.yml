@@ -23,7 +23,7 @@ env:
   PROJECT: ApexTrade.xcodeproj
   CONFIGURATION: Release
   ARCHIVE_PATH: ${{ github.workspace }}/build/ApexTrade.xcarchive
-  IPA_PATH: ${{ github.workspace }}/build/TradeWorld-v1.0-Beta4.ipa
+  IPA_PATH: ${{ github.workspace }}/build/TradeWorld-v1.0-Beta5.ipa
   BUILD_LOG: ${{ github.workspace }}/build/xcodebuild.log
 
 jobs:
@@ -68,12 +68,19 @@ jobs:
           xcodegen generate --spec project.yml
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -list
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Resolve and test on iPhone 17 Pro Max
         run: |
           set -euo pipefail
           mkdir -p build
           xcodebuild -version
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -resolvePackageDependencies
+          node --test access/gate.test.mjs
+          node access/local.mjs --serve &
+          GATE_PID=$!
+          trap 'kill "$GATE_PID" || true' EXIT
           xcodebuild test -project "$PROJECT" -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,id=$DEVICE" \
             -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -resultBundlePath build/Tests.xcresult \

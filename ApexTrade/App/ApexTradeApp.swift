@@ -3,55 +3,54 @@ import BackgroundTasks
 
 @main
 struct ApexTradeApp: App {
-    @State private var environment: AppEnvironment
-    @Environment(\.scenePhase) private var phase
     static let alertRefreshIdentifier = "com.apextrade.personal.alertRefresh"
+    @State private var access = AccessModel()
+    @Environment(\.scenePhase) private var phase
 
     init() {
-        if ProcessInfo.processInfo.arguments.contains("-testIntro") { UserDefaults.standard.removeObject(forKey:"intro.build4") }
-        let model = AppEnvironment()
-        _environment = State(initialValue:model)
-        Self.registerBackgroundTasks(model)
-    }
-
-    @AppStorage("intro.build4") private var seen = false
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .environment(environment)
-                .accessibilityHidden(!seen)
-                .overlay {
-                    if !seen {
-                        Welcome { withAnimation(.easeOut(duration:0.25)) { seen = true } }
-                    }
-                }
-                .preferredColorScheme(environment.resolvedColorScheme)
-                .task(id:phase) {
-                    guard phase == .active else { return }
+        BGTaskScheduler.shared.register(forTaskWithIdentifier:Self.alertRefreshIdentifier,using:nil) { task in
+            let job = Task { @MainActor in
+                do {
+                    guard let token = SessionVault.read() else { throw AccessError.denied }
+                    _ = try await AccessAPI.send("validate",value:token)
+                    try Task.checkCancellation()
                     Self.scheduleAlertRefresh()
-                    async let feeds: Void = environment.runMarketFeeds()
-                    while !Task.isCancelled {
-                        await environment.refreshMonitored()
-                        try? await Task.sleep(for:.seconds(60))
-                    }
-                    _ = await feeds
-                }
+                    let model = AppEnvironment(automatic:false)
+                    await model.bootstrap()
+                    await model.refreshMonitored()
+                    task.setTaskCompleted(success:!Task.isCancelled)
+                } catch { task.setTaskCompleted(success:false) }
+            }
+            task.expirationHandler = { job.cancel() }
         }
     }
 
-    private static func registerBackgroundTasks(_ environment: AppEnvironment) {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.alertRefreshIdentifier, using: nil) { task in
-            Self.scheduleAlertRefresh()
-            guard let refreshTask = task as? BGAppRefreshTask else {
-                task.setTaskCompleted(success: false)
-                return
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if !access.seen {
+                    Welcome { access.proceed() }
+                } else if let model = access.model {
+                    ContentView()
+                        .environment(model)
+                        .preferredColorScheme(model.resolvedColorScheme)
+                        .task(id:phase) {
+                            guard phase == .active else { return }
+                            Self.scheduleAlertRefresh()
+                            async let feeds: Void = model.runMarketFeeds()
+                            while !Task.isCancelled {
+                                await model.refreshMonitored()
+                                try? await Task.sleep(for:.seconds(60))
+                            }
+                            _ = await feeds
+                        }
+                } else { InviteView(access:access) }
             }
-            let work = Task {
-                await environment.refreshMonitored()
-                refreshTask.setTaskCompleted(success: !Task.isCancelled)
-            }
-            refreshTask.expirationHandler = {
-                work.cancel()
+            .overlay { if phase == .background { Color.black.ignoresSafeArea() } }
+            .onChange(of:phase) { if phase == .background { access.suspend() } }
+            .task(id:phase) {
+                guard phase == .active else { return }
+                await access.monitor()
             }
         }
     }

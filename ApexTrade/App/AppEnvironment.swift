@@ -145,8 +145,8 @@ final class AppEnvironment {
         static let theme = "preferred_scheme"
     }
 
-    init() {
-        Task { await bootstrap() }
+    init(automatic: Bool = true) {
+        if automatic { Task { await bootstrap() } }
     }
 
     func bootstrap() async {

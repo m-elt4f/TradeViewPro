@@ -5,7 +5,7 @@ final class ScrollTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
-        app.launch()
+        app.launchAuthorized()
         let markets = app.tabBars.buttons["Markets"]
         XCTAssertTrue(markets.waitForExistence(timeout:25))
         markets.tap()

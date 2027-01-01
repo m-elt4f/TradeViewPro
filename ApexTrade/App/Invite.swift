@@ -1,0 +1,157 @@
+import SwiftUI
+import Security
+
+enum SessionVault {
+    private static let query: [String:Any] = [
+        kSecClass as String:kSecClassGenericPassword,
+        kSecAttrService as String:"com.apextrade.personal.access",
+        kSecAttrAccount as String:"session"
+    ]
+    static func read() -> String? {
+        var q = query
+        q[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary,&result) == errSecSuccess,let bytes = result as? Data else { return nil }
+        return String(data:bytes,encoding:.utf8)
+    }
+    static func clear() { SecItemDelete(query as CFDictionary) }
+    static func save(_ token: String) throws {
+        clear()
+        var q = query
+        q[kSecValueData as String] = Data(token.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        guard SecItemAdd(q as CFDictionary,nil) == errSecSuccess else { throw AccessError.storage }
+    }
+}
+
+enum AccessError: String,Error {
+    case denied = "Invalid, expired or revoked access. Check case and spaces."
+    case limited = "Too many attempts. Please wait before trying again."
+    case storage = "Session could not be saved in Keychain."
+    case setup = "The owner has not configured the access server."
+    case offline = "Unable to verify access. Check the connection and retry."
+}
+
+final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession,task: URLSessionTask,willPerformHTTPRedirection response: HTTPURLResponse,newRequest request: URL,completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+}
+
+enum AccessAPI {
+    struct Reply: Decodable { let token: String?; let expiry: Double }
+    private static let session = URLSession(configuration:.ephemeral,delegate:NoRedirect(),delegateQueue:nil)
+    static func send(_ path: String,value: String) async throws -> Reply {
+        #if DEBUG && targetEnvironment(simulator)
+        let base = "http://127.0.0.1:18475"
+        #else
+        let base = "UNCONFIGURED"
+        guard base.hasPrefix("https://") else { throw AccessError.setup }
+        #endif
+        guard let url = URL(string:base+"/"+path) else { throw AccessError.setup }
+        var request = URLRequest(url:url,timeoutInterval:10)
+        request.httpMethod = "POST"
+        request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        request.httpBody = try JSONEncoder().encode([(path == "activate" ? "code":"token"):value])
+        let (bytes,response) = try await session.data(for:request)
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 200:
+            let reply = try JSONDecoder().decode(Reply.self,from:bytes)
+            guard reply.expiry > Date().timeIntervalSince1970*1000 else { throw AccessError.denied }
+            return reply
+        case 401,403: throw AccessError.denied
+        case 429: throw AccessError.limited
+        default: throw AccessError.offline
+        }
+    }
+}
+
+@MainActor @Observable final class AccessModel {
+    private(set) var model: AppEnvironment?
+    private(set) var seen: Bool
+    init() {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-testIntro") {
+            UserDefaults.standard.removeObject(forKey:"intro.build5")
+            SessionVault.clear()
+        }
+        #endif
+        seen = UserDefaults.standard.bool(forKey:"intro.build5")
+    }
+    private(set) var busy = false
+    private(set) var message = ""
+    private var epoch = 0
+    private var deadline = Date.distantPast
+    func proceed() {
+        UserDefaults.standard.set(true,forKey:"intro.build5")
+        seen = true
+    }
+    func suspend() { epoch += 1; model = nil; busy = false }
+    func check(_ code: String? = nil) async {
+        guard seen,!busy,let value = code ?? SessionVault.read() else { return }
+        let generation = epoch
+        busy = true; message = ""
+        defer { if generation == epoch { busy = false } }
+        do {
+            let result = try await AccessAPI.send(code == nil ? "validate":"activate",value:value)
+            guard epoch == generation,!Task.isCancelled else { return }
+            if code != nil {
+                guard let token = result.token,token.count == 64 else { throw AccessError.offline }
+                try SessionVault.save(token)
+            }
+            deadline = Date(timeIntervalSince1970:result.expiry/1000)
+            if model == nil { model = AppEnvironment() }
+        } catch {
+            guard epoch == generation,!Task.isCancelled else { return }
+            let problem = error as? AccessError ?? .offline
+            if problem == .denied && code == nil { SessionVault.clear() }
+            model = nil; message = problem.rawValue
+        }
+    }
+    func monitor() async {
+        if seen { await check() }
+        while !Task.isCancelled {
+            do { try await Task.sleep(for:.seconds(30)) } catch { return }
+            if model != nil {
+                if deadline <= Date() { model = nil; SessionVault.clear(); message = AccessError.denied.rawValue }
+                else { await check() }
+            }
+        }
+    }
+}
+
+struct InviteView: View {
+    let access: AccessModel
+    @State private var code = ""
+    @State private var reveal = false
+    var body: some View {
+        ZStack {
+            LinearGradient(colors:[.black,Color(red:0.025,green:0.09,blue:0.16),.black],startPoint:.topLeading,endPoint:.bottomTrailing).ignoresSafeArea()
+            ScrollView {
+                VStack(spacing:24) {
+                    Image("BrandEarth").resizable().scaledToFit().frame(width:205).clipShape(Circle())
+                    Image("BrandTitle").resizable().scaledToFit().frame(width:185)
+                    Text("Enter Invite Code").font(.title.bold())
+                    HStack {
+                        Group {
+                            if reveal { TextField("Invite code",text:$code) }
+                            else { SecureField("Invite code",text:$code) }
+                        }.textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("access.code")
+                        Button { reveal.toggle() } label: { Image(systemName:reveal ? "eye.slash":"eye") }
+                            .accessibilityLabel(reveal ? "Hide code":"Show code")
+                    }.padding().liquidGlassCard(cornerRadius:20)
+                    Button {
+                        let input = code
+                        reveal = false; code = ""
+                        Task { await access.check(input) }
+                    } label: {
+                        Text("Activate").font(.headline).frame(maxWidth:.infinity,minHeight:50).liquidGlassPill(isActive:true)
+                    }.disabled(code.isEmpty || access.busy)
+                    if access.busy { ProgressView("Verifying access…") }
+                    if !access.message.isEmpty {
+                        Text(access.message).foregroundStyle(.orange).accessibilityIdentifier("access.error")
+                        Button("Retry saved session") { Task { await access.check() } }.disabled(access.busy || SessionVault.read() == nil)
+                    }
+                }.padding(28).padding(.top,38).frame(maxWidth:490).frame(maxWidth:.infinity)
+            }.scrollDismissesKeyboard(.interactively)
+        }.environment(\.colorScheme,.dark)
+    }
+}

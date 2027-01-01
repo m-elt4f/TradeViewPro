@@ -245,7 +245,10 @@ struct NativeChart: View {
             }
         case .tap(let p):
             view.cursor = nil
-            guard p.x <= f.width, p.y <= f.bottom else { return false }
+            guard p.x <= f.width, p.y <= f.bottom else {
+                if editable { env.selectedDrawingID = nil }
+                return false
+            }
             if let tool {
                 if !tool.free { place(tool,p,f) }
             } else if let item = hit(p,f) { env.selectDrawing(item) }

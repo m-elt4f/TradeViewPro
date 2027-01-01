@@ -124,7 +124,10 @@ extension GraphicsContext {
         fill(Path(roundedRect:CGRect(x:x,y:y,width:width,height:height),cornerRadius:6),with:.color(.black.opacity(0.83)))
         for (i,label) in lines.enumerated() { note(label,x:x+5,y:y+10+CGFloat(i)*14,color:.white) }
     }
-    func paintStudy(_ item: DrawingObject,_ f: ChartFrame,_ points: [CGPoint],_ color: Color) {
+    func paintStudy(_ item: DrawingObject,_ f: ChartFrame,_ points: [CGPoint],_ color: Color,selected: Bool) {
+        func panel(_ lines: [String],at p: CGPoint,in frame: ChartFrame,color tint: Color) {
+            if selected { self.panel(lines,at:p,in:frame,color:tint) }
+        }
         let a = points[0],b = points.count > 1 ? points[1]:a
         let style = StrokeStyle(lineWidth:item.lineWidth,lineCap:.round,dash:item.inkStyle?.dash ?? [])
         if f.synthetic && [.anchoredVWAP,.fixedProfile,.anchoredProfile,.barsPattern,.ghostFeed].contains(item.type) {
@@ -199,6 +202,7 @@ extension GraphicsContext {
                     }
                 }
                 stroke(path,with:.color(color),style:style)
+                if !selected { note("Manual",x:max(2,c.x),y:max(8,c.y-8),color:color) }
                 panel(["Manual · "+item.type.rawValue],at:c,in:f,color:color)
             }
         default: break

@@ -64,7 +64,7 @@ struct SettingsView: View {
             }
 
             Section("About Trade World") {
-                LabeledContent("Version", value: "1.0 Beta 4")
+                LabeledContent("Version", value: "1.0 Beta 5")
                 LabeledContent("Privacy", value: "Local storage • Optional online translation")
                 LabeledContent("Real-money execution", value: "Disabled (Paper Only)")
             }
