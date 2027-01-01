@@ -40,6 +40,7 @@ struct NewsDesk: View {
         return rows
     }
     var body: some View {
+        let visible = current
         List {
             Section {
                 Picker("Coverage",selection:$filter) {
@@ -61,7 +62,7 @@ struct NewsDesk: View {
                     Text("Unavailable or cached · "+missing.joined(separator:", ")).font(.caption).foregroundStyle(.orange)
                 }
             }
-            if current.isEmpty && !loading {
+            if visible.isEmpty && !loading {
                 Text(missing.isEmpty ? "No direct mentions. Try another filter." : "No matching items available. Pull to retry.").foregroundStyle(.secondary)
                 if !calendar && filter == 1 {
                     Section(symbol.isCrypto ? "Broader crypto headlines":"Broader market headlines") {
@@ -71,7 +72,7 @@ struct NewsDesk: View {
                     }
                 }
             }
-            ForEach(current) { row in
+            ForEach(visible) { row in
                 DeskRow(row:row,dari:dari,relevant:!calendar && row.matches(symbol) ? symbol.ticker:nil)
             }
         }

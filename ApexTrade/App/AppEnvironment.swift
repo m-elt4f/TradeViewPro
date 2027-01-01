@@ -1,6 +1,10 @@
 import SwiftUI
 import Observation
 
+@Observable final class QuoteCell {
+    var value: MarketQuote?
+}
+
 /// Central @Observable application store wired into SwiftUI environment.
 /// Manages watchlists, chart layouts, indicators, drawings, alerts, paper trading, journal, and theme state.
 @MainActor
@@ -114,7 +118,26 @@ final class AppEnvironment {
     ]
     var activeWatchlistIndex: Int = 0
     var recentSymbolIDs: [String] = []
-    var quotes: [String: MarketQuote] = [:]
+    private let quoteCells = Dictionary(uniqueKeysWithValues:SymbolCatalog.searchable.map { ($0.id,QuoteCell()) })
+    var hasStockKey = APIConfiguration.hasTwelveDataKey
+    var quotes: [String: MarketQuote] = [:] {
+        didSet {
+            for (id,q) in quotes where q != oldValue[id] { quoteCells[id]?.value = q }
+            for id in oldValue.keys where quotes[id] == nil { quoteCells[id]?.value = nil }
+        }
+    }
+    func rowQuote(_ symbol: MarketSymbol) -> MarketQuote? {
+        guard let cell = quoteCells[symbol.id] else { return displayQuote(symbol) }
+        let q = cell.value
+        if let q,q.freshness == .realTime { return q }
+        guard let other = symbol.alternate,let alt = quoteCells[other.id]?.value,alt.freshness != .cached else { return q }
+        return q == nil || q?.freshness == .cached || (!connected.contains(symbol.provider) && alt.freshness == .realTime) ? alt:q
+    }
+    func positionMarks() -> [String:Double] {
+        var result = [String:Double]()
+        for position in paperEngine.positions { result[position.symbolID] = quoteCells[position.symbolID]?.value?.price }
+        return result
+    }
 
     // Alerts
     var alertRules: [PriceAlertRule] = []
@@ -227,13 +250,18 @@ final class AppEnvironment {
     }
 
     func quotePlaceholder(_ symbol: MarketSymbol) -> String {
-        if !symbol.isCrypto { return APIConfiguration.hasTwelveDataKey ? "—" : "Key required" }
+        if !symbol.isCrypto { return hasStockKey ? "—" : "Key required" }
         for route in symbol.routes {
             if let price = pricesOnly[route.id] {
                 return route.exchange + " · " + PriceFormatter.format(price,precision:route.pricePrecision)
             }
         }
         return symbol.routes.allSatisfy { attemptedSnapshots.contains($0.provider) } ? "Unavailable" : "Loading…"
+    }
+
+    func stopWork() {
+        historyTask?.cancel()
+        analysisTask?.cancel()
     }
 
     func runMarketFeeds() async {
@@ -610,7 +638,7 @@ final class AppEnvironment {
     }
 
     func freshPrice(_ id: String) -> Double? {
-        guard let q = quotes[id], q.freshness == .realTime, abs(q.timestamp.timeIntervalSinceNow) < 90 else { return nil }
+        guard let q = quoteCells[id]?.value, q.freshness == .realTime, abs(q.timestamp.timeIntervalSinceNow) < 90 else { return nil }
         return q.price
     }
 

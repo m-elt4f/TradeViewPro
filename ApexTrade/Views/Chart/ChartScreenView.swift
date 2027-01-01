@@ -149,7 +149,7 @@ struct ChartScreenView: View {
     }
 
     private var headerCard: some View {
-        let quote = replay == nil ? env.quotes[env.selectedSymbol.id] : nil
+        let quote = replay == nil ? env.rowQuote(env.selectedSymbol) : nil
         let lastPrice = quote?.price ?? env.livePriceTick?.price ?? env.candles.last?.close
         let price = replay.flatMap { env.candles.prefix($0).last?.close } ?? lastPrice
         return HStack(spacing: 8) {

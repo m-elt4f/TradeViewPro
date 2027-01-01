@@ -66,44 +66,7 @@ struct WatchlistView: View {
                         Section(wl.name) {
                             ForEach(wl.symbolIDs, id: \.self) { symID in
                                 if let sym = SymbolCatalog.symbol(forID: symID) {
-                                    let quote = env.displayQuote(sym)
-                                    Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
-                                        HStack {
-                                            MarketIcon(symbol:sym)
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                HStack(spacing: 6) {
-                                                    Text(sym.ticker).font(.headline)
-                                                    if let q = quote {
-                                                        Text(q.freshness == .realTime ? q.timestamp.formatted(date:.omitted,time:.shortened) : q.freshness.badgeText)
-                                                            .font(.system(size: 8, weight: .bold))
-                                                            .padding(.horizontal, 5)
-                                                            .padding(.vertical, 1.5)
-                                                            .background((q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning).opacity(0.2), in: Capsule())
-                                                            .foregroundStyle(q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning)
-                                                    }
-                                                }
-                                                Text(quote.map { $0.venue + " · " + $0.period } ?? sym.displayName)
-                                                    .font(.caption2)
-                                                    .foregroundStyle(.secondary)
-                                                if let q = quote, q.high > 0 {
-                                                    Text("H \(PriceFormatter.format(q.high, precision: sym.pricePrecision))  L \(PriceFormatter.format(q.low, precision: sym.pricePrecision))  Vol \(PriceFormatter.compactVolume(q.volume))")
-                                                        .font(.system(size: 10).monospacedDigit())
-                                                        .foregroundStyle(.secondary)
-                                                }
-                                            }
-                                            Spacer()
-                                            VStack(alignment: .trailing, spacing: 2) {
-                                                Text(quote.map { PriceFormatter.format($0.price, precision: sym.pricePrecision) } ?? env.quotePlaceholder(sym))
-                                                    .font(.subheadline.monospacedDigit().weight(.bold))
-                                                if let q = quote {
-                                                    Text(PriceFormatter.signedPercent(q.changePercent))
-                                                        .font(.caption.monospacedDigit().weight(.semibold))
-                                                        .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
+                                    WatchLine(sym:sym,onSelectSymbol:onSelectSymbol)
                                 }
                             }
                             .onDelete { offsets in
@@ -154,5 +117,51 @@ struct WatchlistView: View {
             }
             .task(id:currentWatchlist?.symbolIDs) { await env.refreshWatchlistQuotes() }
         }
+    }
+}
+
+private struct WatchLine: View {
+    @Environment(AppEnvironment.self) private var env
+    let sym: MarketSymbol
+    let onSelectSymbol: (MarketSymbol) -> Void
+    var body: some View {
+        let quote = env.rowQuote(sym)
+        Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
+            HStack {
+                MarketIcon(symbol:sym)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(sym.ticker).font(.headline)
+                        if let q = quote {
+                            Text(q.freshness == .realTime ? q.timestamp.formatted(date:.omitted,time:.shortened) : q.freshness.badgeText)
+                                .font(.system(size: 8, weight: .bold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background((q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning).opacity(0.2), in: Capsule())
+                                .foregroundStyle(q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning)
+                        }
+                    }
+                    Text(quote.map { $0.venue + " · " + $0.period } ?? sym.displayName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    if let q = quote, q.high > 0 {
+                        Text("H \(PriceFormatter.format(q.high, precision: sym.pricePrecision))  L \(PriceFormatter.format(q.low, precision: sym.pricePrecision))  Vol \(PriceFormatter.compactVolume(q.volume))")
+                            .font(.system(size: 10).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(quote.map { PriceFormatter.format($0.price, precision: sym.pricePrecision) } ?? env.quotePlaceholder(sym))
+                        .font(.subheadline.monospacedDigit().weight(.bold))
+                    if let q = quote {
+                        Text(PriceFormatter.signedPercent(q.changePercent))
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

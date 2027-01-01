@@ -88,8 +88,7 @@ struct DrawingToolbarView: View {
     @AppStorage("drawing.template") var template = ""
     @AppStorage("drawing.favorites") var favorites = "Trend Line|Horizontal Line|Rectangle"
     @State private var tab = 0
-    private func row(_ tool: DrawingToolType) -> some View {
-        let names = favorites.components(separatedBy:"|").filter { !$0.isEmpty }
+    private func row(_ tool: DrawingToolType,_ names: [String]) -> some View {
         let saved = names.contains(tool.rawValue)
         return HStack {
             Button {
@@ -109,6 +108,7 @@ struct DrawingToolbarView: View {
     }
 
     var body: some View {
+        let names = favorites.components(separatedBy:"|").filter { !$0.isEmpty }
         NavigationStack {
             List {
                 Picker("Drawing section",selection:$tab) {
@@ -118,11 +118,11 @@ struct DrawingToolbarView: View {
                 }.pickerStyle(.segmented)
                 if tab == 0 {
                     Section("Favorites") {
-                        ForEach(favorites.split(separator:"|").compactMap { DrawingToolType(rawValue:String($0)) }) { tool in row(tool) }
+                        ForEach(favorites.split(separator:"|").compactMap { DrawingToolType(rawValue:String($0)) }) { tool in row(tool,names) }
                         Text("Star a tool for quick access. Tap each anchor or drag to place a line. For positions place entry, stop and target. Patterns and ghost feeds copy a range to a third anchor. Sector uses center, radius and end angle. Forecasts are manual scenarios. VWAP and profiles use loaded bars.").font(.caption).foregroundStyle(.secondary)
                     }
                     ForEach(DrawingGroup.allCases,id:\.rawValue) { group in
-                        Section(group.rawValue) { ForEach(group.tools) { tool in row(tool) } }
+                        Section(group.rawValue) { ForEach(group.tools) { tool in row(tool,names) } }
                     }
                 } else if tab == 1 {
                 Section("Pen & selection") {

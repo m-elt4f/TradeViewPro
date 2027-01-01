@@ -34,7 +34,7 @@ struct ChartAssistant: View {
             ZStack {
                 Circle().fill(.thinMaterial)
                 Circle().strokeBorder(.linearGradient(colors:[.mint,.white.opacity(0.45),.red],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:1)
-                Image("BrandEarth").resizable().scaledToFit().scaleEffect(1.76).clipShape(Circle()).padding(4)
+                Image("BrandEarth").resizable().scaledToFit().scaleEffect(1.76).frame(width:37,height:37).clipShape(Circle())
                 Text("AI").font(.caption2.bold()).foregroundStyle(.white).padding(.horizontal,4).background(.black.opacity(0.82),in:Capsule()).offset(y:14)
             }.frame(width:46,height:46).contentShape(Circle())
             .opacity(dim && !panel && !touched ? 0.3:1)

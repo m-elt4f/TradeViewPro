@@ -19,19 +19,46 @@ final class NavigationTests: XCTestCase {
         plot.coordinate(withNormalizedOffset:CGVector(dx:0.63,dy:0.56)).tap()
         XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout:6))
         capture("Measurement")
+        plot.coordinate(withNormalizedOffset:CGVector(dx:0.72,dy:0.17)).tap()
+        XCTAssertTrue(range.waitForExistence(timeout:6))
+        capture("Deselected")
+        plot.coordinate(withNormalizedOffset:CGVector(dx:0.38,dy:0.46)).tap()
+        XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout:6))
         app.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(range.waitForExistence(timeout:5))
         app.buttons["Redo"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
     }
 
-    @MainActor func testWelcomeAndSession() throws {
+    @MainActor func testResearchPanel() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchAuthorized()
+        let button = app.descendants(matching:.any)["chart.assistant"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout:10))
+        let start = button.frame.midX
+        let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
+        let target = plot.coordinate(withNormalizedOffset:CGVector(dx:start > 150 ? 0.08:0.73,dy:0.45))
+        button.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.12,thenDragTo:target)
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == 'Idle'"),object:button)],timeout:12) == .completed)
+        XCTAssertGreaterThan(abs(button.frame.midX-start),100)
+        button.tap()
+        let analyze = app.buttons["research.current"].firstMatch
+        XCTAssertTrue(analyze.waitForExistence(timeout:10))
+        analyze.tap()
+        XCTAssertTrue(app.staticTexts["research.result"].firstMatch.waitForExistence(timeout:25))
+        capture("Research")
+    }
+
+    @MainActor func testWelcomeAndSession() async throws {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["-testIntro","-stillIntro"]
         app.launch()
         let finish = app.buttons["intro.finish"]
         XCTAssertTrue(finish.waitForExistence(timeout:20))
+        try await Task.sleep(for:.seconds(5))
+        XCTAssertTrue(finish.exists)
         capture("Welcome")
         XCTAssertFalse(app.tabBars.buttons["Markets"].exists)
         finish.tap()

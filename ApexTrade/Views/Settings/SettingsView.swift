@@ -34,6 +34,7 @@ struct SettingsView: View {
                 Button("Save Keys to Keychain") {
                     let stock = KeychainStore.save(twelveDataKey, for: .twelveData)
                     let news = KeychainStore.save(finnhubKey, for: .finnhub)
+                    env.hasStockKey = APIConfiguration.hasTwelveDataKey
                     saveBanner = stock && news ? "Keychain updated." : "Could not save one or more keys."
                 }
                 if let saveBanner {

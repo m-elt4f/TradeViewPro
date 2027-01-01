@@ -1,5 +1,32 @@
 import SwiftUI
 import Security
+import CryptoKit
+
+struct AccessOrigin: Decodable {
+    let origin,signature: String
+    static let publicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1qY5GTM6/z98F43j4jB3d/7g6s+4KZnLbS6CxKjRSgQsQwgOIsxXqF+Um0gDAM/UdVOJEaI/YH/fBt1Hw6zUCQ=="
+    func verified(key: String = Self.publicKey) throws -> String {
+        guard let der = Data(base64Encoded:key),let raw = Data(base64Encoded:signature),
+              let publicKey = try? P256.Signing.PublicKey(derRepresentation:der),
+              let proof = try? P256.Signing.ECDSASignature(rawRepresentation:raw),
+              origin.range(of:#"^https://trade-world-access\.[a-z0-9-]+\.workers\.dev$"#,options:.regularExpression) != nil,
+              publicKey.isValidSignature(proof,for:Data(origin.utf8)) else { throw AccessError.setup }
+        return origin
+    }
+}
+actor OriginResolver {
+    static let shared = OriginResolver()
+    private var cached: String?
+    func resolve() async throws -> String {
+        if let cached { return cached }
+        let config = URL(string:"https://raw.githubusercontent.com/m-elt4f/TradeViewPro/main/access/origin.json")!
+        let (bytes,response) = try await URLSession.shared.data(for:URLRequest(url:config,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:8))
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw AccessError.setup }
+        let url = try JSONDecoder().decode(AccessOrigin.self,from:bytes).verified()
+        cached = url
+        return url
+    }
+}
 
 enum SessionVault {
     private static let query: [String:Any] = [
@@ -41,10 +68,9 @@ enum AccessAPI {
     private static let session = URLSession(configuration:.ephemeral,delegate:NoRedirect(),delegateQueue:nil)
     static func send(_ path: String,value: String) async throws -> Reply {
         #if DEBUG && targetEnvironment(simulator)
-        let base = "http://127.0.0.1:18475"
+        let base = "http://localhost:18475"
         #else
-        let base = "UNCONFIGURED"
-        guard base.hasPrefix("https://") else { throw AccessError.setup }
+        let base = try await OriginResolver.shared.resolve()
         #endif
         guard let url = URL(string:base+"/"+path) else { throw AccessError.setup }
         var request = URLRequest(url:url,timeoutInterval:10)
@@ -84,7 +110,7 @@ enum AccessAPI {
         UserDefaults.standard.set(true,forKey:"intro.build5")
         seen = true
     }
-    func suspend() { epoch += 1; model = nil; busy = false }
+    func suspend() { epoch += 1; model?.stopWork(); model = nil; busy = false }
     func check(_ code: String? = nil) async {
         guard seen,!busy,let value = code ?? SessionVault.read() else { return }
         let generation = epoch
@@ -103,7 +129,7 @@ enum AccessAPI {
             guard epoch == generation,!Task.isCancelled else { return }
             let problem = error as? AccessError ?? .offline
             if problem == .denied && code == nil { SessionVault.clear() }
-            model = nil; message = problem.rawValue
+            model?.stopWork(); model = nil; message = problem.rawValue
         }
     }
     func monitor() async {
@@ -111,7 +137,7 @@ enum AccessAPI {
         while !Task.isCancelled {
             do { try await Task.sleep(for:.seconds(30)) } catch { return }
             if model != nil {
-                if deadline <= Date() { model = nil; SessionVault.clear(); message = AccessError.denied.rawValue }
+                if deadline <= Date() { model?.stopWork(); model = nil; SessionVault.clear(); message = AccessError.denied.rawValue }
                 else { await check() }
             }
         }
@@ -127,7 +153,7 @@ struct InviteView: View {
             LinearGradient(colors:[.black,Color(red:0.025,green:0.09,blue:0.16),.black],startPoint:.topLeading,endPoint:.bottomTrailing).ignoresSafeArea()
             ScrollView {
                 VStack(spacing:24) {
-                    Image("BrandEarth").resizable().scaledToFit().frame(width:205).clipShape(Circle())
+                    Image("BrandEarth").resizable().scaledToFit().scaleEffect(1.74).frame(width:110,height:110).clipShape(Circle())
                     Image("BrandTitle").resizable().scaledToFit().frame(width:185)
                     Text("Enter Invite Code").font(.title.bold())
                     HStack {
@@ -150,7 +176,7 @@ struct InviteView: View {
                         Text(access.message).foregroundStyle(.orange).accessibilityIdentifier("access.error")
                         Button("Retry saved session") { Task { await access.check() } }.disabled(access.busy || SessionVault.read() == nil)
                     }
-                }.padding(28).padding(.top,38).frame(maxWidth:490).frame(maxWidth:.infinity)
+                }.padding(28).padding(.top,10).frame(maxWidth:490).frame(maxWidth:.infinity)
             }.scrollDismissesKeyboard(.interactively)
         }.environment(\.colorScheme,.dark)
     }

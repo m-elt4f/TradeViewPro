@@ -76,9 +76,9 @@ struct LiquidGlassCardModifier: ViewModifier {
             )
             .shadow(
                 color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.08),
-                radius: 16,
+                radius: 5,
                 x: 0,
-                y: 8
+                y: 3
             )
     }
 }
@@ -92,7 +92,7 @@ struct LiquidGlassPillModifier: ViewModifier {
             .background(
                 Capsule(style: .continuous)
                     .fill(isActive ? LiquidGlassTheme.accent.opacity(0.24) : Color.clear)
-                    .background(.ultraThinMaterial, in: Capsule(style: .continuous))
+                    .background(Color.primary.opacity(0.055), in: Capsule(style: .continuous))
             )
             .overlay(
                 Capsule(style: .continuous)

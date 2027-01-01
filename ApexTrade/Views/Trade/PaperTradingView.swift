@@ -7,11 +7,11 @@ struct PaperTradingView: View {
     @State private var alertMessage: String?
 
     private var equity: Double {
-        env.paperEngine.totalEquity(livePrices: env.livePriceDictionary)
+        env.paperEngine.totalEquity(livePrices: env.positionMarks())
     }
 
     private var unrealized: Double {
-        env.paperEngine.totalUnrealizedPnL(livePrices: env.livePriceDictionary)
+        env.paperEngine.totalUnrealizedPnL(livePrices: env.positionMarks())
     }
 
     private var marked: Bool {
@@ -45,6 +45,7 @@ struct PaperTradingView: View {
                     HStack {
                         statItem("Cash", PriceFormatter.currency(env.paperEngine.account.cashBalance))
                         Spacer()
+                        let unrealized = self.unrealized
                         statItem("Unrealized", marked ? PriceFormatter.currency(unrealized) : "—", color: unrealized >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                         Spacer()
                         statItem("Realized", PriceFormatter.currency(env.paperEngine.account.realizedPnL), color: env.paperEngine.account.realizedPnL >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)

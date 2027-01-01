@@ -47,38 +47,15 @@ struct MarketsOverviewView: View {
         }
     }
 
+    private static let groups = Dictionary(grouping:SymbolCatalog.defaults,by: \.assetClass)
     private var overviewList: some View {
         List {
             ForEach(AssetClass.allCases) { cls in
-                let symbols = SymbolCatalog.defaults.filter { $0.assetClass == cls }
+                let symbols = Self.groups[cls] ?? []
                 if !symbols.isEmpty {
                     Section(cls.rawValue) {
                         ForEach(symbols) { sym in
-                            let q = env.displayQuote(sym)
-                            Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
-                                HStack {
-                                    MarketIcon(symbol:sym)
-                                    VStack(alignment: .leading) {
-                                        Text(sym.ticker).font(.subheadline.weight(.semibold))
-                                        Text(q?.sourceLabel ?? sym.displayName).font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if let q {
-                                        VStack(alignment: .trailing) {
-                                            Text(PriceFormatter.format(q.price, precision: sym.pricePrecision)).font(.caption.monospacedDigit().bold())
-                                            Text(PriceFormatter.signedPercent(q.changePercent))
-                                                .font(.caption2.monospacedDigit().bold())
-                                                .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
-                                        }
-                                    } else {
-                                        Text(env.quotePlaceholder(sym))
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier((q == nil ? "pending." : "quote.") + sym.ticker)
+                            MarketLine(sym:sym,onSelectSymbol:onSelectSymbol)
                         }
                     }
                 }
@@ -100,7 +77,7 @@ struct MarketsOverviewView: View {
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(items) { sym in
-                        if let q = env.displayQuote(sym) {
+                        if let q = env.rowQuote(sym) {
                             let isPos = q.isPositive
                             let intensity = min(0.85, max(0.22, abs(q.changePercent) / 8.0))
                             Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
@@ -124,4 +101,37 @@ struct MarketsOverviewView: View {
         }
     }
 
+}
+
+private struct MarketLine: View {
+    @Environment(AppEnvironment.self) private var env
+    let sym: MarketSymbol
+    let onSelectSymbol: (MarketSymbol) -> Void
+    var body: some View {
+        let q = env.rowQuote(sym)
+        Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
+            HStack {
+                MarketIcon(symbol:sym)
+                VStack(alignment: .leading) {
+                    Text(sym.ticker).font(.subheadline.weight(.semibold))
+                    Text(q?.sourceLabel ?? sym.displayName).font(.caption2).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let q {
+                    VStack(alignment: .trailing) {
+                        Text(PriceFormatter.format(q.price, precision: sym.pricePrecision)).font(.caption.monospacedDigit().bold())
+                        Text(PriceFormatter.signedPercent(q.changePercent))
+                            .font(.caption2.monospacedDigit().bold())
+                            .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                    }
+                } else {
+                    Text(env.quotePlaceholder(sym))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier((q == nil ? "pending." : "quote.") + sym.ticker)
+    }
 }
