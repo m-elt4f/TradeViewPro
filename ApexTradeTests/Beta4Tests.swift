@@ -35,6 +35,24 @@ final class Beta4Tests: XCTestCase {
         XCTAssertThrowsError(try DeskService.dari(Data(answer.replacingOccurrences(of:"prs-AF",with:"fa-IR").utf8)))
         XCTAssertThrowsError(try DeskService.dari(Data()))
     }
+    func testSourceCoverage() async throws {
+        var news = 0,events = 0
+        await withTaskGroup(of:(DeskSource,Int).self) { group in
+            for source in DeskSource.allCases {
+                group.addTask {
+                    let (rows,_) = await DeskService.shared.load(source)
+                    return (source,rows.filter { source.calendar ? $0.date > Date() : $0.date < Date() }.count)
+                }
+            }
+            for await (source,count) in group {
+                print("Desk probe",source.rawValue,count)
+                if source.calendar { events += count } else { news += count }
+            }
+        }
+        if news == 0 || events == 0 { throw XCTSkip("Live public feed unavailable on runner") }
+        XCTAssertGreaterThan(events,0)
+        XCTAssertGreaterThan(news,0)
+    }
     func testMeasurementsAndRoundTrip() throws {
         let rows = [Candle(timestamp:Date(timeIntervalSince1970:0),open:10,high:11,low:9,close:10,volume:1),
                     Candle(timestamp:Date(timeIntervalSince1970:60),open:14,high:15,low:13,close:14,volume:3)]

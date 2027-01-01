@@ -36,8 +36,9 @@ struct Welcome: View {
                     glass("To",width*0.067,0.44).padding(.top,10)
                     ZStack(alignment:.topLeading) {
                         Image("BrandEarth").resizable().frame(width:width,height:902*k)
-                            .mask(RadialGradient(colors:[.white,.white,.clear],center:UnitPoint(x:0.495,y:0.55),startRadius:340*k,endRadius:510*k))
-                            .blendMode(.screen).shadow(color:.blue.opacity(0.2),radius:16)
+                            .mask(RadialGradient(colors:[.white,.white,.clear],center:UnitPoint(x:0.495,y:0.55),startRadius:365*k,endRadius:445*k))
+                            .mask(LinearGradient(stops:[.init(color:.clear,location:0),.init(color:.white,location:0.11),.init(color:.white,location:0.96),.init(color:.clear,location:1)],startPoint:.top,endPoint:.bottom))
+                            .shadow(color:.blue.opacity(0.2),radius:16)
                             .scaleEffect(show || still ? 1:0.66).opacity(show || still ? 1:0)
                             .animation(still ? nil : .spring(duration:0.82,bounce:0.18).delay(0.76),value:show)
                         ForEach(bars.indices,id:\.self) { i in
@@ -48,6 +49,7 @@ struct Welcome: View {
                     }.accessibilityHidden(true)
                     Image("BrandTitle").resizable().scaledToFit().frame(width:974*k)
                         .overlay { sheen(2.73).mask(Image("BrandTitle").resizable().luminanceToAlpha()) }
+                        .mask(LinearGradient(stops:[.init(color:.clear,location:0),.init(color:.white,location:0.08),.init(color:.white,location:0.94),.init(color:.clear,location:1)],startPoint:.top,endPoint:.bottom))
                         .blendMode(.screen).accessibilityLabel("Trade World")
                         .opacity(show || still ? 1:0).animation(still ? nil : .easeOut(duration:0.55).delay(2.55),value:show)
                     Spacer()

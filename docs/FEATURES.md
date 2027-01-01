@@ -10,7 +10,17 @@ Native SwiftUI Canvas, standard glass controls on supported systems, light/dark 
 
 Candles, hollow candles, OHLC bars, line, area, baseline, volume-width candles, Heikin Ashi and close-derived Renko, range, Kagi and point-and-figure views are available. The latter views approximate price movement from sampled OHLC. They cannot recover intrabar paths. Spread uses same-currency closes with matching timestamps. Grouped intervals use an integer multiple of the selected fixed interval. Tick bars are a rolling sample. Replay scopes the chart only, hiding live indicators. Alerts, order fills and the strategy lab keep using the current source feed.
 
-Twenty drawing modes in seven groups support persistent time and price anchors. Drag a tool over the chart to preview, or tap individual anchors. Select a drawing to edit, duplicate, lock, hide or delete it. Drag a handle to adjust one point. Use the quick bar to toggle OHLC snapping, undo or redo. Draw offers favorites, object management, color, width, line style, opacity, annotation text and one pen preset. There is no drawing count limit in the model. Large drawing libraries consume memory.
+Twenty-nine drawing modes in six groups support persistent time and price anchors. Drag a tool over the chart to preview, or tap individual anchors. Select a drawing to edit, duplicate, lock, hide or delete it. Drag a handle to adjust one point. Use the quick bar to toggle OHLC snapping, undo or redo. Draw offers favorites, object management, color, width, line style, opacity, annotation text and one pen preset. There is no drawing count limit in the model. Large drawing libraries consume memory.
+
+### Forecasting and Measurement
+
+- Long Position and Short Position take entry, stop and target, then display signed price changes and the reward/risk ratio. These are drawings only.
+- Position Forecast marks a manually chosen destination and elapsed time. Add scenario space reserves room to the right. Future coordinates extrapolate the last loaded bar spacing and cannot predict trading gaps.
+- Bars Pattern copies the close path between two source anchors. Ghost Feed copies translucent candles. Set the third anchor to translate the original first open onto the desired starting level. Both are manual scenarios.
+- Sector takes a center, radius and end direction. Price Range, Date Range and Date and Price Range use two points.
+- Anchored VWAP uses volume-weighted typical prices from one anchor through the displayed history. Fixed Range Volume Profile uses two endpoints. Anchored Volume Profile runs from an anchor to the latest loaded bar. Each profile assigns volume to 24 bins by bar typical price. This approximates volume at price. It cannot recover exchange transactions. Use ordinary candles for volume and pattern tools. Missing ranges or volume are flagged.
+
+Tap the purple bolt for headline mentions of the chart symbol. Broader context is explicitly separated. The clock opens the session timeline. Markets provides feed and calendar filters. See [coverage and privacy](API_KEYS_AND_LICENSING.md). The welcome screen uses the supplied square JPEG, a separate Earth plate, 12 source candle cutouts and the original wordmark. The 1024 opaque AppIcon is compiled into device sizes by Xcode. Replay the animation in Settings. Reduce Motion uses a static Continue screen.
 
 ## Local analysis
 
@@ -26,4 +36,4 @@ Paper trading covers long/short positions, orders, stop/target triggers, fees, m
 
 The private library merges watchlists, journal, templates, layouts, drawings, strategies, scans and rules by ID or text. Imported alerts start disabled. Paper state, trigger history, credentials, preferences and market caches stay local. Source bars also export as CSV or JSON.
 
-No reliable unrestricted source was configured for options chains, bonds, yield curves, or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity, calendar and news coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 3 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
+No reliable unrestricted source was configured for options chains, bonds, yield curves, or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity and supplemental Finnhub coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 4 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.

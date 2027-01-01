@@ -1,6 +1,30 @@
 import XCTest
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testRangeAndUndo() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-drawing.favorites","Date and Price Range|Trend Line"]
+        app.launch()
+        let range = app.buttons["quick.Date and Price Range"]
+        XCTAssertTrue(range.waitForExistence(timeout:20))
+        let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
+        XCTAssertTrue(plot.waitForExistence(timeout:10))
+        if !app.staticTexts["LIVE"].waitForExistence(timeout:10) && app.buttons["Retry"].exists {
+            throw XCTSkip("Public history unavailable")
+        }
+        range.tap()
+        plot.coordinate(withNormalizedOffset:CGVector(dx:0.18,dy:0.32)).tap()
+        plot.coordinate(withNormalizedOffset:CGVector(dx:0.63,dy:0.56)).tap()
+        XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout:6))
+        capture("Measurement")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(range.waitForExistence(timeout:5))
+        app.buttons["Redo"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
+    }
+
     @MainActor func testWelcomeAndSession() throws {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
@@ -18,6 +42,7 @@ final class NavigationTests: XCTestCase {
         app.buttons["Done"].tap()
         app.buttons["chart.news"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout:10))
+        _ = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Checked'")).firstMatch.waitForExistence(timeout:14)
         capture("Headlines")
         app.buttons["Done"].tap()
         app.terminate()
@@ -75,6 +100,10 @@ final class NavigationTests: XCTestCase {
             XCTAssertTrue(app.buttons["pending.SOL-USD"].exists)
         }
         capture("Markets")
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Upcoming"].firstMatch.waitForExistence(timeout:10))
+        _ = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Checked'")).firstMatch.waitForExistence(timeout:15)
+        capture("Calendar")
         app.buttons["Heatmap"].tap()
         capture("Heatmap")
         app.tabBars.buttons["Watchlist"].tap()
