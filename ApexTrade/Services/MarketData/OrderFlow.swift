@@ -68,9 +68,6 @@ actor Book {
             await WebSocketClient.run(url:URL(string:"wss://ws-feed.exchange.coinbase.com")!,subscribe:subscription) { data in
                 await self.consume(data)
             }
-        case .binance:
-            guard let url = URL(string:"wss://stream.binance.com:9443/ws/\(pair.lowercased())@depth20") else { return }
-            await WebSocketClient.run(url:url,subscribe:nil) { data in await self.consume(data) }
         case .kraken:
             while !Task.isCancelled {
                 if let result = try? await KrakenProvider.request("Depth",symbol,"&count=25") as? [String:Any] {

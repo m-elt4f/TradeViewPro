@@ -27,11 +27,13 @@ actor HTTPClient {
     static let shared = HTTPClient()
     private let session: URLSession
 
+    private var pausedUntil: [String:Date] = [:]
     private var nextRequest: [String: Date] = [:]
 
     private func throttle(_ host: String) async throws {
         let spacing: Double = host.contains("kraken") ? 1.1 : host.contains("twelvedata") ? 8 : 0.25
         while let next = nextRequest[host], next > Date() {
+            if let pause = pausedUntil[host], pause > Date() { throw NetworkError.httpStatus(429,"Retry later") }
             try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
         }
         try Task.checkCancellation()
@@ -40,8 +42,8 @@ actor HTTPClient {
 
     init() {
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
+        config.timeoutIntervalForRequest = 7
+        config.timeoutIntervalForResource = 12
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
     }
@@ -64,6 +66,7 @@ actor HTTPClient {
             if [418,429].contains(http.statusCode) {
                 let pause = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 60
                 nextRequest[host] = Date().addingTimeInterval(max(1, pause))
+                pausedUntil[host] = nextRequest[host]
             }
             let text = HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
             throw NetworkError.httpStatus(http.statusCode, text)

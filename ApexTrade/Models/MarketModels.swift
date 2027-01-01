@@ -15,7 +15,7 @@ enum AssetClass: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var symbolIcon: String {
         switch self {
-        case .crypto: return "bitcoinsign.circle.fill"
+        case .crypto: return "circle.hexagongrid.fill"
         case .altcoin: return "hexagon.fill"
         case .forex: return "dollarsign.arrow.circlepath"
         case .stock: return "building.2.fill"
@@ -28,6 +28,7 @@ enum AssetClass: String, Codable, CaseIterable, Identifiable, Sendable {
 
 enum DataFreshness: String, Codable, Sendable {
     case realTime = "Real-Time"
+    case snapshot = "Snapshot"
     case delayed = "Delayed"
     case cached = "Cached"
     case unavailable = "Unavailable"
@@ -35,6 +36,7 @@ enum DataFreshness: String, Codable, Sendable {
     var badgeText: String {
         switch self {
         case .realTime: return "LIVE"
+        case .snapshot: return "REST"
         case .delayed: return "DELAYED"
         case .cached: return "CACHED"
         case .unavailable: return "OFFLINE"
@@ -44,7 +46,6 @@ enum DataFreshness: String, Codable, Sendable {
 
 enum DataProviderID: String, Codable, CaseIterable, Identifiable, Sendable {
     case kraken = "Kraken"
-    case binance = "Binance"
     case coinbase = "Coinbase"
     case twelveData = "Twelve Data"
     case finnhub = "Finnhub"
@@ -53,7 +54,7 @@ enum DataProviderID: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var requiresAPIKey: Bool {
         switch self {
-        case .binance, .coinbase, .kraken: return false
+        case .coinbase, .kraken: return false
         case .twelveData, .finnhub: return true
         }
     }
@@ -198,24 +199,6 @@ enum Timeframe: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var binanceInterval: String? {
-        switch self {
-        case .s1: return "1s"
-        case .m1: return "1m"
-        case .m3: return "3m"
-        case .m5: return "5m"
-        case .m15: return "15m"
-        case .m30: return "30m"
-        case .m45: return nil // Synthesized from 15m candles
-        case .h1: return "1h"
-        case .h2: return "2h"
-        case .h4: return "4h"
-        case .d1: return "1d"
-        case .w1: return "1w"
-        case .M1: return "1M"
-        }
-    }
-
     var twelveDataInterval: String {
         switch self {
         case .s1: return "1min"
@@ -265,22 +248,56 @@ struct Watchlist: Identifiable, Codable, Hashable, Sendable {
 
 // MARK: - Default Catalog
 
+extension MarketSymbol {
+    var isCrypto: Bool { provider == .coinbase || provider == .kraken }
+    var base: String {
+        guard isCrypto else { return ticker }
+        return String(providerSymbol.prefix { $0 != "/" && $0 != "-" })
+    }
+    var krakenPair: String {
+        (["BTC":"XBT", "DOGE":"XDG"][base] ?? base) + quoteCurrency
+    }
+    var krakenResultKey: String {
+        guard quoteCurrency == "USD" else { return krakenPair }
+        return ["BTC":"XXBTZUSD","ETH":"XETHZUSD","XRP":"XXRPZUSD","LTC":"XLTCZUSD"][base] ?? krakenPair
+    }
+
+    var alternate: MarketSymbol? {
+        guard isCrypto else { return nil }
+        return SymbolCatalog.crypto.first {
+            $0.base == base && $0.quoteCurrency == quoteCurrency && $0.provider != provider
+        }
+    }
+
+    var routes: [MarketSymbol] { [self] + (alternate.map { [$0] } ?? []) }
+    func supports(_ tf: Timeframe) -> Bool { isCrypto || (tf != .s1 && tf != .m3) }
+}
+
 enum SymbolCatalog {
-    static let defaults: [MarketSymbol] = [
-        // Major Cryptocurrencies
-        MarketSymbol(ticker: "BTCUSDT", displayName: "Bitcoin", exchange: "BINANCE", assetClass: .crypto, quoteCurrency: "USDT", provider: .binance, providerSymbol: "BTCUSDT", pricePrecision: 2),
-        MarketSymbol(ticker: "ETHUSDT", displayName: "Ethereum", exchange: "BINANCE", assetClass: .crypto, quoteCurrency: "USDT", provider: .binance, providerSymbol: "ETHUSDT", pricePrecision: 2),
-        MarketSymbol(ticker: "SOLUSDT", displayName: "Solana", exchange: "BINANCE", assetClass: .crypto, quoteCurrency: "USDT", provider: .binance, providerSymbol: "SOLUSDT", pricePrecision: 2),
-        MarketSymbol(ticker: "BNBUSDT", displayName: "BNB", exchange: "BINANCE", assetClass: .crypto, quoteCurrency: "USDT", provider: .binance, providerSymbol: "BNBUSDT", pricePrecision: 2),
-        // Altcoins
-        MarketSymbol(ticker: "XRPUSDT", displayName: "XRP", exchange: "BINANCE", assetClass: .altcoin, quoteCurrency: "USDT", provider: .binance, providerSymbol: "XRPUSDT", pricePrecision: 4),
-        MarketSymbol(ticker: "ADAUSDT", displayName: "Cardano", exchange: "BINANCE", assetClass: .altcoin, quoteCurrency: "USDT", provider: .binance, providerSymbol: "ADAUSDT", pricePrecision: 4),
-        MarketSymbol(ticker: "AVAXUSDT", displayName: "Avalanche", exchange: "BINANCE", assetClass: .altcoin, quoteCurrency: "USDT", provider: .binance, providerSymbol: "AVAXUSDT", pricePrecision: 2),
-        MarketSymbol(ticker: "LINKUSDT", displayName: "Chainlink", exchange: "BINANCE", assetClass: .altcoin, quoteCurrency: "USDT", provider: .binance, providerSymbol: "LINKUSDT", pricePrecision: 3),
-        MarketSymbol(ticker: "DOTUSDT", displayName: "Polkadot", exchange: "BINANCE", assetClass: .altcoin, quoteCurrency: "USDT", provider: .binance, providerSymbol: "DOTUSDT", pricePrecision: 3),
-        // US-accessible Coinbase Backup Pairs
-        MarketSymbol(ticker: "BTC-USD", displayName: "Bitcoin (Coinbase)", exchange: "COINBASE", assetClass: .crypto, quoteCurrency: "USD", provider: .coinbase, providerSymbol: "BTC-USD", pricePrecision: 2),
-        MarketSymbol(ticker: "ETH-USD", displayName: "Ethereum (Coinbase)", exchange: "COINBASE", assetClass: .crypto, quoteCurrency: "USD", provider: .coinbase, providerSymbol: "ETH-USD", pricePrecision: 2),
+    // Exchange tickers are transport identifiers. A USDT price never substitutes for USD.
+    static let assets: [(String,String,Int)] = [
+        ("BTC","Bitcoin",2), ("ETH","Ethereum",2), ("SOL","Solana",3), ("BNB","BNB",2),
+        ("XRP","XRP",5), ("ADA","Cardano",5), ("AVAX","Avalanche",3), ("LINK","Chainlink",4),
+        ("DOT","Polkadot",4), ("DOGE","Dogecoin",6), ("LTC","Litecoin",2), ("BCH","Bitcoin Cash",2),
+        ("UNI","Uniswap",4), ("AAVE","Aave",2), ("ATOM","Cosmos",4), ("NEAR","NEAR Protocol",4),
+        ("SUI","Sui",5)
+    ]
+    private static func markets(_ venue: DataProviderID, _ quote: String) -> [MarketSymbol] {
+        let list = quote == "USDT" ? Array(assets.prefix(9)) : assets
+        return list.compactMap { base, name, digits in
+            if venue == .coinbase && quote == "USDT" && base == "BNB" { return nil }
+            return MarketSymbol(ticker:base + (venue == .kraken ? "/" : "-") + quote,
+                displayName:name, exchange:venue.rawValue.uppercased(),
+                assetClass:["BTC","ETH","SOL","BNB"].contains(base) ? .crypto : .altcoin,
+                quoteCurrency:quote, provider:venue, pricePrecision:digits)
+        }
+    }
+    static let usd = markets(.coinbase, "USD")
+    static let usdt = markets(.kraken, "USDT")
+    static let crypto = usd + usdt + markets(.kraken, "USD") + markets(.coinbase, "USDT")
+    static let defaults = usd + usdt + traditional
+    static let searchable = crypto + traditional
+    static let traditional: [MarketSymbol] = [
         // Stocks (Twelve Data / Finnhub API Key required)
         MarketSymbol(ticker: "AAPL", displayName: "Apple Inc.", exchange: "NASDAQ", assetClass: .stock, provider: .twelveData, pricePrecision: 2),
         MarketSymbol(ticker: "NVDA", displayName: "NVIDIA Corp.", exchange: "NASDAQ", assetClass: .stock, provider: .twelveData, pricePrecision: 2),
@@ -304,15 +321,17 @@ enum SymbolCatalog {
         MarketSymbol(ticker: "XAU/USD", displayName: "Gold Spot", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 2),
         MarketSymbol(ticker: "XAG/USD", displayName: "Silver Spot", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 3),
         MarketSymbol(ticker: "WTI/USD", displayName: "WTI Crude Oil", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 2)
-    ] + ["BTC", "ETH", "SOL", "XRP"].map {
-        MarketSymbol(ticker: $0 + "/USD", displayName: $0, exchange: "KRAKEN", assetClass: .crypto,
-                     provider: .kraken, providerSymbol: $0 + "/USD", pricePrecision: $0 == "XRP" ? 4 : 2)
-    } + ["SOL","XRP","ADA","LINK","AVAX","DOGE","LTC","BCH","DOT","UNI","AAVE","ATOM","NEAR","SUI"].map {
-        MarketSymbol(ticker: $0 + "-USD", displayName: $0, exchange: "COINBASE", assetClass: .crypto,
-                     provider: .coinbase, pricePrecision: 4)
-    }
+    ]
 
     static func symbol(forID id: String) -> MarketSymbol? {
-        defaults.first { $0.id == id }
+        if id.hasPrefix("Binance:BINANCE:") {
+            return usdt.first { "Binance:BINANCE:" + $0.base + "USDT" == id }
+        }
+        return searchable.first { $0.id == id }
+    }
+
+    static func migrated(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        return ids.map { symbol(forID:$0)?.id ?? $0 }.filter { seen.insert($0).inserted }
     }
 }

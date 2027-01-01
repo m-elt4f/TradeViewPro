@@ -36,7 +36,7 @@ struct SettingsView: View {
                 if let saveBanner {
                     Text(saveBanner).font(.caption).foregroundStyle(LiquidGlassTheme.bullish)
                 }
-                Text("Coinbase, Kraken and Binance public crypto feeds need no keys. Use only permitted free data. Other coverage varies by entitlement.")
+                Text("Coinbase and Kraken public crypto feeds need no keys. Use only permitted free data. Other coverage varies by entitlement.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

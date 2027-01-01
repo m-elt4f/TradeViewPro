@@ -8,6 +8,15 @@ struct CoinbaseProvider: MarketDataProvider {
     private let baseURL = "https://api.exchange.coinbase.com"
 
     func fetchCandles(symbol: MarketSymbol, timeframe: Timeframe, limit: Int = 300) async throws -> [Candle] {
+        if timeframe == .s1 {
+            guard let url = URL(string:"\(baseURL)/products/\(symbol.providerSymbol)/trades?limit=1000") else { throw NetworkError.invalidURL }
+            let data = try await HTTPClient.shared.getData(url:url,headers:["User-Agent":"ApexTrade/1"])
+            let trades = try JSONDecoder().decode([RecentTrade].self,from:data)
+            return History.seconds(trades.compactMap { row -> TradePrint? in
+                guard let time = TradePrint.date(row.time), let price = Double(row.price), let size = Double(row.size) else { return nil }
+                return TradePrint(id:row.trade_id,time:time,price:price,size:size,buy:row.side == "sell")
+            })
+        }
         guard let step = timeframe.coinbaseGranularity else { throw NetworkError.noData }
         return History.aggregate(try await page(symbol, step: step, before: nil), timeframe)
     }
@@ -45,7 +54,8 @@ struct CoinbaseProvider: MarketDataProvider {
               let open = Double(stats.open),
               let high = Double(stats.high),
               let low = Double(stats.low),
-              let vol = Double(stats.volume) else {
+              let vol = Double(stats.volume), let time = TradePrint.date(ticker.time),
+              [price,open,high,low,vol].allSatisfy({ $0.isFinite }), min(price,open,low) > 0, high >= low, vol >= 0 else {
             throw NetworkError.decodingFailed("Invalid numeric strings in Coinbase quote")
         }
 
@@ -57,9 +67,14 @@ struct CoinbaseProvider: MarketDataProvider {
             low: low,
             previousClose: open,
             volume: vol,
-            timestamp: TradePrint.date(ticker.time) ?? .distantPast,
-            freshness: .realTime
+            timestamp: time,
+            freshness: abs(time.timeIntervalSinceNow) < 60 ? .realTime : .cached
         )
+    }
+
+    private struct RecentTrade: Decodable {
+        let trade_id: Int64
+        let time, price, size, side: String
     }
 
     private struct CoinbaseStatsDTO: Decodable {

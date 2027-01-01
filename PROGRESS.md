@@ -1,6 +1,13 @@
 # ApexTrade development log
 
-## Resume here · v1.0.0-beta.1 published
+## Resume here · Beta 2 in progress
+
+Beta 1 was installed on the owner's iPhone 17 Pro Max. The owner confirmed the native interface works and reported Binance HTTP 451 and missing automatic quotes. Continue on main. Keep the free public runner and unsigned workflow. Do not access Binance or bypass regional restrictions.
+
+- Confirmed the Coinbase products and Kraken AssetPairs lists for 17 USD and nine USDT assets. Coinbase has no BNB-USDT match. Verified bulk quote schemas and Kraken result-key aliases. Catalog and build number updated. Keep saved Binance references limited to same-quote navigation. Never route legacy orders to another venue.
+- Next finish the network switch, whole-market updates, chart recovery, asset catalog, regression tests and manual code audit. This checkpoint is incomplete. Run GitHub Actions before publishing beta 2, verify the IPA and copy it to Windows Downloads. Keep Beta 1 available.
+
+## Previous release · v1.0.0-beta.1 published
 
 **The tested release is [v1.0.0-beta.1](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.1), built from 3554afd655bbdbf8951b2b1a9bfb4a21aec79ac8.** Main contains the same app, tests, project and workflow with later documentation and a PowerShell validator. Do not rebuild or republish just to resume.
 

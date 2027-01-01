@@ -3,8 +3,9 @@ import Foundation
 enum History {
     static func merge(_ old: [Candle], _ incoming: [Candle]) -> [Candle] {
         var rows: [Date: Candle] = [:]
+        let cutoff = Date().addingTimeInterval(60)
         for c in [old,incoming].joined() where c.timestamp.timeIntervalSince1970 >= 0 &&
-            c.timestamp <= Date().addingTimeInterval(60) &&
+            c.timestamp <= cutoff &&
             [c.open,c.close,c.high,c.low,c.volume].allSatisfy({ $0.isFinite }) &&
             c.low > 0 && c.volume >= 0 && c.low <= min(c.open,c.close) && c.high >= max(c.open,c.close) {
             rows[c.timestamp] = c
@@ -35,7 +36,20 @@ enum History {
         return out
     }
 
+    // Derive one-second bars only from actual executions. Do not insert empty seconds.
+    static func seconds(_ rows: [TradePrint]) -> [Candle] {
+        var series: [Candle] = []
+        var seen = Set<Int64>()
+        for trade in rows.sorted(by: { $0.time == $1.time ? $0.id < $1.id : $0.time < $1.time })
+            where seen.insert(trade.id).inserted {
+            apply(trade,to:&series,timeframe:.s1)
+        }
+        return series
+    }
+
     static func apply(_ trade: TradePrint, to series: inout [Candle], timeframe: Timeframe) {
+        guard trade.price.isFinite, trade.price > 0, trade.size.isFinite, trade.size > 0,
+              trade.time.timeIntervalSince1970 >= 0, trade.time.timeIntervalSinceNow <= 10 else { return }
         let t = bucket(trade.time, timeframe)
         if let last = series.last {
             if t < last.timestamp { return }
@@ -56,7 +70,14 @@ struct KrakenProvider: MarketDataProvider {
     let freshness: DataFreshness = .realTime
 
     func fetchCandles(symbol: MarketSymbol, timeframe: Timeframe, limit: Int) async throws -> [Candle] {
-        guard timeframe != .s1 else { throw NetworkError.noData }
+        if timeframe == .s1 {
+            guard let rows = try await Self.request("Trades",symbol) as? [[Any]] else { throw NetworkError.noData }
+            return History.seconds(rows.compactMap { row -> TradePrint? in
+                guard row.count >= 7, let price = number(row[0]), let size = number(row[1]),
+                      let time = number(row[2]), let id = row[6] as? Int64 else { return nil }
+                return TradePrint(id:id,time:Date(timeIntervalSince1970:time),price:price,size:size,buy:row[3] as? String == "b")
+            })
+        }
         let step = [1440,240,60,30,15,5,1].first { Int(timeframe.seconds / 60) % $0 == 0 } ?? 1
         let data = try await Self.request("OHLC", symbol, "&interval=\(step)")
         guard let rows = data as? [[Any]] else { throw NetworkError.noData }
@@ -69,26 +90,27 @@ struct KrakenProvider: MarketDataProvider {
     }
 
     func fetchQuote(symbol: MarketSymbol) async throws -> MarketQuote {
-        guard let data = try await Self.request("Ticker", symbol) as? [String:Any],
-              let last = (data["c"] as? [String])?.first.flatMap(Double.init), let open = number(data["o"]),
-              let high = (data["h"] as? [String])?.first.flatMap(Double.init),
-              let low = (data["l"] as? [String])?.first.flatMap(Double.init),
-              let volume = (data["v"] as? [String])?.first.flatMap(Double.init) else { throw NetworkError.noData }
-        return MarketQuote(symbolID: symbol.id, price: last, open: open, high: high, low: low, previousClose: open,
-                           volume: volume, timestamp: Date(), freshness: .realTime)
+        guard let row = try await Self.request("Ticker", symbol) as? [String:Any],
+              let snapshot = QuoteSnapshots.kraken(row, symbol, Date()),
+              let trades = try await Self.request("Trades",symbol,"&count=1") as? [[Any]],
+              let trade = trades.last, trade.count >= 3, let timestamp = number(trade[2]),
+              let price = number(trade[0]), price.isFinite, price > 0 else { throw NetworkError.noData }
+        return snapshot.updating(price:price,time:Date(timeIntervalSince1970:timestamp))
     }
 
     static func request(_ path: String, _ symbol: MarketSymbol, _ options: String = "") async throws -> Any {
-        let pair = symbol.ticker.replacingOccurrences(of: "/", with: "").replacingOccurrences(of: "BTC", with: "XBT")
+        let pair = symbol.krakenPair
         guard let url = URL(string: "https://api.kraken.com/0/public/\(path)?pair=\(pair)\(options)") else { throw NetworkError.invalidURL }
         let data = try await HTTPClient.shared.getData(url: url)
         guard let obj = try JSONSerialization.jsonObject(with: data) as? [String:Any],
-              let result = obj["result"] as? [String:Any], let row = result.first(where: { $0.key != "last" }) else { throw NetworkError.noData }
-        return row.value
+              (obj["error"] as? [String])?.isEmpty == true,
+              let result = obj["result"] as? [String:Any], let row = result[symbol.krakenResultKey] else { throw NetworkError.noData }
+        return row
     }
 }
 
 func number(_ value: Any?) -> Double? {
+    if let value = value as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() { return nil }
     if let text = value as? String { return Double(text) }
     return value as? Double
 }
