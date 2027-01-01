@@ -1,73 +1,67 @@
 import SwiftUI
 
-/// Multi-chart grid supporting 2-vertical, 2-horizontal, and 4-chart synchronized layouts.
 struct MultiChartLayoutView: View {
     @Environment(AppEnvironment.self) private var env
-    @Environment(\.colorScheme) private var colorScheme
     let mode: MultiChartLayoutMode
-
+    @State private var shared = Viewport()
     var body: some View {
-        let panes = Array(0..<mode.paneCount)
-        switch mode {
-        case .single:
-            singlePane(index: 0)
-        case .splitVertical:
-            HStack(spacing: 4) {
-                ForEach(panes, id: \.self) { idx in singlePane(index: idx) }
-            }
-            .padding(4)
-        case .splitHorizontal:
-            VStack(spacing: 4) {
-                ForEach(panes, id: \.self) { idx in singlePane(index: idx) }
-            }
-            .padding(4)
-        case .quad:
-            Grid(horizontalSpacing: 4, verticalSpacing: 4) {
-                GridRow {
-                    singlePane(index: 0)
-                    singlePane(index: 1)
-                }
-                GridRow {
-                    singlePane(index: 2)
-                    singlePane(index: 3)
+        let columns = mode == .splitVertical ? 2 : Int(sqrt(Double(mode.paneCount)))
+        VStack(spacing:3) {
+            ForEach(0..<(mode.paneCount / columns),id:\.self) { row in
+                HStack(spacing:3) {
+                    ForEach(0..<columns,id:\.self) { col in
+                        let index = row*columns+col
+                        GridPane(index:index,symbol:env.paneSymbol(index),shared:$shared)
+                    }
                 }
             }
-            .padding(4)
         }
     }
+}
 
-    private func paneTimeframe(for index: Int) -> Timeframe {
-        if env.isSynchronized { return env.timeframe }
-        let defaults: [Timeframe] = [.m15, .h1, .h4, .d1]
-        return defaults[index % defaults.count]
-    }
-
-    private func singlePane(index: Int) -> some View {
-        let tf = paneTimeframe(for: index)
-        return VStack(spacing: 0) {
-            HStack {
-                Text("\(env.selectedSymbol.ticker) • \(tf.rawValue)")
-                    .font(.system(size: 10, weight: .bold))
-                Spacer()
-                if env.isSynchronized {
-                    Image(systemName: "link")
-                        .font(.system(size: 9))
-                        .foregroundStyle(LiquidGlassTheme.accent)
+private struct GridPane: View {
+    @Environment(AppEnvironment.self) private var env
+    let index: Int
+    let symbol: MarketSymbol
+    @Binding var shared: Viewport
+    @State private var local = Viewport()
+    @State private var rows: [Candle] = []
+    @State private var status = "…"
+    var body: some View {
+        let tf = env.timeframe
+        let data = index == 0 ? env.candles : rows
+        VStack(spacing:1) {
+            Menu {
+                ForEach(SymbolCatalog.defaults) { sym in
+                    Button("\(sym.ticker) · \(sym.exchange)") {
+                        if index == 0 { Task { await env.loadChart(symbol:sym,timeframe:tf) } }
+                        else { env.paneIDs[index] = sym.id }
+                    }
                 }
+            } label: {
+                Text("\(symbol.ticker) \(tf.rawValue) \(index == 0 ? env.dataFreshness.badgeText : status)")
+                    .font(.system(size:10,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-
-            ChartWebView(
-                candles: env.candles,
-                indicators: index == 0 ? env.indicatorOutputs : [],
-                chartType: env.chartType,
-                precision: env.selectedSymbol.pricePrecision,
-                livePriceTick: env.livePriceTick,
-                isDarkMode: colorScheme == .dark
-            )
+            NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:.candlestick,
+                        precision:symbol.pricePrecision,view:env.isSynchronized ? $shared : $local)
         }
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .background(.thinMaterial,in:RoundedRectangle(cornerRadius:8))
+        .task(id:symbol.id+tf.rawValue) {
+            guard index != 0 else { return }
+            rows = []; status = "…"
+            do {
+                let result = try await MarketDataManager.shared.fetchCandles(symbol:symbol,timeframe:tf)
+                try Task.checkCancellation()
+                rows = Array(result.candles.suffix(1600))
+                status = result.freshness == .realTime ? "REST" : result.freshness.badgeText
+                let stream = await TradeHub.shared.subscribe(symbol)
+                for await event in stream {
+                    if Task.isCancelled { return }
+                    History.apply(event,to:&rows,timeframe:tf)
+                    status = event.time.formatted(date:.omitted,time:.shortened)
+                }
+            } catch { if !Task.isCancelled { status = "Offline" } }
+        }
     }
 }

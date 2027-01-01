@@ -38,6 +38,43 @@ final class AppEnvironment {
     var activeDrawingTool: DrawingToolType?
     var selectedDrawingID: UUID?
 
+    var penColor = "#38BDF8"
+    var penWidth = 1.8
+    var penText = "Note"
+    var undoStack: [[DrawingObject]] = []
+    var redoStack: [[DrawingObject]] = []
+    var paneIDs: [Int:String] = [:]
+
+    func recordDrawingChange(_ old: [DrawingObject]) {
+        undoStack.append(old)
+        if undoStack.count > 50 { undoStack.removeFirst() }
+        redoStack = []
+        persistDrawings()
+    }
+
+    func editDrawings(_ change: (inout [DrawingObject]) -> Void) {
+        let old = drawings
+        change(&drawings)
+        recordDrawingChange(old)
+    }
+
+    func paneSymbol(_ i: Int) -> MarketSymbol {
+        if i == 0 { return selectedSymbol }
+        if let id = paneIDs[i], let s = SymbolCatalog.symbol(forID:id) { return s }
+        let others = SymbolCatalog.defaults.filter { $0.provider == .coinbase && $0.id != selectedSymbol.id }
+        return others[(i-1) % others.count]
+    }
+
+    func restore(_ layout: SavedChartLayout) async {
+        guard let first = layout.panes.first, let symbol = SymbolCatalog.symbol(forID:first.symbolID) else { return }
+        layoutMode = layout.layoutMode
+        isSynchronized = layout.isSynchronized
+        paneIDs = Dictionary(uniqueKeysWithValues:layout.panes.indices.map { ($0,layout.panes[$0].symbolID) })
+        activeIndicators = first.indicators
+        chartType = first.chartType
+        await loadChart(symbol:symbol,timeframe:first.timeframe)
+    }
+
     // Watchlists & Quotes
     var watchlists: [Watchlist] = [
         Watchlist(name: "Core Markets", symbolIDs: [
@@ -336,7 +373,9 @@ final class AppEnvironment {
             name: name,
             layoutMode: layoutMode,
             isSynchronized: isSynchronized,
-            panes: [pane]
+            panes: [pane] + (1..<layoutMode.paneCount).map { i in
+                ChartPaneConfig(symbolID:paneSymbol(i).id,timeframe:timeframe,chartType:chartType,indicators:[])
+            }
         )
         savedLayouts.insert(layout, at: 0)
         persistLayouts()

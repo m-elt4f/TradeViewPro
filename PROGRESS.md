@@ -14,3 +14,8 @@
 - First CI run 53072756881 attempt 1 failed in the supplied ChartWebView.Context initializer. Remove that bridge in the next chart commit.
 - Added per-exchange shared trade streams with resubscription, bounded backoff and de-duplication, real trade sizes, UTC rollover, venue-specific cache keys, validation, REST throttling, Kraken, and optional paged history. Coinbase BTC-USD is the initial market. Removed silent USD/USDT substitution.
 - Next: wire history and native chart controls. Check compiler diagnostics, test decoding, bucket boundaries, stale results and paper fills. No release yet.
+
+## Checkpoint 3 · native charts
+- Feed commit 65287a2. Removed the HTML, JavaScript and WebKit renderer. SwiftUI Canvas now uses a visible slice, time-based drawings, live grid subscriptions, synchronized zoom and inspection, scale controls, saved layout restoration, CSV/JSON exports, tick grouping and replay. Native glass pills on iOS 26.
+- Grid displays candles with main-pane studies. Replay hides live overlays. Price-derived charts are approximations from OHLC data. Need accuracy/performance coverage, automated UI captures, and final build verification.
+- Next: check new Actions run, then indicator extensions, local analysis, screening, order flow, alerts, paper execution and strategy tests.

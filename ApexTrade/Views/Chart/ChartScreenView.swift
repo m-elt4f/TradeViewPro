@@ -6,7 +6,19 @@ struct ChartScreenView: View {
     @State private var showIndicators = false
     @State private var showDrawingTools = false
     @State private var showSymbolPicker = false
-    @State private var showLayoutMenu = false
+    @State private var viewport = Viewport()
+    @State private var showOptions = false
+    @State private var replay: Int?
+    @State private var playing = false
+    @State private var multiple = 1
+    @State private var ticks = 0
+    @State private var box = 0.0
+    @State private var export: URL?
+    @State private var exportError = ""
+    @AppStorage("chart.scale") private var scale = "Linear"
+    @AppStorage("chart.up") private var up = "#13BB94"
+    @AppStorage("chart.down") private var down = "#F43F5E"
+    @Environment(\.verticalSizeClass) private var vertical
     @State private var showAnalysisSheet = false
     @State private var showSaveLayoutAlert = false
     @State private var layoutNameInput = ""
@@ -17,7 +29,7 @@ struct ChartScreenView: View {
             VStack(spacing: 10) {
                 if !isFullscreen {
                     headerCard
-                    timeframeBar
+                    if vertical != .compact { timeframeBar }
                 }
 
                 // Main Chart Card with Drawing Overlay
@@ -54,7 +66,16 @@ struct ChartScreenView: View {
                 }
                 .liquidGlassCard(cornerRadius: 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, isFullscreen ? 4 : 12)
+                .padding(.horizontal, isFullscreen ? 0 : 4)
+                if let replay, env.candles.count > 1 {
+                    HStack {
+                        Button(playing ? "Pause" : "Play") { playing.toggle() }
+                        Slider(value:Binding(get: { Double(min(replay,env.candles.count)) },
+                                             set: { self.replay = Int($0) }),in:1...Double(env.candles.count),step:1)
+                        Button("+1") { self.replay = min(replay+1,env.candles.count) }
+                        Button("End") { playing = false; self.replay = nil }
+                    }.padding(.horizontal)
+                }
 
                 if !isFullscreen {
                     bottomToolbar
@@ -76,6 +97,17 @@ struct ChartScreenView: View {
             }
             .padding(.bottom, 8)
             .navigationBarHidden(true)
+            .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
+            .sheet(isPresented:$showOptions) { options }
+            .onChange(of:env.selectedSymbol.id + env.timeframe.rawValue) { reset() }
+            .task(id:playing) {
+                while playing, let n = replay, n < env.candles.count {
+                    try? await Task.sleep(for:.milliseconds(450))
+                    guard !Task.isCancelled else { return }
+                    replay = n+1
+                }
+                playing = false
+            }
             .sheet(isPresented: $showIndicators) { IndicatorPickerView() }
             .sheet(isPresented: $showDrawingTools) { DrawingToolbarView() }
             .sheet(isPresented: $showSymbolPicker) { symbolSearchSheet }
@@ -93,7 +125,7 @@ struct ChartScreenView: View {
     }
 
     private var headerCard: some View {
-        let quote = env.quotes[env.selectedSymbol.id]
+        let quote = replay == nil ? env.quotes[env.selectedSymbol.id] : nil
         return HStack(spacing: 12) {
             Button { showSymbolPicker = true } label: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -103,7 +135,9 @@ struct ChartScreenView: View {
                         Image(systemName: "chevron.down")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
-                        Text(env.dataFreshness.badgeText)
+                        TimelineView(.periodic(from:.now,by:10)) { tick in
+                            Text(badge(at:tick.date))
+                        }
                             .font(.system(size: 9, weight: .bold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -120,7 +154,7 @@ struct ChartScreenView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text(quote.map { PriceFormatter.format($0.price, precision: env.selectedSymbol.pricePrecision) } ?? "—")
+                Text((quote?.price ?? replay.flatMap { env.candles.prefix($0).last?.close }).map { PriceFormatter.format($0,precision:env.selectedSymbol.pricePrecision) } ?? "—")
                     .font(.headline.monospacedDigit().weight(.bold))
                 if let q = quote {
                     Text(PriceFormatter.signedPercent(q.changePercent))
@@ -139,7 +173,7 @@ struct ChartScreenView: View {
     private var timeframeBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(Timeframe.allCases) { tf in
+                ForEach(Timeframe.allCases.filter { ($0 != .s1 || env.selectedSymbol.provider == .binance) && ($0 != .m3 || env.selectedSymbol.provider != .twelveData) }) { tf in
                     Button {
                         Task { await env.loadChart(symbol: env.selectedSymbol, timeframe: tf) }
                     } label: {
@@ -156,37 +190,129 @@ struct ChartScreenView: View {
         }
     }
 
-    private var chartCanvas: some View {
-        @Bindable var env = env
-        let bounds = env.visiblePriceBounds
-        return ZStack {
-            ChartWebView(
-                candles: env.candles,
-                indicators: env.indicatorOutputs,
-                chartType: env.chartType,
-                precision: env.selectedSymbol.pricePrecision,
-                livePriceTick: env.livePriceTick,
-                isDarkMode: colorScheme == .dark
-            )
-            NativeDrawingOverlay(
-                symbolID: env.selectedSymbol.id,
-                drawings: $env.drawings,
-                activeTool: $env.activeDrawingTool,
-                selectedDrawingID: $env.selectedDrawingID,
-                minPrice: bounds.min,
-                maxPrice: bounds.max,
-                onCommit: { env.persistDrawings() }
-            )
+    private func badge(at date: Date) -> String {
+        if let replay { return "REPLAY \(replay)" }
+        if ticks > 0 { return "\(ticks) ticks" }
+        if multiple > 1 { return "\(multiple) × \(env.timeframe.rawValue)" }
+        guard env.dataFreshness == .realTime else { return env.dataFreshness.badgeText }
+        guard let stamp = env.livePriceTick?.time else { return "REST" }
+        return date.timeIntervalSince(stamp) < 60 ? "LIVE" : "STALE"
+    }
+
+    private func reset() {
+        replay = nil; playing = false; multiple = 1; ticks = 0; export = nil; viewport = Viewport()
+    }
+
+    private var source: [Candle] {
+        if ticks > 0 {
+            let prints = env.tape
+            return stride(from:0,to:prints.count,by:ticks).map { i in
+                let batch = prints[i..<min(i+ticks,prints.count)]
+                let prices = batch.map(\.price)
+                return Candle(timestamp:prints[i].time,open:prices[0],high:prices.max()!,low:prices.min()!,
+                              close:prices.last!,volume:batch.reduce(0) { $0+$1.size })
+            }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        let bars = replay.map { Array(env.candles.prefix($0)) } ?? env.candles
+        return multiple == 1 ? bars : ChartTransformations.aggregate(bars,targetIntervalSeconds:Double(multiple)*env.timeframe.seconds)
+    }
+
+    private var chartCanvas: some View {
+        let rows = ChartTransformations.display(source,type:env.chartType,box:box)
+        let studies = replay == nil && ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
+        return NativeChart(data:rows,outputs:studies,type:env.chartType,precision:env.selectedSymbol.pricePrecision,
+                           view:$viewport,editable:true)
+            .overlay {
+                if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
+            }
+            .clipShape(RoundedRectangle(cornerRadius:16))
+    }
+
+    private var options: some View {
+        NavigationStack {
+            Form {
+                Section("Chart • \(env.candles.count) source bars") {
+                    Picker("Scale",selection:$scale) {
+                        ForEach(["Linear","Log","Percent"],id:\.self) { Text($0) }
+                    }
+                    Button("Reset zoom and intervals") { reset() }
+                    Stepper("Group \(multiple) × \(env.timeframe.rawValue)",value:$multiple,in:1...120)
+                        .disabled(ticks > 0 || [.M1,.w1].contains(env.timeframe))
+                    if !env.selectedSymbol.provider.requiresAPIKey {
+                        Stepper(ticks == 0 ? "Tick bars off" : "\(ticks) trades per bar",value:$ticks,in:0...100)
+                    }
+                    Text("Custom and tick bars use the loaded sample. Studies use standard intervals. Drag the price scale to stretch it. Tap to inspect, then tap again to pan.").font(.caption)
+                    LabeledContent("Box size • 0 for auto") {
+                        TextField("Auto",value:$box,format:.number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    }
+                    Picker("Rising",selection:$up) {
+                        ForEach(["#13BB94","#38BDF8","#34D399","#FBBF24"],id:\.self) { Text($0).foregroundStyle(Color(hex:$0)) }
+                    }
+                    Picker("Falling",selection:$down) {
+                        ForEach(["#F43F5E","#F59E0B","#C084FC","#818CF8"],id:\.self) { Text($0).foregroundStyle(Color(hex:$0)) }
+                    }
+                }
+                Section("History") {
+                    if [.coinbase,.binance].contains(env.selectedSymbol.provider) {
+                        Button(env.loadingHistory ? "Cancel download" : "Load up to 40,000 bars") { env.toggleHistory() }
+                            .disabled(env.candles.isEmpty || env.candles.count >= 40000)
+                        if env.loadingHistory { ProgressView() }
+                    }
+                    if let message = env.lastErrorMessage { Text(message).font(.caption) }
+                    Button("Replay from midpoint") {
+                        reset(); env.layoutMode = .single
+                        replay = max(1,env.candles.count/2)
+                        showOptions = false
+                    }.disabled(env.candles.count < 2)
+                    Text("Replay changes the chart only. Alerts and paper orders continue using current prices.").font(.caption)
+                }
+                Section("Export source candles") {
+                    Button("Prepare CSV") { prepareExport(json:false) }
+                    Button("Prepare JSON") { prepareExport(json:true) }
+                    if let export { ShareLink(item:export) }
+                    if !exportError.isEmpty { Text(exportError) }
+                }.disabled(env.candles.isEmpty)
+            }
+            .navigationTitle("Chart controls")
+            .toolbar { Button("Done") { showOptions = false } }
+        }
+    }
+
+    private func prepareExport(json: Bool) {
+        let rows = env.candles
+        let name = env.selectedSymbol.ticker.replacingOccurrences(of:"/",with:"-") + "-" + env.timeframe.rawValue
+        export = nil; exportError = ""
+        Task {
+            do {
+                export = try await Task.detached {
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent(name + (json ? ".json" : ".csv"))
+                    let data: Data
+                    if json {
+                        let encoder = JSONEncoder()
+                        encoder.dateEncodingStrategy = .iso8601
+                        data = try encoder.encode(rows)
+                    } else {
+                        var csv = "timestamp,open,high,low,close,volume\n"
+                        for c in rows { csv += "\(c.timestamp.ISO8601Format()),\(c.open),\(c.high),\(c.low),\(c.close),\(c.volume)\n" }
+                        data = Data(csv.utf8)
+                    }
+                    try data.write(to:url,options:.atomic)
+                    return url
+                }.value
+            } catch { exportError = error.localizedDescription }
+        }
     }
 
     private var bottomToolbar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                Button { showOptions = true } label: {
+                    Image(systemName:"slider.horizontal.3").padding(9).liquidGlassPill()
+                }.accessibilityLabel("Chart controls")
                 Menu {
                     ForEach(ChartType.allCases) { type in
                         Button {
+                            env.layoutMode = .single
                             env.chartType = type
                         } label: {
                             Label(type.rawValue, systemImage: type.iconName)
@@ -208,7 +334,7 @@ struct ChartScreenView: View {
                         .liquidGlassPill()
                 }
 
-                Button { showDrawingTools = true } label: {
+                Button { env.layoutMode = .single; showDrawingTools = true } label: {
                     Label(env.activeDrawingTool?.rawValue ?? "Draw", systemImage: "pencil.and.ruler")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 12)
@@ -226,10 +352,13 @@ struct ChartScreenView: View {
 
                 Menu {
                     ForEach(MultiChartLayoutMode.allCases) { mode in
-                        Button(mode.rawValue) { env.layoutMode = mode }
+                        Button(mode.rawValue) { reset(); env.layoutMode = mode }
                     }
                     Divider()
                     Toggle("Sync Charts", isOn: Binding(get: { env.isSynchronized }, set: { env.isSynchronized = $0 }))
+                    ForEach(env.savedLayouts) { layout in
+                        Button(layout.name) { reset(); Task { await env.restore(layout) } }
+                    }
                     Button("Save Layout…") { showSaveLayoutAlert = true }
                 } label: {
                     Label("Layout", systemImage: "rectangle.split.2x2")

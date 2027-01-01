@@ -3,6 +3,43 @@ import Foundation
 /// Candle transformation utilities: Heikin Ashi, Renko bricks, and timeframe aggregation (e.g. 15m -> 45m).
 enum ChartTransformations {
 
+    static func display(_ input: [Candle], type: ChartType, box: Double = 0) -> [Candle] {
+        guard let first = input.first else { return [] }
+        let step = box > 0 ? box : max(first.close * 0.005, 0.000001)
+        switch type {
+        case .heikinAshi: return heikinAshi(input)
+        case .renko: return renko(input, brickSize: step)
+        case .range:
+            var anchor = first.open, lo = anchor, hi = anchor, volume = 0.0
+            var output: [Candle] = []
+            for c in input {
+                lo = min(lo,c.low); hi = max(hi,c.high); volume += c.volume
+                if hi - lo >= step || c.timestamp == input.last?.timestamp {
+                    output.append(Candle(timestamp:c.timestamp,open:anchor,high:hi,low:lo,close:c.close,volume:volume))
+                    anchor = c.close; lo = anchor; hi = anchor; volume = 0
+                }
+            }
+            return output
+        case .kagi, .pointFigure:
+            var base = first.close, extreme = base
+            var output: [Candle] = []
+            for c in input.dropFirst() {
+                let units = ((c.close - extreme) / step).rounded(.towardZero)
+                let next = type == .kagi ? c.close : extreme + step * units
+                let reversing = (next - extreme) * (extreme - base) < 0
+                let threshold = reversing && type == .pointFigure ? 3 * step : step
+                if (reversing || extreme == base) && abs(next - extreme) < threshold { continue }
+                if next == extreme { continue }
+                if reversing { base = extreme }
+                else if !output.isEmpty { output.removeLast() }
+                extreme = next
+                output.append(Candle(timestamp:c.timestamp,open:base,high:max(base,next),low:min(base,next),close:next,volume:0))
+            }
+            return output
+        default: return input
+        }
+    }
+
     static func heikinAshi(_ candles: [Candle]) -> [Candle] {
         guard !candles.isEmpty else { return [] }
         var result: [Candle] = []
@@ -46,7 +83,7 @@ enum ChartTransformations {
 
         for c in candles.dropFirst() {
             var diff = c.close - anchor
-            while abs(diff) >= resolvedBrickSize {
+            while abs(diff) >= resolvedBrickSize && bricks.count < 80_000 {
                 let isUp = diff > 0
                 let open = anchor
                 let close = anchor + (isUp ? resolvedBrickSize : -resolvedBrickSize)
@@ -59,6 +96,7 @@ enum ChartTransformations {
                     close: close,
                     volume: c.volume
                 ))
+                guard close != anchor else { return bricks }
                 anchor = close
                 diff = c.close - anchor
                 seqOffset += 0.001

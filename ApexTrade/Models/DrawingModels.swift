@@ -2,6 +2,12 @@ import Foundation
 import CoreGraphics
 
 enum DrawingToolType: String, Codable, CaseIterable, Identifiable, Sendable {
+    case extended = "Extended line"
+    case fibChannel = "Fib channel"
+    case fibTime = "Fib time zones"
+    case freehand = "Freehand"
+    case brush = "Brush"
+    case highlight = "Highlighter"
     case trendLine = "Trend Line"
     case horizontalLine = "Horizontal Line"
     case verticalLine = "Vertical Line"
@@ -21,6 +27,8 @@ enum DrawingToolType: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var iconName: String {
         switch self {
+        case .extended, .fibTime, .fibChannel: return "line.diagonal"
+        case .freehand, .brush, .highlight: return "paintbrush"
         case .trendLine: return "line.diagonal"
         case .horizontalLine: return "minus"
         case .verticalLine: return "poweron"
@@ -42,7 +50,7 @@ enum DrawingToolType: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .horizontalLine, .verticalLine, .textAnnotation:
             return 1
-        case .fibExtension, .parallelChannel:
+        case .fibExtension, .parallelChannel, .fibChannel, .longPosition, .shortPosition:
             return 3
         default:
             return 2
@@ -69,6 +77,7 @@ struct DrawingObject: Identifiable, Codable, Hashable, Sendable {
     var lineWidth: Double = 1.8
     var opacity: Double = 0.9
     var text: String = ""
+    var hidden: Bool? = false
     var isLocked: Bool = false
     var isSelected: Bool = false
     var createdAt: Date = Date()
@@ -83,6 +92,8 @@ enum MultiChartLayoutMode: String, Codable, CaseIterable, Identifiable, Sendable
     case single = "1 Chart"
     case splitVertical = "2 Vertical"
     case splitHorizontal = "2 Horizontal"
+    case nine = "9 Grid"
+    case sixteen = "16 Grid"
     case quad = "4 Grid"
 
     var id: String { rawValue }
@@ -91,6 +102,8 @@ enum MultiChartLayoutMode: String, Codable, CaseIterable, Identifiable, Sendable
         switch self {
         case .single: return 1
         case .splitVertical, .splitHorizontal: return 2
+        case .nine: return 9
+        case .sixteen: return 16
         case .quad: return 4
         }
     }

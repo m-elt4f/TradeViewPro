@@ -112,7 +112,10 @@ extension View {
     }
 
     func liquidGlassPill(isActive: Bool = false) -> some View {
-        modifier(LiquidGlassPillModifier(isActive: isActive))
+        if #available(iOS 26.0, *) {
+            return AnyView(self.glassEffect(.regular.tint(isActive ? LiquidGlassTheme.accent.opacity(0.32) : .clear).interactive(), in: Capsule()))
+        }
+        return AnyView(modifier(LiquidGlassPillModifier(isActive: isActive)))
     }
 }
 
