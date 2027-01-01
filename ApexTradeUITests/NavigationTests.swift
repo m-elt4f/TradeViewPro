@@ -55,6 +55,7 @@ final class NavigationTests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["-testIntro","-stillIntro"]
+        app.backgroundForRelaunch()
         app.launch()
         let finish = app.buttons["intro.finish"]
         XCTAssertTrue(finish.waitForExistence(timeout:20))
@@ -83,6 +84,7 @@ final class NavigationTests: XCTestCase {
         _ = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Checked'")).firstMatch.waitForExistence(timeout:14)
         capture("Headlines")
         app.buttons["Done"].tap()
+        app.backgroundForRelaunch()
         app.terminate()
         app.launchArguments = []
         app.launch()
@@ -191,7 +193,14 @@ extension XCUIApplication {
         if !activate.isHittable { swipeUp() }
         activate.tap()
     }
+    @MainActor func backgroundForRelaunch() {
+        if state == .runningForeground {
+            XCUIDevice.shared.press(.home)
+            _ = wait(for:.runningBackground,timeout:4)
+        }
+    }
     @MainActor func launchAuthorized() {
+        backgroundForRelaunch()
         launch()
         if buttons["intro.finish"].waitForExistence(timeout:3) { buttons["intro.finish"].tap() }
         if !tabBars.buttons["Markets"].waitForExistence(timeout:3) {

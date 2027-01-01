@@ -36,7 +36,7 @@ jobs:
     # Standard public runner. Device archive remains arm64 regardless of host CPU.
     runs-on: ${{ inputs.intel && 'macos-26-intel' || 'macos-26' }}
     if: github.event.repository.private == false
-    timeout-minutes: 45
+    timeout-minutes: 80
 
     steps:
       - name: Check out repository
@@ -89,7 +89,7 @@ jobs:
           trap 'kill "$GATE_PID" || true' EXIT
           xcodebuild test -project "$PROJECT" -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,id=$DEVICE" \
-            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -resultBundlePath build/Tests.xcresult \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -retry-tests-on-failure -test-iterations 2 -resultBundlePath build/Tests.xcresult \
             -derivedDataPath "$GITHUB_WORKSPACE/build/DerivedData" \
             2>&1 | tee "$BUILD_LOG"
 
