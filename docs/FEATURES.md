@@ -1,5 +1,9 @@
 # Implementation report
 
+## Crypto data
+
+All listed crypto prices load automatically in the foreground. The overview and heatmap show 17 USD and nine USDT markets, each with its own token artwork. Open Symbols to search by name, ticker or exchange. The chart resolves to the venue shown in its header. See [provider coverage](API_KEYS_AND_LICENSING.md) for exact fallback behavior, pricing periods and limits.
+
 ## Charts
 
 Native SwiftUI Canvas, standard glass controls on supported systems, light/dark themes, fullscreen, pan, pinch, axis stretch, automatic bounds, log price and percentage labels. Layouts support 1, 2, 4, 9 and 16 panes. Secondary charts show candles on the selected interval. Sync shares bar count, offset and inspection time. Individual studies, drawings and alternate styles belong to the main single chart.
@@ -14,7 +18,7 @@ Twenty drawing modes support persistent anchors, locking, visibility, annotation
 
 Signals combines a rule-based guide, closed-bar pattern heuristics and a summary of indicator readings. Heuristics include swings, support/resistance, breakouts, reversal shapes, triangles, flags, pennants, wedges, RSI divergence, three-candle gaps, order-block candidates and possible liquidity zones. Explanations describe each match. These are descriptive candidates and can be wrong. There is no generative model, MCP server or calibrated confidence score.
 
-Scans support a finite catalog, live or cached history, saved comparison expressions, AND/OR, sorting and technical metrics. Alert creation accepts simple phrases such as “Alert me when price is above 50000”. Indicator rules compare successive values across a threshold. Technical alerts follow the active chart interval. A watchlist rule expands into individual crypto rules at creation. Rules have no expiry or fixed count cap. Repeating rules have a one-minute cooldown. Active chart prints and periodic foreground polling drive checks. iOS decides when [background refresh](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app) runs. Continuous monitoring and guaranteed delivery are unavailable.
+Scans support a finite catalog, live or cached history, saved comparison expressions, AND/OR, sorting and technical metrics. Alert creation accepts simple phrases such as “Alert me when price is above 50000”. Indicator rules compare successive values across a threshold. Technical alerts follow the active chart interval. A watchlist rule expands into individual crypto rules at creation. Rules have no expiry or fixed count cap. Repeating rules have a one-minute cooldown. Foreground trades from every subscribed market drive price checks. Technical rules outside the active chart use periodic history requests. iOS decides when [background refresh](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app) runs. Continuous monitoring and guaranteed delivery are unavailable.
 
 ## Simulation, storage and limits
 
@@ -22,4 +26,4 @@ Paper trading covers long/short positions, orders, stop/target triggers, fees, m
 
 The private library merges watchlists, journal, templates, layouts, drawings, strategies, scans and rules by ID or text. Imported alerts start disabled. Paper state, trigger history, credentials, preferences and market caches stay local. Source bars also export as CSV or JSON.
 
-No reliable unrestricted source was configured for options chains, bonds, yield curves, or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity, calendar and news coverage depends on provider entitlements. No physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
+No reliable unrestricted source was configured for options chains, bonds, yield curves, or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity, calendar and news coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 2 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
