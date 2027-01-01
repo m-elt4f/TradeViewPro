@@ -64,6 +64,19 @@ jobs:
             -derivedDataPath "$GITHUB_WORKSPACE/build/DerivedData" \
             2>&1 | tee "$BUILD_LOG"
 
+      - name: Export simulator screenshots
+        if: always() && hashFiles('build/Tests.xcresult/Info.plist') != ''
+        run: xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots
+
+      - name: Upload simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: build/screenshots
+          retention-days: 3
+          if-no-files-found: ignore
+
       - name: Archive app without signing
         run: |
           set -euo pipefail
@@ -79,7 +92,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            2>&1 | tee "$BUILD_LOG"
+            2>&1 | tee -a "$BUILD_LOG"
 
       - name: Package Payload as an IPA
         id: package

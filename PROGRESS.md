@@ -19,3 +19,8 @@
 - Feed commit 65287a2. Removed the HTML, JavaScript and WebKit renderer. SwiftUI Canvas now uses a visible slice, time-based drawings, live grid subscriptions, synchronized zoom and inspection, scale controls, saved layout restoration, CSV/JSON exports, tick grouping and replay. Native glass pills on iOS 26.
 - Grid displays candles with main-pane studies. Replay hides live overlays. Price-derived charts are approximations from OHLC data. Need accuracy/performance coverage, automated UI captures, and final build verification.
 - Next: check new Actions run, then indicator extensions, local analysis, screening, order flow, alerts, paper execution and strategy tests.
+
+## Checkpoint 4 · formulas, costs and QA
+- Native chart commit 154fc59 triggered run 53073645896. Added 15 studies (36 types including user formulas), series chaining, strategy library, next-open backtests, configurable impact and fees, net paper accounting and fresh-price guards.
+- Added iPhone UI tests with portrait and landscape screenshots, parsing, formula, fill, 40k viewport, latency/memory, reconnect delay and cache tests. Never infer test success from source alone.
+- Next: verify CI. Add pattern explanations, order flow and custom scan tools. Fix repeat and crossover semantics, foreground watchlist refresh and optional notifications.

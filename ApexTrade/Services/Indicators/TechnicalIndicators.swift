@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure-Swift, allocation-conscious mathematical library for all 21 requested technical indicators.
+/// Pure-Swift, allocation-conscious mathematical library for local technical indicators.
 /// Every calculation operates strictly on real OHLCV candle data.
 enum TechnicalIndicators {
 
@@ -154,6 +154,7 @@ enum TechnicalIndicators {
             let period = max(2, Int(p["period"] ?? 14))
             let values = mfi(candles, period: period)
             return IndicatorOutput(config: config, series: ["main": zipSeries(times, values)])
+        default: return extra(config,candles)
         }
     }
 
@@ -689,7 +690,7 @@ enum TechnicalIndicators {
         return out
     }
 
-    private static func zipSeries(_ times: [TimeInterval], _ values: [Double?]) -> [IndicatorSeriesPoint] {
+    static func zipSeries(_ times: [TimeInterval], _ values: [Double?]) -> [IndicatorSeriesPoint] {
         var result: [IndicatorSeriesPoint] = []
         result.reserveCapacity(values.count)
         for i in 0..<min(times.count, values.count) {

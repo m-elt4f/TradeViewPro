@@ -2,6 +2,21 @@ import Foundation
 
 enum IndicatorType: String, Codable, CaseIterable, Identifiable, Sendable {
     // Moving Averages & Trend Overlays
+    case dema = "DEMA"
+    case tema = "TEMA"
+    case hma = "HMA"
+    case anchored = "Anchored VWAP"
+    case keltner = "Keltner channels"
+    case donchian = "Donchian channels"
+    case williams = "Williams %R"
+    case roc = "ROC"
+    case momentum = "Momentum"
+    case cmf = "Chaikin money flow"
+    case ad = "Accumulation / Distribution"
+    case volumeOsc = "Volume oscillator"
+    case deviation = "Standard deviation"
+    case zigzag = "Zig Zag"
+    case custom = "Formula"
     case sma = "SMA"
     case ema = "EMA"
     case wma = "WMA"
@@ -30,10 +45,11 @@ enum IndicatorType: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var isOverlay: Bool {
         switch self {
-        case .sma, .ema, .wma, .vwma, .bollingerBands, .ichimoku, .vwap,
+        case .dema, .tema, .hma, .anchored, .keltner, .donchian, .zigzag,
+             .sma, .ema, .wma, .vwma, .bollingerBands, .ichimoku, .vwap,
              .parabolicSAR, .supertrend, .fibonacci, .pivotPoints, .volumeProfile:
             return true
-        case .rsi, .macd, .stochastic, .stochRSI, .atr, .adx, .cci, .obv, .mfi:
+        default:
             return false
         }
     }
@@ -76,6 +92,7 @@ enum IndicatorType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .cci: return "#22D3EE"
         case .obv: return "#818CF8"
         case .mfi: return "#34D399"
+        default: return "#2DD4BF"
         }
     }
 
@@ -98,7 +115,11 @@ enum IndicatorType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .adx: return ["period": 14]
         case .cci: return ["period": 20]
         case .obv: return [:]
-        case .mfi: return ["period": 14]
+        case .anchored: return ["lookback":100]
+        case .keltner: return ["period":20,"multiplier":2]
+        case .zigzag: return ["percent":3]
+        case .custom, .ad: return [:]
+        default: return ["period":14]
         }
     }
 }
@@ -110,6 +131,7 @@ struct IndicatorConfig: Identifiable, Codable, Hashable, Sendable {
     var colorHex: String
     var secondaryColorHex: String
     var lineWidth: Double = 1.8
+    var formula: String?
     var parameters: [String: Double]
 
     init(type: IndicatorType, isEnabled: Bool = true) {

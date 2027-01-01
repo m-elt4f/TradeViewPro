@@ -85,12 +85,13 @@ struct PaperTradingView: View {
                                             Text("R:R \(String(format: "%.2f", rr))").font(.caption2.bold())
                                         }
                                         Button("Close") {
-                                            if let _ = try? env.paperEngine.closePosition(id: pos.id, at: current) {
+                                            if env.freshPrice(pos.symbolID) != nil, let _ = try? env.paperEngine.closePosition(id: pos.id, at: current) {
                                                 Task { await env.persistPaperState() }
                                             }
                                         }
                                         .font(.caption.bold())
                                         .buttonStyle(.bordered)
+                                        .disabled(env.freshPrice(pos.symbolID) == nil)
                                     }
                                 }
                             }
@@ -161,12 +162,19 @@ struct OrderEntrySheet: View {
     @State private var errorMessage: String?
 
     private var currentPrice: Double {
-        env.quotes[env.selectedSymbol.id]?.price ?? env.candles.last?.close ?? 0
+        env.freshPrice(env.selectedSymbol.id) ?? 0
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("Paper account • costs per fill") {
+                    Stepper("Fee \(Int(env.paperEngine.account.feeBps ?? 0)) bp",value:Binding(
+                        get:{env.paperEngine.account.feeBps ?? 0},set:{env.paperEngine.account.feeBps = $0; Task { await env.persistPaperState() }}),in:0...500)
+                    Stepper("Market slippage \(Int(env.paperEngine.account.slippageBps ?? 0)) bp",value:Binding(
+                        get:{env.paperEngine.account.slippageBps ?? 0},set:{env.paperEngine.account.slippageBps = $0; Task { await env.persistPaperState() }}),in:0...500)
+                    Text("Full simulated fills only. Limits fill at the limit on observed ticks. USD and USDT use equal virtual units.").font(.caption)
+                }
                 Section("Simulated Order • \(env.selectedSymbol.ticker)") {
                     Picker("Side", selection: $side) {
                         ForEach(OrderSide.allCases) { Text($0.rawValue).tag($0) }

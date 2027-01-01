@@ -19,6 +19,8 @@ enum OrderStatus: String, Codable, Sendable {
 }
 
 struct PaperAccount: Codable, Sendable {
+    var feeBps: Double?
+    var slippageBps: Double?
     var startingBalance: Double = 100_000.0
     var cashBalance: Double = 100_000.0
     var realizedPnL: Double = 0.0
@@ -50,6 +52,7 @@ struct PaperPosition: Identifiable, Codable, Hashable, Sendable {
     var entryPrice: Double
     var stopLoss: Double?
     var takeProfit: Double?
+    var entryFee: Double?
     var openedAt: Date = Date()
 
     func unrealizedPnL(currentPrice: Double) -> Double {
@@ -82,11 +85,12 @@ struct ClosedTradeRecord: Identifiable, Codable, Hashable, Sendable {
     var exitPrice: Double
     var exitReason: String
     var openedAt: Date
+    var fees: Double?
     var closedAt: Date = Date()
 
     var realizedPnL: Double {
         let delta = exitPrice - entryPrice
-        return (side == .buy ? delta : -delta) * quantity
+        return (side == .buy ? delta : -delta) * quantity - (fees ?? 0)
     }
 
     var realizedPnLPercent: Double {

@@ -7,6 +7,9 @@ struct PaperTradingEngine: Sendable {
     var positions: [PaperPosition] = []
     var closedTrades: [ClosedTradeRecord] = []
 
+    var fee: Double { (account.feeBps ?? 0)/10000 }
+    var slip: Double { (account.slippageBps ?? 0)/10000 }
+
     enum EngineError: LocalizedError {
         case insufficientBalance
         case invalidQuantity
@@ -17,7 +20,7 @@ struct PaperTradingEngine: Sendable {
             switch self {
             case .insufficientBalance: return "Insufficient virtual cash balance for this simulated order."
             case .invalidQuantity: return "Order quantity must be greater than zero."
-            case .invalidPrice: return "Order price must be greater than zero."
+            case .invalidPrice: return "Use positive prices with the stop on the loss side and target on the profit side."
             case .positionNotFound: return "Simulated position could not be found."
             }
         }
@@ -33,11 +36,14 @@ struct PaperTradingEngine: Sendable {
         stopLoss: Double? = nil,
         takeProfit: Double? = nil
     ) throws -> PaperOrder {
-        guard quantity > 0 else { throw EngineError.invalidQuantity }
-        let executionPrice = (type == .market ? currentMarketPrice : (limitPrice ?? 0))
-        guard executionPrice > 0 else { throw EngineError.invalidPrice }
+        guard quantity.isFinite, quantity > 0 else { throw EngineError.invalidQuantity }
+        let executionPrice = (type == .market ? currentMarketPrice * (side == .buy ? 1+slip : 1-slip) : (limitPrice ?? 0))
+        guard executionPrice.isFinite, executionPrice > 0 else { throw EngineError.invalidPrice }
 
-        let requiredMargin = executionPrice * quantity
+        let direction = side == .buy ? 1.0 : -1.0
+        if let sl = stopLoss, !sl.isFinite || sl <= 0 || (executionPrice-sl)*direction <= 0 { throw EngineError.invalidPrice }
+        if let tp = takeProfit, !tp.isFinite || tp <= 0 || (tp-executionPrice)*direction <= 0 { throw EngineError.invalidPrice }
+        let requiredMargin = executionPrice * quantity * (1+fee)
         guard account.cashBalance >= requiredMargin else {
             throw EngineError.insufficientBalance
         }
@@ -54,7 +60,7 @@ struct PaperTradingEngine: Sendable {
         )
 
         if type == .market {
-            fill(order: &order, at: currentMarketPrice)
+            fill(order: &order, at: executionPrice)
         } else {
             openOrders.append(order)
         }
@@ -71,19 +77,22 @@ struct PaperTradingEngine: Sendable {
         guard let idx = positions.firstIndex(where: { $0.id == id }) else {
             throw EngineError.positionNotFound
         }
+        guard marketPrice.isFinite, marketPrice > 0 else { throw EngineError.invalidPrice }
         let pos = positions.remove(at: idx)
+        let exit = marketPrice * (pos.side == .buy ? 1-slip : 1+slip)
+        let fees = (pos.entryFee ?? 0) + exit*pos.quantity*fee
         let record = ClosedTradeRecord(
             symbolID: pos.symbolID,
             ticker: pos.ticker,
             side: pos.side,
             quantity: pos.quantity,
             entryPrice: pos.entryPrice,
-            exitPrice: marketPrice,
+            exitPrice: exit,
             exitReason: reason,
-            openedAt: pos.openedAt
+            openedAt: pos.openedAt, fees: fees
         )
         let notionalReturned = pos.entryPrice * pos.quantity + record.realizedPnL
-        account.cashBalance += max(0, notionalReturned)
+        account.cashBalance += notionalReturned + (pos.entryFee ?? 0)
         account.realizedPnL += record.realizedPnL
         closedTrades.insert(record, at: 0)
         return record
@@ -99,7 +108,7 @@ struct PaperTradingEngine: Sendable {
                 continue
             }
             let shouldFill = (order.side == .buy && price <= limit) || (order.side == .sell && price >= limit)
-            if shouldFill, account.cashBalance >= limit * order.quantity {
+            if shouldFill, account.cashBalance >= limit * order.quantity * (1+fee) {
                 fill(order: &order, at: limit)
             } else {
                 remainingOrders.append(order)
@@ -151,7 +160,7 @@ struct PaperTradingEngine: Sendable {
 
     private mutating func fill(order: inout PaperOrder, at price: Double) {
         let cost = price * order.quantity
-        account.cashBalance -= cost
+        account.cashBalance -= cost * (1+fee)
         order.status = .filled
         order.filledPrice = price
         order.filledAt = Date()
@@ -163,7 +172,7 @@ struct PaperTradingEngine: Sendable {
             quantity: order.quantity,
             entryPrice: price,
             stopLoss: order.stopLoss,
-            takeProfit: order.takeProfit
+            takeProfit: order.takeProfit, entryFee: cost*fee
         )
         positions.append(position)
     }

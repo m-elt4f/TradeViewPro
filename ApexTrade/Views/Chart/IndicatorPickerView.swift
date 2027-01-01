@@ -53,7 +53,7 @@ struct IndicatorPickerView: View {
                     }
                 }
 
-                Section("Add Indicator (All 21 Supported)") {
+                Section("Add indicator") {
                     ForEach(filteredTypes) { type in
                         Button {
                             let cfg = IndicatorConfig(type: type)
@@ -110,6 +110,19 @@ private struct ActiveIndicatorRow: View {
                 Toggle(config.displayLabel, isOn: $config.isEnabled)
                     .font(.subheadline.weight(.semibold))
             }
+            Picker("Color",selection:$config.colorHex) {
+                ForEach(Array(Set([config.type.defaultColorHex,"#38BDF8","#F59E0B","#F43F5E","#10B981","#C084FC"])).sorted(),id:\.self) { hex in
+                    Text(hex).foregroundStyle(Color(hex:hex)).tag(hex)
+                }
+            }
+            if config.type == .custom {
+                TextField("Formula",text:Binding(get:{config.formula ?? "C RSI14 EMA5"},set:{ config.formula = $0 }))
+                    .autocorrectionDisabled().textInputAutocapitalization(.characters)
+                Text("Postfix • O H L C V, numbers, + − * /, SMA20 EMA12 RSI14 WMA9 LAG1. Chain studies with C RSI14 EMA5.").font(.caption)
+                if (try? Formula.evaluate(config.formula ?? "C RSI14 EMA5",on:[])) == nil {
+                    Text("Check the formula").foregroundStyle(.orange)
+                }
+            }
             if !config.parameters.isEmpty {
                 ForEach(config.parameters.keys.sorted(), id: \.self) { key in
                     let value = config.parameters[key] ?? 1
@@ -120,7 +133,7 @@ private struct ActiveIndicatorRow: View {
                             String(format: value.rounded() == value ? "%.0f" : "%.2f", value),
                             value: Binding(
                                 get: { config.parameters[key] ?? 1 },
-                                set: { config.parameters[key] = max(0.01, $0) }
+                                set: { config.parameters[key] = min(500,max(["step","maxStep","multiplier","stdDev","percent"].contains(key) ? 0.01 : 1, $0)) }
                             ),
                             step: value < 1 ? 0.01 : 1
                         )

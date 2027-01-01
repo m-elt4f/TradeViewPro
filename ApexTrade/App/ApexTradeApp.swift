@@ -3,11 +3,13 @@ import BackgroundTasks
 
 @main
 struct ApexTradeApp: App {
-    @State private var environment = AppEnvironment()
+    @State private var environment: AppEnvironment
     static let alertRefreshIdentifier = "com.apextrade.personal.alertRefresh"
 
     init() {
-        registerBackgroundTasks()
+        let model = AppEnvironment()
+        _environment = State(initialValue:model)
+        Self.registerBackgroundTasks(model)
     }
 
     var body: some Scene {
@@ -16,13 +18,12 @@ struct ApexTradeApp: App {
                 .environment(environment)
                 .preferredColorScheme(environment.resolvedColorScheme)
                 .task {
-                    _ = await AlertEngine.requestNotificationPermission()
                     Self.scheduleAlertRefresh()
                 }
         }
     }
 
-    private func registerBackgroundTasks() {
+    private static func registerBackgroundTasks(_ environment: AppEnvironment) {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.alertRefreshIdentifier, using: nil) { task in
             Self.scheduleAlertRefresh()
             guard let refreshTask = task as? BGAppRefreshTask else {
@@ -31,11 +32,10 @@ struct ApexTradeApp: App {
             }
             let work = Task {
                 await environment.refreshWatchlistQuotes()
-                refreshTask.setTaskCompleted(success: true)
+                refreshTask.setTaskCompleted(success: !Task.isCancelled)
             }
             refreshTask.expirationHandler = {
                 work.cancel()
-                refreshTask.setTaskCompleted(success: false)
             }
         }
     }

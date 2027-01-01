@@ -34,6 +34,7 @@ targets:
     scheme:
       testTargets:
         - ApexTradeTests
+        - ApexTradeUITests
   ApexTradeTests:
     type: bundle.unit-test
     platform: iOS
@@ -45,4 +46,17 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.apextrade.personal.tests
+        GENERATE_INFOPLIST_FILE: YES
+  ApexTradeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ApexTradeUITests
+    dependencies:
+      - target: ApexTrade
+    settings:
+      base:
+        TEST_TARGET_NAME: ApexTrade
+        PRODUCT_BUNDLE_IDENTIFIER: com.apextrade.personal.uitests
         GENERATE_INFOPLIST_FILE: YES

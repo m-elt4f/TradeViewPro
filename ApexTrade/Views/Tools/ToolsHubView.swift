@@ -7,6 +7,7 @@ struct ToolsHubView: View {
         NavigationStack {
             List {
                 Section("Alerts & Analysis") {
+                    NavigationLink { StrategyLab() } label: { Label("Strategy lab",systemImage:"chart.line.uptrend.xyaxis") }
                     NavigationLink {
                         AlertsView()
                     } label: {
@@ -56,14 +57,7 @@ private struct SavedLayoutsListView: View {
             } else {
                 ForEach(env.savedLayouts) { layout in
                     Button {
-                        env.layoutMode = layout.layoutMode
-                        env.isSynchronized = layout.isSynchronized
-                        if let first = layout.panes.first,
-                           let sym = SymbolCatalog.symbol(forID: first.symbolID) {
-                            env.chartType = first.chartType
-                            env.activeIndicators = first.indicators
-                            Task { await env.loadChart(symbol: sym, timeframe: first.timeframe) }
-                        }
+                        Task { await env.restore(layout) }
                     } label: {
                         VStack(alignment: .leading) {
                             Text(layout.name).font(.headline)

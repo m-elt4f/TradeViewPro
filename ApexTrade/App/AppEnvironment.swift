@@ -402,6 +402,11 @@ final class AppEnvironment {
         return (lo, hi)
     }
 
+    func freshPrice(_ id: String) -> Double? {
+        guard let q = quotes[id], q.freshness == .realTime, abs(q.timestamp.timeIntervalSinceNow) < 90 else { return nil }
+        return q.price
+    }
+
     var livePriceDictionary: [String: Double] {
         Dictionary(uniqueKeysWithValues: quotes.map { ($0.key, $0.value.price) })
     }
