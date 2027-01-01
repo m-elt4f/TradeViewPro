@@ -68,6 +68,13 @@ struct DrawingAnchor: Codable, Hashable, Sendable {
     var normalizedY: Double
 }
 
+enum InkStyle: String, Codable, CaseIterable, Sendable {
+    case solid, dashed, dotted
+    var dash: [CGFloat] {
+        switch self { case .solid: return []; case .dashed: return [7,5]; case .dotted: return [1,4] }
+    }
+}
+
 struct DrawingObject: Identifiable, Codable, Hashable, Sendable {
     var id: UUID = UUID()
     var symbolID: String
@@ -84,6 +91,7 @@ struct DrawingObject: Identifiable, Codable, Hashable, Sendable {
     var updatedAt: Date = Date()
 
     /// Used for Long/Short position tools
+    var inkStyle: InkStyle?
     var targetPrice: Double?
     var stopLossPrice: Double?
 }

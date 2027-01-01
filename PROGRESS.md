@@ -1,17 +1,28 @@
-# ApexTrade development log
+# Trade World development log
 
-## Resume here · Beta 2 in progress
+## Resume here · Trade World 1.0 Beta 3 in progress
 
-Beta 1 was installed on the owner's iPhone 17 Pro Max. The owner confirmed the native interface works and reported Binance HTTP 451 and missing automatic quotes. Continue on main. Keep the free public runner and unsigned workflow. Do not access Binance or bypass regional restrictions.
+Continued from published Beta 2. Retain the internal ApexTrade target, bundle identifier and local namespace. Updated display name, build 3, circular token masks and backward-compatible optional ink style. Next implement viewport, gesture coordination, drawing editor and tests. Release only after simulator and device archive checks.
+
+## Previous release · ApexTrade 1.0 Beta 2 published
+
+**[Unsigned iPhone IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.2/ApexTrade-v1.0-Beta2.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.2/SHA256SUMS.txt) · [Release](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.2) · [Tested source](https://github.com/m-elt4f/TradeViewPro/tree/37a045622451febf58804478b5778f73f8b7c8b7) · [Actions run 53079255981](https://github.com/m-elt4f/TradeViewPro/actions/runs/53079255981)**
+
+- The release tag v1.0.0-beta.2 points at 37a045622451febf58804478b5778f73f8b7c8b7. Bundle com.apextrade.personal.app, marketing version 1.0.0, build 2, arm64 iOS device executable. GitHub Actions generated and tested the Xcode project with Xcode 26.6 (17F113) on macOS 26. The iPhone 17 Pro Max simulator passed 30 unit tests and two UI tests with zero failures. Both test and unsigned archive actions succeeded. Later main commits affect only documentation and independent probes.
+- Published the unchanged Actions IPA as ApexTrade-v1.0-Beta2.ipa. Downloaded the public URL into Windows Downloads. File size 1,545,007 bytes. SHA-256 `6e87c8574548baf50f8a4c3c00d5b0024a3abdbaf63c2179d01d833cdd3b9467` matched the source artifact, GitHub asset digest, published checksum file and final download. Checked all nine archive entries against their lengths and CRC32, the binary property list, executable, asset catalog, icon license and absence of a provisioning profile or signature directory. No application signing or paid service was used.
+- Local ignored files under build/53079255981/ include the Actions artifact, the release file and notes, checksum and simulator screenshots. Inspected portrait and landscape charts, tools, chart controls, automatic Markets prices, heatmap and watchlist. UI images showed Kraken and Coinbase sources, distinct logos, live and REST statuses. The public release survives Actions artifact expiration. The earlier Beta 1 release remains accessible.
+- The download and development request is complete. Physical-device testing and signing of Beta 2 remain with the owner. No claims of full hardware testing, sustained connection reliability under all network conditions, or testing optional paid or key-gated entitlements. No additional release is due until new changes. The workflow succeeded with a GitHub notice about the Node runtime of checkout/upload actions. Check current supported action versions when next maintaining CI.
+
+## Beta 2 implementation and verification
+
+Beta 1 was installed on the owner's iPhone 17 Pro Max. The owner confirmed the native interface works and reported Binance HTTP 451 and missing automatic quotes. Replaced the blocked venue with public Coinbase and Kraken data. Kept the free public runner and unsigned workflow.
 
 - Confirmed the Coinbase products and Kraken AssetPairs lists for 17 USD and nine USDT assets. Coinbase has no BNB-USDT match. Verified bulk quote schemas and Kraken result-key aliases. Catalog and build number updated. Keep saved Binance references limited to same-quote navigation. Never route legacy orders to another venue.
 - Public smoke probe scripts/check-markets.mjs passed all 51 prices, both WebSocket subscriptions (25 Coinbase, 26 Kraken), live trades, historical BTC-USD OHLCV at all source intervals and both recent-trade endpoints. No credentials required. Included Web3Icons 4.1.1 attribution in app resources.
 - Implemented snapshot seeding, foreground market streams, automatic venue resolution, per-venue caching, retry and active chart recovery. Added second bars from real trades. Fixed stale delete bindings for indicators/alerts and execution price at simulated close.
-- First CI checkpoint 24705cc is [run 53078573131](https://github.com/m-elt4f/TradeViewPro/actions/runs/53078573131). Continue with the newer audit changes before releasing. The expanded node scripts/check-markets.mjs --all probe passed one-minute history for all 51 distinct venue products as well as both WebSocket subscriptions, source intervals and trade history.
+- First CI checkpoint 24705cc is [run 53078573131](https://github.com/m-elt4f/TradeViewPro/actions/runs/53078573131). This earlier build passed before the final audit fixes. The expanded node scripts/check-markets.mjs --all probe passed one-minute history for all 51 distinct venue products as well as both WebSocket subscriptions, source intervals and trade history.
 - The audit covered chart tools and layouts, analysis, alerts, paper fills and valuation, journal input, position sizing, watchlists, depth, scanner, optional data and private library import. Preserve venue-bound orders. The legacy venue cannot provide a mark, so affected simulations are paused and old alert toggles are disabled. Journal entries require numeric prices and size. No paid services, device signing or real trades.
-- Beta 2 candidate 37a045622451febf58804478b5778f73f8b7c8b7 is [run 53079255981](https://github.com/m-elt4f/TradeViewPro/actions/runs/53079255981). Windows has no iOS SDK. Check the GitHub job before continuing. If it fails, inspect the failed logs, correct the failure, push and use the next successful commit.
 - Independent Node live test scripts/check-live-intervals.mjs passed both venues with BTC/USD candles and live executions across 1s, 1m, 3m, 5m, 15m, 30m, 45m, 1h, 2h, 4h, 1D, 1W and 1M. Each connection was closed and reopened. Observed 10 Coinbase and 25 Kraken executions in this probe. This exercises live inputs separately from the Swift test fixtures. Initial simulator screenshots confirmed auto-loaded prices without symbol selection, both venue names, session periods, per-token artwork and an active BTC candle chart.
-- Next confirm the current commit has passed iPhone simulator tests. Inspect screenshots, publish the unsigned archive from the tested SHA only, verify the public download and record the release. Keep Beta 1 available.
 
 ## Previous release · v1.0.0-beta.1 published
 

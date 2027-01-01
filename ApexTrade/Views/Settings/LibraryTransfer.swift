@@ -74,7 +74,7 @@ struct LibraryTransfer: View {
                 let archive = LibraryArchive(lists:model.watchlists,journal:model.journalEntries,layouts:model.savedLayouts,
                     templates:model.indicatorTemplates,drawings:model.drawings,rules:model.alertRules,strategies:strategies,filters:filters)
                 do {
-                    let target = FileManager.default.temporaryDirectory.appendingPathComponent("ApexTrade-library.json")
+                    let target = FileManager.default.temporaryDirectory.appendingPathComponent("TradeWorld-library.json")
                     try JSONEncoder().encode(archive).write(to:target,options:[.atomic,.completeFileProtection])
                     url = target; message = ""
                 } catch { message = error.localizedDescription }

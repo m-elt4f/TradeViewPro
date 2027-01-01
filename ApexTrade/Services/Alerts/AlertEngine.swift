@@ -79,7 +79,7 @@ enum AlertEngine {
 
     static func postLocalNotification(for event: AlertTriggerEvent) {
         let content = UNMutableNotificationContent()
-        content.title = "ApexTrade Alert • \(event.symbolTicker)"
+        content.title = "Trade World Alert • \(event.symbolTicker)"
         content.body = "\(event.message) (@ \(PriceFormatter.format(event.triggerPrice)))"
         content.sound = .default
 

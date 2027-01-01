@@ -60,8 +60,8 @@ struct SettingsView: View {
                 }
             }
 
-            Section("About ApexTrade") {
-                LabeledContent("Version", value: "1.0 Beta 2")
+            Section("About Trade World") {
+                LabeledContent("Version", value: "1.0 Beta 3")
                 LabeledContent("Privacy", value: "Local-only • Zero ads • Zero telemetry")
                 LabeledContent("Real-money execution", value: "Disabled (Paper Only)")
             }
