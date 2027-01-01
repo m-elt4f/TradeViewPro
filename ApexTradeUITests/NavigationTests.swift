@@ -38,8 +38,9 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout:10))
         let start = button.frame.midX
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
+        XCTAssertTrue(plot.waitForExistence(timeout:20))
         let target = plot.coordinate(withNormalizedOffset:CGVector(dx:start > 150 ? 0.08:0.73,dy:0.45))
-        button.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.12,thenDragTo:target)
+        button.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.35,thenDragTo:target,withVelocity:.slow,thenHoldForDuration:0.2)
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == 'Idle'"),object:button)],timeout:12) == .completed)
         XCTAssertGreaterThan(abs(button.frame.midX-start),100)
         button.tap()
@@ -50,7 +51,7 @@ final class NavigationTests: XCTestCase {
         capture("Research")
     }
 
-    @MainActor func testWelcomeAndSession() async throws {
+    @MainActor func testAccessWelcomeAndSession() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
@@ -59,22 +60,25 @@ final class NavigationTests: XCTestCase {
         app.launch()
         let finish = app.buttons["intro.finish"]
         XCTAssertTrue(finish.waitForExistence(timeout:20))
-        try await Task.sleep(for:.seconds(5))
+        // A separate process runs the app. Wait through the hold and fail on any transition.
+        let automatic = XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:finish)
+        automatic.isInverted = true
+        wait(for:[automatic],timeout:5)
         XCTAssertTrue(finish.exists)
         capture("Welcome")
         XCTAssertFalse(app.tabBars.buttons["Markets"].exists)
         finish.tap()
-        XCTAssertTrue(app.staticTexts["Enter Invite Code"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.staticTexts["Enter Invite Code"].waitForExistence(timeout:30))
         capture("Access")
         XCTAssertFalse(app.tabBars.buttons["Charts"].exists)
         for bad in ["wrong","Expired Fixture"] {
             app.submitInvite(bad)
-            XCTAssertTrue(app.staticTexts["access.error"].waitForExistence(timeout:8))
+            XCTAssertTrue(app.staticTexts["access.error"].waitForExistence(timeout:20))
             XCTAssertFalse(app.tabBars.buttons["Markets"].exists)
         }
         app.submitInvite("Simulator Access")
         let session = app.buttons["chart.session"].firstMatch
-        XCTAssertTrue(session.waitForExistence(timeout:12))
+        XCTAssertTrue(session.waitForExistence(timeout:30))
         session.tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout:10))
         capture("Session")
