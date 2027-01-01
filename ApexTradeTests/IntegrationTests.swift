@@ -57,6 +57,41 @@ final class IntegrationTests: XCTestCase {
         XCTAssertEqual(result.realizedPnL,-0.4,accuracy:1e-8)
         XCTAssertEqual(paper.account.cashBalance,99999.6,accuracy:1e-7)
     }
+    func testVolumeAndBook() async {
+        let data = bars(100)
+        let profile = Profile(data)
+        XCTAssertEqual(profile.rows.map(\.volume).reduce(0,+),1000,accuracy:1e-6)
+        let area = profile.rows[profile.lower...profile.upper].map(\.volume).reduce(0,+)
+        XCTAssertGreaterThanOrEqual(area,700)
+        let book = Book()
+        await book.consume(Data(#"{"bids":[["100","2"]],"asks":[["101","3"]]}"#.utf8))
+        await book.consume(Data(#"{"changes":[["sell","101","0"],["buy","100","5"]]}"#.utf8))
+        let levels = await book.levels()
+        XCTAssertEqual(levels.count,1)
+        XCTAssertEqual(levels.first?.buy,5)
+    }
+
+    func testSignalsAndScans() {
+        XCTAssertTrue(MarketMetrics.matches("Alert me when price is above 10",["PRICE":11]))
+        XCTAssertFalse(MarketMetrics.matches("PRICE > 5 AND RSI < 20",["PRICE":11]))
+        XCTAssertTrue(MarketMetrics.matches("PRICE > RESISTANCE OR RSI < 20",["PRICE":11,"RESISTANCE":10]))
+        let data = bars(42)
+        let results = PatternEngine.detect(data)
+        XCTAssertEqual(results.first(where:{$0.title == "Resistance"})?.price,141)
+        let series = [IndicatorSeriesPoint(time:1,value:23), IndicatorSeriesPoint(time:2,value:31)]
+        XCTAssertTrue(AlertEngine.crosses(series,threshold:30,above:true))
+        XCTAssertFalse(AlertEngine.crosses(series,threshold:22,above:true))
+        let quote = MarketQuote(symbolID:"A",price:100,open:90,high:110,low:80,previousClose:95,volume:10,timestamp:Date(),freshness:.cached)
+        XCTAssertNil(AlertEngine.evaluate(rule:PriceAlertRule(symbolID:"A",symbolTicker:"A",condition:.priceAbove,threshold:10),quote:quote))
+    }
+    func testFiftyStudies() {
+        let data = bars(250)
+        let types = IndicatorType.allCases
+        let studies = (0..<50).map { TechnicalIndicators.compute(config:IndicatorConfig(type:types[$0 % types.count]),candles:data) }
+        XCTAssertEqual(Set(studies.map(\.configID)).count,50)
+        XCTAssertTrue(studies.flatMap { $0.series.values.flatMap { $0 } }.allSatisfy { $0.value.isFinite })
+    }
+
     func testFortyThousandViewport() {
         let data = bars(40_000)
         for scale in ["Log","Linear","Percent"] {

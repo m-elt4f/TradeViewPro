@@ -29,3 +29,8 @@
 - Commit dfc78a5 added formulas, UI automation and costs. Run 53073645896 exceeded five minutes in simulator tests and was superseded by run 53074075014. Inspect cancelled logs for the bottleneck.
 - Added saved technical scans, custom comparisons with AND/OR, EMA trend, ATR%, MACD histogram, 20-bar breakouts, watchlist rule expansion, indicator crossings, shared per-symbol calculations, repeat throttling and current quote checks. Alerts require fresh crypto quotes. Background refresh is best effort.
 - Next: resolve CI errors, add rule-based patterns and price-volume analysis, run expanded QA and release.
+
+## Checkpoint 6 · analysis and flow
+- a2d3c82 covers scans and alert logic. Run 53073645896 logged all 15 original tests passing shortly before cancellation, no device archive confirmed.
+- Added closed-bar swing and candlestick heuristics, explanatory guide, chart markers, visible/fixed/UTC session profile and TPO, 70% value area, observed trade delta and footprint, Coinbase/Binance depth and Kraken snapshots. Historical candle profile is explicitly estimated. No prediction scores.
+- Next: inspect run 53074075014 and screenshots, correct remaining CI issues. Add targeted tests, verify final IPA and document limitations.

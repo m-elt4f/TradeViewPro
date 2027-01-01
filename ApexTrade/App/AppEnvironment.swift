@@ -31,6 +31,7 @@ final class AppEnvironment {
     ]
     var indicatorOutputs: [IndicatorOutput] = []
     var indicatorTemplates: [IndicatorTemplate] = []
+    var findings: [Finding] = []
     var technicalSummary: TechnicalAnalysisSummary?
 
     // Drawings
@@ -191,6 +192,7 @@ final class AppEnvironment {
         candles = []
         indicatorOutputs = []
         technicalSummary = nil
+        findings = []
         dataFreshness = .unavailable
         lastErrorMessage = nil
         livePriceTick = nil
@@ -277,12 +279,13 @@ final class AppEnvironment {
                     guard !Task.isCancelled else { return nil }
                     return TechnicalIndicators.compute(config: config, candles: series)
                 }
-                return (outputs, TechnicalAnalysisEngine.analyze(symbolID: id, timeframe: tf, candles: series))
+                return (outputs, TechnicalAnalysisEngine.analyze(symbolID: id, timeframe: tf, candles: series), PatternEngine.detect(Array(series.dropLast().suffix(160))))
             }
             let result = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             guard !Task.isCancelled else { return }
             indicatorOutputs = result.0
             technicalSummary = result.1
+            findings = result.2
         }
     }
 

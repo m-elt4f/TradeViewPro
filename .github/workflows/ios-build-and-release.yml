@@ -42,6 +42,22 @@ jobs:
         with:
           xcode-version: latest-stable
 
+      - name: Warm up iPhone simulator during compilation
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available --json | python3 -c '
+          import json,sys
+          devices=json.load(sys.stdin)["devices"]
+          ios=[r for r in devices if "iOS-" in r]
+          for runtime in sorted(ios,key=lambda r:tuple(int(x) for x in r.split("iOS-")[1].split("-")),reverse=True):
+              for d in devices[runtime]:
+                  if d["name"] == "iPhone 17 Pro Max":
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit("iPhone 17 Pro Max simulator unavailable")')
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE" || xcrun simctl bootstatus "$DEVICE"
+
       - name: Generate Xcode project
         run: |
           set -euo pipefail
@@ -59,7 +75,7 @@ jobs:
           xcodebuild -version
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -resolvePackageDependencies
           xcodebuild test -project "$PROJECT" -scheme "$SCHEME" \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest' \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
             -parallel-testing-enabled NO -resultBundlePath build/Tests.xcresult \
             -derivedDataPath "$GITHUB_WORKSPACE/build/DerivedData" \
             2>&1 | tee "$BUILD_LOG"

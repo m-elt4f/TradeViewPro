@@ -48,7 +48,7 @@ final class TechnicalIndicatorsTests: XCTestCase {
         }
     }
 
-    func testAll21IndicatorsComputeWithoutCrashing() {
+    func testAllIndicatorsComputeWithoutCrashing() {
         let candles = makeCandles(count: 140)
         for type in IndicatorType.allCases {
             let cfg = IndicatorConfig(type: type)

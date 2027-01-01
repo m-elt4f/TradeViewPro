@@ -82,6 +82,7 @@ struct NativeChart: View {
     let precision: Int
     @Binding var view: Viewport
     var editable = false
+    var findings: [Finding] = []
     @State private var start: Viewport?
     @State private var moving: Int?
     @State private var draft: [DrawingAnchor] = []
@@ -231,7 +232,7 @@ struct NativeChart: View {
             }
         }
         for out in outputs {
-            var layer = out.isOverlay ? plot : g
+            let layer = out.isOverlay ? plot : g
             for level in out.horizontalLevels {
                 let y = f.y(level.price)
                 layer.line(CGPoint(x:0,y:y),CGPoint(x:f.width,y:y),Color(hex:level.colorHex),1,dash:[4,4])
@@ -263,6 +264,14 @@ struct NativeChart: View {
                 }
                 layer.stroke(path,with:.color(Color(hex:j == 0 ? out.colorHex : out.secondaryColorHex)),lineWidth:out.lineWidth)
             }
+        }
+        for (i,finding) in findings.prefix(5).enumerated() {
+            let idx = f.index(finding.time.timeIntervalSince1970)
+            guard f.rows.indices.contains(idx) else { continue }
+            let x = f.x(idx), y = f.y(finding.price)
+            plot.fill(Path(ellipseIn:CGRect(x:x-3,y:y-3,width:6,height:6)),with:.color(.orange))
+            plot.note(finding.title,x:min(f.width-6,max(6,x)),y:y-10-Double(i%3)*12,color:.orange,
+                      anchor:x > f.width/2 ? .trailing : .leading)
         }
         let names = outputs.filter { !$0.isOverlay }.map(\.label).joined(separator:" · ")
         if !names.isEmpty { g.note(names,x:6,y:f.bottom+7) }

@@ -6,7 +6,9 @@ struct ChartScreenView: View {
     @State private var showIndicators = false
     @State private var showDrawingTools = false
     @State private var showSymbolPicker = false
+    @AppStorage("patterns") private var showPatterns = false
     @State private var viewport = Viewport()
+    @State private var showFlow = false
     @State private var showOptions = false
     @State private var replay: Int?
     @State private var playing = false
@@ -98,6 +100,11 @@ struct ChartScreenView: View {
             .padding(.bottom, 8)
             .navigationBarHidden(true)
             .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
+            .sheet(isPresented:$showFlow) {
+                let data = source
+                let frame = ChartFrame(data,viewport,CGSize(width:400,height:600),scale,oscillator:false)
+                FlowView(visible:Array(frame.rows))
+            }
             .sheet(isPresented:$showOptions) { options }
             .onChange(of:env.selectedSymbol.id + env.timeframe.rawValue) { reset() }
             .task(id:playing) {
@@ -221,7 +228,7 @@ struct ChartScreenView: View {
         let rows = ChartTransformations.display(source,type:env.chartType,box:box)
         let studies = replay == nil && ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
         return NativeChart(data:rows,outputs:studies,type:env.chartType,precision:env.selectedSymbol.pricePrecision,
-                           view:$viewport,editable:true)
+                           view:$viewport,editable:true,findings:showPatterns && replay == nil && ticks == 0 && multiple == 1 ? env.findings : [])
             .overlay {
                 if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
             }
@@ -342,6 +349,9 @@ struct ChartScreenView: View {
                         .liquidGlassPill(isActive: env.activeDrawingTool != nil)
                 }
 
+                Button { showFlow = true } label: {
+                    Label("Flow",systemImage:"chart.bar.xaxis").font(.caption.bold()).padding(9).liquidGlassPill()
+                }
                 Button { showAnalysisSheet = true } label: {
                     Label("Signals", systemImage: "gauge.with.needle")
                         .font(.caption.weight(.semibold))
@@ -393,6 +403,19 @@ struct ChartScreenView: View {
     private var technicalSummarySheet: some View {
         NavigationStack {
             List {
+                Section("Local guide • rule based") {
+                    Toggle("Mark patterns on chart",isOn:$showPatterns)
+                    Text("Uses completed candles. Swings need two bars on each side. Tolerance is the larger of 0.2% of close and half the prior 20-bar average range. Shapes are descriptive, with no probability or forecast.").font(.caption)
+                    ForEach(env.findings) { finding in
+                        DisclosureGroup(finding.title + " · " + PriceFormatter.format(finding.price,precision:env.selectedSymbol.pricePrecision)) {
+                            Text(finding.detail).font(.callout)
+                            Text(finding.time.formatted()).font(.caption)
+                        }
+                    }
+                    DisclosureGroup("Reading the indicators") {
+                        Text("RSI compares smoothed gains and losses on a 0–100 scale. MACD measures separation between two exponential averages. ATR measures recent ranges including gaps, without implying direction. A moving average lags turning points. The ratings below summarize rules on the latest sample, including the open bar.").font(.callout)
+                    }
+                }
                 if let summary = env.technicalSummary {
                     Section("Composite Rating (\(summary.timeframe.rawValue))") {
                         HStack {
