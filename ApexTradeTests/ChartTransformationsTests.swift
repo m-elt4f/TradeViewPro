@@ -28,8 +28,11 @@ final class ChartTransformationsTests: XCTestCase {
 
     func testTimeframeAggregation() {
         let start = Date(timeIntervalSince1970: 0)
-        let m15 = (0..<6).map { i in
-            Candle(timestamp: start.addingTimeInterval(Double(i) * 900), open: 10 + Double(i), high: 12 + Double(i), low: 9 + Double(i), close: 11 + Double(i), volume: 100)
+        let m15: [Candle] = (0..<6).map { index -> Candle in
+            let offset = Double(index)
+            let timestamp = start.addingTimeInterval(offset * 900.0)
+            return Candle(timestamp:timestamp,open:10.0+offset,high:12.0+offset,
+                          low:9.0+offset,close:11.0+offset,volume:100)
         }
         let m45 = ChartTransformations.aggregate(m15, targetIntervalSeconds: 2700)
         XCTAssertEqual(m45.count, 2)

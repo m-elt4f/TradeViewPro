@@ -6,6 +6,10 @@ on:
     paths-ignore: ["**/*.md", "docs/**"]
   workflow_dispatch:
     inputs:
+      intel:
+        description: Use the alternate standard Intel host
+        type: boolean
+        default: false
       publish:
         description: Publish a tested unsigned prerelease
         type: boolean
@@ -30,7 +34,7 @@ jobs:
   build-unsigned-ipa:
     name: Build and package unsigned IPA
     # Standard public runner. Device archive remains arm64 regardless of host CPU.
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.intel && 'macos-26-intel' || 'macos-26' }}
     if: github.event.repository.private == false
     timeout-minutes: 45
 
