@@ -50,6 +50,7 @@ struct TechnicalScan: View {
             }
             ForEach(matching) { sym in
                 Button { onSelect(sym) } label: {
+                    MarketIcon(symbol:sym,size:22)
                     LabeledContent(sym.ticker + " · " + (sources[sym.id] ?? ""),value:rows[sym.id]?[sort].map { PriceFormatter.format($0,precision:3) } ?? "—")
                 }
             }
@@ -68,7 +69,7 @@ struct TechnicalScan: View {
                 do {
                     let data = try await MarketDataManager.shared.fetchCandles(symbol:sym,timeframe:tf)
                     rows[sym.id] = MarketMetrics.values(Array(data.candles.suffix(300)))
-                    sources[sym.id] = data.freshness == .realTime ? "REST" : data.freshness.badgeText
+                    sources[sym.id] = data.symbol.exchange + " " + (data.freshness == .realTime ? "REST" : data.freshness.badgeText)
                 } catch { missing += 1 }
             }
             status = "\(tf.rawValue) • \(rows.count) loaded • \(missing) unavailable"

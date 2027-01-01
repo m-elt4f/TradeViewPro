@@ -15,7 +15,7 @@ struct SpreadView: View {
         NavigationStack {
             VStack {
                 Menu(comparison?.ticker ?? "Select second market") {
-                    ForEach(SymbolCatalog.defaults.filter { $0.id != primary.id && $0.quoteCurrency == primary.quoteCurrency }) { sym in
+                    ForEach(SymbolCatalog.searchable.filter { $0.id != primary.id && $0.quoteCurrency == primary.quoteCurrency }) { sym in
                         Button(sym.ticker + " · " + sym.exchange) { comparison = sym; load(sym) }
                     }
                 }
@@ -43,7 +43,7 @@ struct SpreadView: View {
         let weight = multiplier
         Task {
             do {
-                let secondary = try await MarketDataManager.shared.fetchCandles(symbol:symbol,timeframe:timeframe)
+                let secondary = try await MarketDataManager.shared.fetchCandles(symbol:symbol,timeframe:timeframe,fallback:false)
                 guard comparison?.id == symbol.id else { return }
                 let lookup = Dictionary(secondary.candles.map { ($0.timestamp,$0.close) },uniquingKeysWith:{ _,last in last })
                 let series: [Candle] = bars.compactMap { bar in

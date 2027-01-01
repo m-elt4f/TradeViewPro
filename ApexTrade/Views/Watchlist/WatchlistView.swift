@@ -21,7 +21,6 @@ struct WatchlistView: View {
                         ForEach(env.watchlists.indices, id: \.self) { idx in
                             Button {
                                 env.activeWatchlistIndex = idx
-                                Task { await env.refreshWatchlistQuotes() }
                             } label: {
                                 Text(env.watchlists[idx].name)
                                     .font(.caption.weight(.semibold))
@@ -67,9 +66,10 @@ struct WatchlistView: View {
                         Section(wl.name) {
                             ForEach(wl.symbolIDs, id: \.self) { symID in
                                 if let sym = SymbolCatalog.symbol(forID: symID) {
-                                    let quote = env.quotes[symID]
+                                    let quote = env.displayQuote(sym)
                                     Button { onSelectSymbol(sym) } label: {
                                         HStack {
+                                            MarketIcon(symbol:sym)
                                             VStack(alignment: .leading, spacing: 2) {
                                                 HStack(spacing: 6) {
                                                     Text(sym.ticker).font(.headline)
@@ -82,7 +82,7 @@ struct WatchlistView: View {
                                                             .foregroundStyle(q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning)
                                                     }
                                                 }
-                                                Text("\(sym.displayName) • \(sym.exchange)")
+                                                Text(quote.map { $0.venue + " · " + $0.period } ?? sym.displayName)
                                                     .font(.caption2)
                                                     .foregroundStyle(.secondary)
                                                 if let q = quote, q.high > 0 {
@@ -93,7 +93,7 @@ struct WatchlistView: View {
                                             }
                                             Spacer()
                                             VStack(alignment: .trailing, spacing: 2) {
-                                                Text(quote.map { PriceFormatter.format($0.price, precision: sym.pricePrecision) } ?? "—")
+                                                Text(quote.map { PriceFormatter.format($0.price, precision: sym.pricePrecision) } ?? env.quotePlaceholder(sym))
                                                     .font(.subheadline.monospacedDigit().weight(.bold))
                                                 if let q = quote {
                                                     Text(PriceFormatter.signedPercent(q.changePercent))
@@ -152,7 +152,7 @@ struct WatchlistView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .task { await env.refreshWatchlistQuotes() }
+            .task(id:currentWatchlist?.symbolIDs) { await env.refreshWatchlistQuotes() }
         }
     }
 }

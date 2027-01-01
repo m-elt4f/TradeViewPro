@@ -73,7 +73,7 @@ struct PaperTradingView: View {
                                     HStack {
                                         Text("\(pos.side.rawValue.uppercased()) \(pos.ticker)").font(.headline)
                                         Spacer()
-                                        Text("\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
+                                        Text(env.freshPrice(pos.symbolID) == nil ? "Awaiting live price" : "\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
                                             .font(.subheadline.monospacedDigit().bold())
                                             .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                                     }
@@ -85,7 +85,7 @@ struct PaperTradingView: View {
                                             Text("R:R \(String(format: "%.2f", rr))").font(.caption2.bold())
                                         }
                                         Button("Close") {
-                                            if env.freshPrice(pos.symbolID) != nil, let _ = try? env.paperEngine.closePosition(id: pos.id, at: current) {
+                                            if let current = env.freshPrice(pos.symbolID), let _ = try? env.paperEngine.closePosition(id: pos.id, at: current) {
                                                 Task { await env.persistPaperState() }
                                             }
                                         }

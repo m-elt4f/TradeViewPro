@@ -26,6 +26,7 @@ private struct GridPane: View {
     @Binding var shared: Viewport
     @State private var local = Viewport()
     @State private var rows: [Candle] = []
+    @State private var source: MarketSymbol?
     @State private var status = "…"
     var body: some View {
         let tf = env.timeframe
@@ -39,7 +40,7 @@ private struct GridPane: View {
                     }
                 }
             } label: {
-                Text("\(symbol.ticker) \(tf.rawValue) \(index == 0 ? env.dataFreshness.badgeText : status)")
+                Text("\((index == 0 ? symbol : source ?? symbol).ticker) \(tf.rawValue) \(index == 0 ? env.dataFreshness.badgeText : status)")
                     .font(.system(size:10,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6)
             }
             NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:.candlestick,
@@ -47,17 +48,21 @@ private struct GridPane: View {
         }
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         .background(.thinMaterial,in:RoundedRectangle(cornerRadius:8))
-        .task(id:symbol.id+tf.rawValue) {
+        .task(id:symbol.id + tf.rawValue + String(env.feedGenerations[symbol.provider] ?? 0) + "-" + String(env.feedGenerations[symbol.alternate?.provider ?? symbol.provider] ?? 0)) {
             guard index != 0 else { return }
-            rows = []; status = "…"
+            rows = []; source = nil; status = "…"
             do {
                 let result = try await MarketDataManager.shared.fetchCandles(symbol:symbol,timeframe:tf)
                 try Task.checkCancellation()
+                source = result.symbol
+                let through = Date()
                 rows = Array(result.candles.suffix(1600))
                 status = result.freshness == .realTime ? "REST" : result.freshness.badgeText
-                let stream = await TradeHub.shared.subscribe(symbol)
+                guard result.symbol.isCrypto else { return }
+                let stream = await TradeHub.shared.subscribe(result.symbol)
                 for await event in stream {
                     if Task.isCancelled { return }
+                    guard event.time > through && abs(event.time.timeIntervalSinceNow) < 60 else { continue }
                     History.apply(event,to:&rows,timeframe:tf)
                     status = event.time.formatted(date:.omitted,time:.shortened)
                 }

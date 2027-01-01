@@ -21,10 +21,12 @@ struct ApexTradeApp: App {
                 .task(id:phase) {
                     guard phase == .active else { return }
                     Self.scheduleAlertRefresh()
+                    async let feeds: Void = environment.runMarketFeeds()
                     while !Task.isCancelled {
                         await environment.refreshMonitored()
                         try? await Task.sleep(for:.seconds(60))
                     }
+                    _ = await feeds
                 }
         }
     }

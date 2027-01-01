@@ -1,6 +1,27 @@
 import XCTest
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testMarketNavigation() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Markets"].waitForExistence(timeout:25))
+        app.tabBars.buttons["Markets"].tap()
+        XCTAssertTrue(app.navigationBars["Markets"].waitForExistence(timeout:10))
+        // Capture a market never opened by the user. Public exchanges may be inaccessible on CI.
+        let sol = app.buttons["quote.SOL-USD"]
+        if !sol.waitForExistence(timeout:12) {
+            XCTAssertTrue(app.buttons["pending.SOL-USD"].exists)
+        }
+        capture("Markets")
+        app.buttons["Heatmap"].tap()
+        capture("Heatmap")
+        app.tabBars.buttons["Watchlist"].tap()
+        XCTAssertTrue(app.navigationBars["Watchlist"].waitForExistence(timeout:8))
+        capture("Watchlist")
+    }
+
     @MainActor func testChartAndTools() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

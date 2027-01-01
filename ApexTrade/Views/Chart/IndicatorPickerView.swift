@@ -17,10 +17,11 @@ struct IndicatorPickerView: View {
             List {
                 if !env.activeIndicators.isEmpty {
                     Section("Active Indicators") {
-                        ForEach(env.activeIndicators.indices, id: \.self) { idx in
+                        ForEach(env.activeIndicators) { indicator in
                             ActiveIndicatorRow(config: Binding(
-                                get: { env.activeIndicators[idx] },
+                                get: { env.activeIndicators.first { $0.id == indicator.id } ?? indicator },
                                 set: {
+                                    guard let idx = env.activeIndicators.firstIndex(where:{ $0.id == indicator.id }) else { return }
                                     env.activeIndicators[idx] = $0
                                     env.recomputeIndicators()
                                 }

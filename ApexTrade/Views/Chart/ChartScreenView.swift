@@ -135,10 +135,13 @@ struct ChartScreenView: View {
 
     private var headerCard: some View {
         let quote = replay == nil ? env.quotes[env.selectedSymbol.id] : nil
-        return HStack(spacing: 12) {
+        let price: Double? = replay.map { env.candles.prefix($0).last?.close } ??
+            (env.livePriceTick?.price ?? quote?.price ?? env.candles.last?.close)
+        return HStack(spacing: 8) {
             Button { showSymbolPicker = true } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
+                        MarketIcon(symbol:env.selectedSymbol,size:22)
                         Text(env.selectedSymbol.ticker)
                             .font(.headline.weight(.bold))
                         Image(systemName: "chevron.down")
@@ -172,10 +175,10 @@ struct ChartScreenView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text((quote?.price ?? replay.flatMap { env.candles.prefix($0).last?.close }).map { PriceFormatter.format($0,precision:env.selectedSymbol.pricePrecision) } ?? "—")
+                Text(price.map { PriceFormatter.format($0,precision:env.selectedSymbol.pricePrecision) } ?? "—")
                     .font(.headline.monospacedDigit().weight(.bold))
                 if let q = quote {
-                    Text(PriceFormatter.signedPercent(q.changePercent))
+                    Text(q.period + " " + PriceFormatter.signedPercent(q.changePercent))
                         .font(.caption.monospacedDigit().weight(.semibold))
                         .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                 }
@@ -191,7 +194,7 @@ struct ChartScreenView: View {
     private var timeframeBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(Timeframe.allCases.filter { ($0 != .s1 || env.selectedSymbol.provider == .binance) && ($0 != .m3 || env.selectedSymbol.provider != .twelveData) }) { tf in
+                ForEach(Timeframe.allCases.filter { env.selectedSymbol.supports($0) }) { tf in
                     Button {
                         Task { await env.loadChart(symbol: env.selectedSymbol, timeframe: tf) }
                     } label: {
@@ -271,7 +274,7 @@ struct ChartScreenView: View {
                     }
                 }
                 Section("History") {
-                    if [.coinbase,.binance].contains(env.selectedSymbol.provider) {
+                    if env.selectedSymbol.provider == .coinbase && env.timeframe != .s1 {
                         Button(env.loadingHistory ? "Cancel download" : "Load up to 40,000 bars") { env.toggleHistory() }
                             .disabled(env.candles.isEmpty || env.candles.count >= 40000)
                         if env.loadingHistory { ProgressView() }
@@ -487,7 +490,7 @@ struct ChartScreenView: View {
     private var freshnessColor: Color {
         switch env.dataFreshness {
         case .realTime: return LiquidGlassTheme.bullish
-        case .delayed: return LiquidGlassTheme.warning
+        case .delayed, .snapshot: return LiquidGlassTheme.warning
         case .cached: return LiquidGlassTheme.accent
         case .unavailable: return LiquidGlassTheme.bearish
         }
@@ -509,11 +512,13 @@ struct SymbolSearchSheetContent: View {
     let onSelect: (MarketSymbol) -> Void
 
     var filtered: [MarketSymbol] {
-        SymbolCatalog.defaults.filter { sym in
+        SymbolCatalog.searchable.filter { sym in
             let matchesCat = selectedCategory == nil || sym.assetClass == selectedCategory
             let matchesQuery = query.isEmpty
                 || sym.ticker.localizedCaseInsensitiveContains(query)
                 || sym.displayName.localizedCaseInsensitiveContains(query)
+                || sym.exchange.localizedCaseInsensitiveContains(query)
+                || (sym.isCrypto && (sym.base + sym.quoteCurrency).localizedCaseInsensitiveContains(query))
             return matchesCat && matchesQuery
         }
     }
@@ -525,8 +530,7 @@ struct SymbolSearchSheetContent: View {
                 dismiss()
             } label: {
                 HStack {
-                    Image(systemName: sym.assetClass.symbolIcon)
-                        .foregroundStyle(LiquidGlassTheme.accent)
+                    MarketIcon(symbol:sym)
                     VStack(alignment: .leading) {
                         Text(sym.ticker).font(.headline)
                         Text("\(sym.displayName) • \(sym.exchange)").font(.caption).foregroundStyle(.secondary)
@@ -538,7 +542,7 @@ struct SymbolSearchSheetContent: View {
                             .background(Color.orange.opacity(0.2), in: Capsule())
                             .foregroundStyle(.orange)
                     } else {
-                        Text("LIVE FREE").font(.system(size: 9, weight: .bold))
+                        Text("PUBLIC").font(.system(size: 9, weight: .bold))
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(LiquidGlassTheme.bullish.opacity(0.2), in: Capsule())
                             .foregroundStyle(LiquidGlassTheme.bullish)

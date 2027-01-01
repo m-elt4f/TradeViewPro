@@ -3,6 +3,16 @@ import Foundation
 extension MarketQuote {
     var venue: String { SymbolCatalog.symbol(forID:symbolID)?.exchange ?? "" }
 
+    var period: String {
+        switch SymbolCatalog.symbol(forID:symbolID)?.provider {
+        case .kraken: return "UTC day"
+        case .coinbase: return "24h"
+        default: return "Prev close"
+        }
+    }
+
+    var sourceLabel: String { venue + " · " + period + " · " + freshness.badgeText }
+
     func updating(price: Double, time: Date) -> MarketQuote {
         MarketQuote(symbolID:symbolID,price:price,open:open,high:max(high,price),low:min(low,price),
                     previousClose:previousClose,volume:volume,timestamp:time,

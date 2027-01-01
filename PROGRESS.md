@@ -5,7 +5,9 @@
 Beta 1 was installed on the owner's iPhone 17 Pro Max. The owner confirmed the native interface works and reported Binance HTTP 451 and missing automatic quotes. Continue on main. Keep the free public runner and unsigned workflow. Do not access Binance or bypass regional restrictions.
 
 - Confirmed the Coinbase products and Kraken AssetPairs lists for 17 USD and nine USDT assets. Coinbase has no BNB-USDT match. Verified bulk quote schemas and Kraken result-key aliases. Catalog and build number updated. Keep saved Binance references limited to same-quote navigation. Never route legacy orders to another venue.
-- Next finish the network switch, whole-market updates, chart recovery, asset catalog, regression tests and manual code audit. This checkpoint is incomplete. Run GitHub Actions before publishing beta 2, verify the IPA and copy it to Windows Downloads. Keep Beta 1 available.
+- Public smoke probe scripts/check-markets.mjs passed all 51 prices, both WebSocket subscriptions (25 Coinbase, 26 Kraken), live trades, historical BTC-USD OHLCV at all source intervals and both recent-trade endpoints. No credentials required. Included Web3Icons 4.1.1 attribution in app resources.
+- Implemented snapshot seeding, foreground market streams, automatic venue resolution, per-venue caching, retry and active chart recovery. Added second bars from real trades. Fixed stale delete bindings for indicators/alerts and execution price at simulated close.
+- Next run tests on GitHub Actions, review source, screenshots and release evidence, then publish and verify a new Beta 2 IPA. Keep Beta 1 available.
 
 ## Previous release · v1.0.0-beta.1 published
 

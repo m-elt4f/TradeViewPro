@@ -27,11 +27,11 @@ struct AlertsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(env.alertRules.indices, id: \.self) { idx in
-                        let rule = env.alertRules[idx]
+                    ForEach(env.alertRules) { rule in
                         Toggle(isOn: Binding(
-                            get: { env.alertRules[idx].isEnabled },
+                            get: { env.alertRules.first { $0.id == rule.id }?.isEnabled ?? false },
                             set: {
+                                guard let idx = env.alertRules.firstIndex(where:{ $0.id == rule.id }) else { return }
                                 if $0 { env.alertRules[idx].lastTriggeredAt = nil }
                                 env.alertRules[idx].isEnabled = $0
                                 env.persistAlerts()

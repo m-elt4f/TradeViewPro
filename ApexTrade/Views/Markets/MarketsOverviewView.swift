@@ -55,13 +55,13 @@ struct MarketsOverviewView: View {
                 if !symbols.isEmpty {
                     Section(cls.rawValue) {
                         ForEach(symbols) { sym in
-                            let q = env.quotes[sym.id]
+                            let q = env.displayQuote(sym)
                             Button { onSelectSymbol(sym) } label: {
                                 HStack {
-                                    Image(systemName: cls.symbolIcon).foregroundStyle(LiquidGlassTheme.accent)
+                                    MarketIcon(symbol:sym)
                                     VStack(alignment: .leading) {
                                         Text(sym.ticker).font(.subheadline.weight(.semibold))
-                                        Text(sym.displayName).font(.caption2).foregroundStyle(.secondary)
+                                        Text(q?.sourceLabel ?? sym.displayName).font(.caption2).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     if let q {
@@ -72,13 +72,14 @@ struct MarketsOverviewView: View {
                                                 .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                                         }
                                     } else {
-                                        Text(sym.provider.requiresAPIKey ? "Key Req." : "Tap to load")
+                                        Text(env.quotePlaceholder(sym))
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
                                     }
                                 }
                             }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier((q == nil ? "pending." : "quote.") + sym.ticker)
                         }
                     }
                 }
@@ -88,29 +89,31 @@ struct MarketsOverviewView: View {
     }
 
     private var heatmapGrid: some View {
-        let items = SymbolCatalog.defaults.filter { env.quotes[$0.id] != nil }
+        let items = SymbolCatalog.defaults.filter { env.displayQuote($0) != nil }
         return ScrollView {
             if items.isEmpty {
                 ContentUnavailableView(
-                    "Load Watchlist Quotes First",
+                    "Waiting for market prices",
                     systemImage: "square.grid.2x2",
-                    description: Text("Heatmap tiles display real percentage changes from fetched quotes—never fabricated prices.")
+                    description: Text("Prices refresh automatically when a provider is available.")
                 )
                 .padding(.top, 40)
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(items) { sym in
-                        if let q = env.quotes[sym.id] {
+                        if let q = env.displayQuote(sym) {
                             let isPos = q.isPositive
                             let intensity = min(0.85, max(0.22, abs(q.changePercent) / 8.0))
                             Button { onSelectSymbol(sym) } label: {
                                 VStack(spacing: 4) {
+                                    MarketIcon(symbol:sym,size:20)
                                     Text(sym.ticker).font(.caption.bold())
+                                    Text(q.sourceLabel).font(.system(size:9)).lineLimit(1).minimumScaleFactor(0.65)
                                     Text(PriceFormatter.signedPercent(q.changePercent))
                                         .font(.caption2.monospacedDigit().weight(.semibold))
                                 }
                                 .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 74)
+                                .frame(maxWidth: .infinity, minHeight: 94)
                                 .background((isPos ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish).opacity(intensity), in: RoundedRectangle(cornerRadius: 14))
                             }
                             .buttonStyle(.plain)
