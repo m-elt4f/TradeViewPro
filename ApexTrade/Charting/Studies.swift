@@ -12,6 +12,49 @@ func sectorPath(_ a: CGPoint,_ b: CGPoint,_ c: CGPoint) -> Path {
     return path
 }
 
+/// Owned by one chart. Retaining the source array makes buffer identity safe under copy-on-write.
+final class StudyCache {
+    private let lock = NSLock()
+    private var source = [Candle]()
+    private var profiles = [Range<Int>:(Double,Double,[Double])]()
+    private var cumulative = [(Double,Double)]()
+    private func prepare(_ rows: [Candle]) {
+        let same = rows.count == source.count && rows.withUnsafeBufferPointer { a in
+            source.withUnsafeBufferPointer { b in a.baseAddress == b.baseAddress }
+        }
+        if !same { profiles.removeAll(); cumulative.removeAll(keepingCapacity:true); source = rows }
+    }
+    func profile(_ bars: ArraySlice<Candle>,_ rows: [Candle]) -> (Double,Double,[Double])? {
+        lock.lock(); defer { lock.unlock() }
+        prepare(rows)
+        if let saved = profiles[bars.indices] { return saved }
+        if profiles.count >= 32 { profiles.removeAll() }
+        let value = Study.profile(bars)
+        profiles[bars.indices] = value
+        return value
+    }
+    func curve(_ bars: ArraySlice<Candle>,_ frame: ChartFrame) -> [(Int,Double)] {
+        lock.lock(); defer { lock.unlock() }
+        guard !bars.isEmpty else { return [] }
+        prepare(frame.data)
+        if cumulative.isEmpty {
+            var amount = 0.0,volume = 0.0
+            cumulative.append((0,0))
+            for c in source {
+                if c.volume > 0 { amount += c.typicalPrice*c.volume; volume += c.volume }
+                cumulative.append((amount,volume))
+            }
+        }
+        let base = cumulative[bars.startIndex]
+        let visible = bars.indices.clamped(to:frame.rows.indices)
+        return visible.compactMap { i in
+            let point = cumulative[i+1]
+            guard point.1 > base.1 else { return nil }
+            return (i,(point.0-base.0)/(point.1-base.1))
+        }
+    }
+}
+
 enum Study {
     static func price(_ p: Double) -> String { String(format:"%.8g",p) }
     static func change(_ entry: Double,_ p: Double) -> String {
@@ -58,10 +101,10 @@ extension DrawingObject {
         let bars = sample(f)
         guard let first = bars.first else { return false }
         if type == .anchoredVWAP {
-            return Study.vwap(bars,visible:f.rows.indices).contains { abs(f.x($0.0)-p.x) < max(12,f.dx/2) && abs(f.y($0.1)-p.y)<14 }
+            return f.analysis.curve(bars,f).contains { abs(f.x($0.0)-p.x) < max(12,f.dx/2) && abs(f.y($0.1)-p.y)<14 }
         }
         if type == .anchoredProfile || type == .fixedProfile {
-            guard let (low,step,_) = Study.profile(bars) else { return false }
+            guard let (low,step,_) = f.analysis.profile(bars,f.data) else { return false }
             let x = max(0,f.x(bars.startIndex))
             return p.x >= x && p.x <= x+90 && p.y >= f.y(low+24*step)-12 && p.y <= f.y(low)+12
         }
@@ -84,6 +127,9 @@ extension GraphicsContext {
     func paintStudy(_ item: DrawingObject,_ f: ChartFrame,_ points: [CGPoint],_ color: Color) {
         let a = points[0],b = points.count > 1 ? points[1]:a
         let style = StrokeStyle(lineWidth:item.lineWidth,lineCap:.round,dash:item.inkStyle?.dash ?? [])
+        if f.synthetic && [.anchoredVWAP,.fixedProfile,.anchoredProfile,.barsPattern,.ghostFeed].contains(item.type) {
+            panel(["Switch to OHLC candles"],at:a,in:f,color:color); return
+        }
         let bars = item.sample(f)
         func guide(_ p: CGPoint,_ q: CGPoint) { line(p,q,color,item.lineWidth,dash:style.dash) }
         switch item.type {
@@ -111,7 +157,7 @@ extension GraphicsContext {
             }
             panel(lines,at:a,in:f,color:color)
         case .anchoredVWAP:
-            let series = Study.vwap(bars,visible:f.rows.indices)
+            let series = f.analysis.curve(bars,f)
             var path = Path()
             for (i,p) in series.enumerated() {
                 let point = CGPoint(x:f.x(p.0),y:f.y(p.1))
@@ -121,7 +167,7 @@ extension GraphicsContext {
             if let v = series.last { panel(["VWAP ≈ "+Study.price(v.1)+" · OHLCV"],at:a,in:f,color:color) }
             else if a.x >= 0 && a.x <= f.width { panel(["No volume / range"],at:a,in:f,color:color) }
         case .anchoredProfile,.fixedProfile:
-            guard let (low,step,bins) = Study.profile(bars),let peak = bins.max() else {
+            guard let (low,step,bins) = f.analysis.profile(bars,f.data),let peak = bins.max() else {
                 panel(["No volume / range"],at:a,in:f,color:color); return
             }
             if item.type == .fixedProfile { guide(a,b) }

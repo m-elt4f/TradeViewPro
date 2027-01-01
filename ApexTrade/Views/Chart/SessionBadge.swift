@@ -11,14 +11,16 @@ struct MarketDay {
         20270101,20270118,20270215,20270326,20270531,20270618,20270705,20270906,20271125,20271224,
         20280117,20280221,20280414,20280529,20280619,20280704,20280904,20281123,20281225,
         20290101,20290115,20290219,20290330,20290528,20290619,20290704,20290903,20291122,20291225]
-    static let early: Set<Int> = [20261127,20261224,20271126,20280703,20281124,20281224,20290703,20291123,20291224]
+    static let early: Set<Int> = [20261127,20261224,20271126,20280703,20281124,20290703,20291123,20291224]
     static func session(_ symbol: MarketSymbol,_ now: Date,_ status: String? = nil) -> Self {
         let utc = TimeZone(secondsFromGMT:0)!
         if symbol.isCrypto {
             return Self(zone:utc,hours:0..<24,title:status == "online" ? "Open · 24/7" : "24/7 · "+(status ?? "Status unverified"),next:nil,open:status == "online" ? true : (status == "offline" ? false : nil))
         }
         guard ["NASDAQ","NYSE","INDEX"].contains(symbol.exchange) else {
-            return Self(zone:utc,hours:nil,title:"OTC · No verified venue schedule",next:nil,open:nil)
+            let zone = TimeZone(identifier:"Australia/Sydney") ?? utc
+            let flag: Bool? = status == "open" ? true : (status == "closed" ? false : nil)
+            return Self(zone:zone,hours:0..<24,title:"OTC · "+(status ?? "Status unverified"),next:nil,open:flag)
         }
         var cal = Calendar(identifier:.gregorian)
         cal.timeZone = TimeZone(identifier:"America/New_York")!
@@ -57,6 +59,14 @@ actor ProductStatus {
     }
     private var pending = [DataProviderID:Task<[String:String],Never>]()
     private var expires = [DataProviderID:Date]()
+    func quoteState(_ symbol: MarketSymbol) async -> String? {
+        struct StateFlag: Decodable { let is_market_open: Bool }
+        guard let key = APIConfiguration.apiKey(for:.twelveData),
+              var c = URLComponents(string:"https://api.twelvedata.com/quote") else { return nil }
+        c.queryItems = [URLQueryItem(name:"symbol",value:symbol.providerSymbol),URLQueryItem(name:"apikey",value:key)]
+        guard let url = c.url,let flag = try? await HTTPClient.shared.getJSON(StateFlag.self,url:url) else { return nil }
+        return flag.is_market_open ? "open":"closed"
+    }
     func read(_ symbol: MarketSymbol) async -> String? {
         let venue = symbol.provider
         let coin = venue == .coinbase
@@ -104,6 +114,15 @@ struct SessionBadge: View {
                 try? await Task.sleep(for:.seconds(60))
             }
         }
+        .task(id:showing) {
+            guard showing,symbol.provider == .twelveData else { return }
+            while !Task.isCancelled {
+                let state = await ProductStatus.shared.quoteState(symbol)
+                guard !Task.isCancelled else { return }
+                status = state
+                try? await Task.sleep(for:.seconds(180))
+            }
+        }
         .sheet(isPresented:$showing) {
             TimelineView(.periodic(from:.now,by:1)) { tick in
                 let s = MarketDay.session(symbol,tick.date,status)
@@ -119,6 +138,9 @@ struct SessionBadge: View {
                         }
                         Text(s.title).font(.title2.bold())
                         Text(s.zone.identifier+" · "+local).font(.subheadline.monospacedDigit())
+                        if !symbol.isCrypto,let status {
+                            Text("Twelve Data quote · "+status).font(.subheadline.bold())
+                        }
                         if let next = s.next {
                             Text((s.open == true ? "Closes in ":"Opens in ")+Duration.seconds(max(0,next.timeIntervalSince(tick.date))).formatted(.time(pattern:.hourMinuteSecond))).monospacedDigit()
                             Text(next.formatted(Date.FormatStyle(date:.complete,time:.shortened,timeZone:s.zone))).font(.caption)
@@ -137,7 +159,7 @@ struct SessionBadge: View {
                             if n > 0 { Spacer() }
                             Text(String(format:"%02d",n))
                         }}.font(.caption.monospacedDigit())
-                        Text(symbol.isCrypto ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No reliable next transition available. The time marker is for reference only." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
+                        Text(symbol.isCrypto ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. For OTC products the bar shows the 24-hour aggregate feed window in Sydney time. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
                     }.padding(24)
                 }
             }.presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)

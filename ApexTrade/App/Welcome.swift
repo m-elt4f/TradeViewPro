@@ -28,7 +28,7 @@ struct Welcome: View {
         ZStack {
             RadialGradient(colors:[Color(red:0.025,green:0.075,blue:0.16),.black],center:.center,startRadius:0,endRadius:440).ignoresSafeArea()
             GeometryReader { g in
-                let width = min(g.size.width*1.05,g.size.height*0.76,560)
+                let width = min(g.size.width*0.99,g.size.height*0.76,560)
                 let k = width/1254
                 VStack(spacing:0) {
                     Spacer()
@@ -36,6 +36,7 @@ struct Welcome: View {
                     glass("To",width*0.067,0.44).padding(.top,10)
                     ZStack(alignment:.topLeading) {
                         Image("BrandEarth").resizable().frame(width:width,height:902*k)
+                            .mask(RadialGradient(colors:[.white,.white,.clear],center:UnitPoint(x:0.495,y:0.55),startRadius:340*k,endRadius:510*k))
                             .blendMode(.screen).shadow(color:.blue.opacity(0.2),radius:16)
                             .scaleEffect(show || still ? 1:0.66).opacity(show || still ? 1:0)
                             .animation(still ? nil : .spring(duration:0.82,bounce:0.18).delay(0.76),value:show)

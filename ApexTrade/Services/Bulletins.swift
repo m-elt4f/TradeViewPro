@@ -21,11 +21,13 @@ struct Bulletin: Identifiable, Sendable {
 }
 
 enum DeskSource: String, CaseIterable, Sendable {
-    case crypto = "Decrypt", fed = "Federal Reserve", releases = "Census releases", census = "Census", bea = "BEA", bls = "BLS"
-    var calendar: Bool { self != .crypto && self != .fed }
+    case crypto = "CryptoSlate", sec = "SEC", economy = "BEA news", fed = "Federal Reserve", releases = "Census releases", census = "Census", bea = "BEA", bls = "BLS"
+    var calendar: Bool { self == .census || self == .releases || self == .bea || self == .bls }
     var address: String {
         switch self {
-        case .crypto: return "https://decrypt.co/feed"
+        case .crypto: return "https://cryptoslate.com/feed/"
+        case .economy: return "https://www.bea.gov/news/rss.xml"
+        case .sec: return "https://www.sec.gov/news/pressreleases.rss"
         case .fed: return "https://www.federalreserve.gov/feeds/press_all.xml"
         case .census: return "https://www.census.gov/economic-indicators/calendar-listview.html"
         case .releases: return "https://www.census.gov/economic-indicators/indicator.xml"
@@ -37,6 +39,12 @@ enum DeskSource: String, CaseIterable, Sendable {
         var value = s.replacingOccurrences(of:"<[^>]+>",with:" ",options:.regularExpression)
         for (a,b) in [("&amp;","&"),("&#039;","'"),("&quot;","\""),("&nbsp;"," "),("&#8217;","’"),("\\,",",")] {
             value = value.replacingOccurrences(of:a,with:b)
+        }
+        if let regex = try? NSRegularExpression(pattern:"&#([0-9]+);") {
+            for m in regex.matches(in:value,range:NSRange(value.startIndex...,in:value)).reversed() {
+                guard let r = Range(m.range(at:1),in:value),let all = Range(m.range,in:value),let n = UInt32(value[r]),let u = UnicodeScalar(n) else { continue }
+                value.replaceSubrange(all,with:String(u))
+            }
         }
         return value.split(whereSeparator:\.isWhitespace).joined(separator:" ")
     }
@@ -103,10 +111,16 @@ final class NewsReader: NSObject, XMLParserDelegate {
         key = ""
         guard name == "item",let title = fields["title"],let link = fields["link"],let stamp = fields["pubDate"],
               let url = URL(string:DeskSource.clean(link)),url.scheme == "https",url.host != nil,
-              let date = format.date(from:DeskSource.clean(stamp)) else { return }
-        let detail = DeskSource.clean(fields["description"] ?? "")
+              let date = format.date(from:DeskSource.clean(stamp).replacingOccurrences(of:" EST",with:" -0500").replacingOccurrences(of:" EDT",with:" -0400").replacingOccurrences(of:" GMT",with:" +0000")) else { return }
+        let raw = DeskSource.clean(fields["description"] ?? "")
+        let sentences = raw.components(separatedBy:". ")
+        var detail = sentences.first ?? ""
+        if detail.count < 105 && sentences.count > 1 { detail += ". "+sentences[1] }
+        if detail.count < raw.count && !detail.hasSuffix(".") { detail += "." }
+        if source == .releases { detail = raw }
+        if detail.count > 420 { detail = String(detail.prefix(418))+"…" }
         let report = source == .releases
-        items.append(Bulletin(title:DeskSource.clean(title),detail:String(detail.prefix(report ? 430:240)),source:source.rawValue,date:date,link:url,importance:report ? Bulletin.impact(title):""))
+        items.append(Bulletin(title:DeskSource.clean(title),detail:detail,source:source.rawValue,date:date,link:url,importance:report ? Bulletin.impact(title):""))
     }
 }
 
@@ -114,7 +128,7 @@ actor DeskService {
     static let shared = DeskService()
     private var cache = [DeskSource:(Date,[Bulletin])]()
     func load(_ source: DeskSource) async -> ([Bulletin],Bool) {
-        if let (date,items) = cache[source],date.timeIntervalSinceNow > -600 { return (items,true) }
+        if let (date,items) = cache[source],date.timeIntervalSinceNow > (source == .economy ? -1080 : -600) { return (items,true) }
         do {
             let bytes = try await Self.get(URL(string:source.address)!)
             let rows = try source.parse(bytes)

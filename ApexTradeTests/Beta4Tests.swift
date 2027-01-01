@@ -42,6 +42,9 @@ final class Beta4Tests: XCTestCase {
         XCTAssertEqual(Study.profile(rows[...])?.2.reduce(0,+),4)
         XCTAssertNil(Study.profile(rows[0..<0]))
         let f = ChartFrame(rows,Viewport(),CGSize(width:400,height:500),"Linear",oscillator:false)
+        XCTAssertEqual(f.analysis.curve(rows[...],f).last?.1,13)
+        XCTAssertEqual(f.analysis.curve(rows[1...],f).last?.1,14)
+        XCTAssertEqual(f.analysis.profile(rows[...],rows)?.2.reduce(0,+),4)
         let pts = [CGPoint(x:80,y:150),CGPoint(x:242,y:200),CGPoint(x:200,y:140)]
         XCTAssertEqual(Set(DrawingGroup.measures.tools).count,12)
         for tool in DrawingGroup.measures.tools {

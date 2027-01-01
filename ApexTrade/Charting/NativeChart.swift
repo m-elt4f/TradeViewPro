@@ -36,6 +36,8 @@ struct ChartFrame {
     let width, height, dx, bottom: CGFloat
     let low, span, base: Double
     let scale: String
+    var analysis = StudyCache()
+    var synthetic = false
 
     init(_ data: [Candle], _ view: Viewport, _ size: CGSize, _ mode: String, oscillator: Bool) {
         self.data = data
@@ -123,6 +125,7 @@ struct NativeChart: View {
     @Binding var view: Viewport
     var editable = false
     var findings: [Finding] = []
+    @State private var analysis = StudyCache()
     @State private var start: Viewport?
     @State private var moving: Int?
     @State private var draft: [DrawingAnchor] = []
@@ -139,7 +142,7 @@ struct NativeChart: View {
 
     var body: some View {
         GeometryReader { geo in
-            let frame = ChartFrame(data, view, geo.size, scale, oscillator: outputs.contains { !$0.isOverlay })
+            let frame = chartFrame(geo.size)
             let drawings = editable ? env.drawings.filter { $0.symbolID == env.selectedSymbol.id && $0.hidden != true } : []
             let selected = editable ? env.selectedDrawingID : nil
             ZStack {
@@ -170,7 +173,7 @@ struct NativeChart: View {
             }
             .overlay { ChartTouch(drawing:editable && env.activeDrawingTool != nil) { handle($0,frame) } }
             .overlay(alignment:.topLeading) {
-                if editable && (view.projection || env.activeDrawingTool?.scenario == true) {
+                if editable && (view.projection || env.activeDrawingTool?.scenario == true || drawings.contains(where:{ $0.type.scenario })) && view.cursor == nil {
                     Button(view.projection ? "Exit scenario space":"Add scenario space") { view.projection.toggle() }
                         .font(.caption2).buttonStyle(.bordered).padding(4)
                 }
@@ -192,6 +195,13 @@ struct NativeChart: View {
             .accessibilityValue(view.cursor != nil ? "Inspecting candle" : (frame.rows.last.map { PriceFormatter.format($0.close,precision:precision) } ?? "No data"))
         }
         .clipped()
+    }
+
+    private func chartFrame(_ size: CGSize) -> ChartFrame {
+        var frame = ChartFrame(data,view,size,scale,oscillator:outputs.contains { !$0.isOverlay })
+        frame.analysis = analysis
+        frame.synthetic = [.heikinAshi,.renko,.range,.kagi,.pointFigure].contains(type)
+        return frame
     }
 
     private func make(_ type: DrawingToolType,_ anchors: [DrawingAnchor]) -> DrawingObject {

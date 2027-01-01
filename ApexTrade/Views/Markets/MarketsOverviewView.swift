@@ -44,7 +44,6 @@ struct MarketsOverviewView: View {
                 }
             }
             .navigationTitle("Markets")
-            .task { await env.refreshNewsAndCalendar() }
         }
     }
 

@@ -36,7 +36,7 @@ struct NewsDesk: View {
                 future.filter { filter != 1 || $0.importance.lowercased() == "high" }
         }
         if filter == 1 { return rows.filter { $0.matches(symbol) } }
-        if filter == 2 { return rows.filter { $0.source == "Decrypt" || $0.categoryCrypto } }
+        if filter == 2 { return rows.filter { $0.source == "CryptoSlate" || $0.categoryCrypto } }
         return rows
     }
     var body: some View {
@@ -62,7 +62,14 @@ struct NewsDesk: View {
                 }
             }
             if current.isEmpty && !loading {
-                Text(missing.isEmpty ? "No matching items. Try another filter." : "No matching items available. Pull to retry.").foregroundStyle(.secondary)
+                Text(missing.isEmpty ? "No direct mentions. Try another filter." : "No matching items available. Pull to retry.").foregroundStyle(.secondary)
+                if !calendar && filter == 1 {
+                    Section(symbol.isCrypto ? "Broader crypto headlines":"Broader market headlines") {
+                        ForEach(rows.filter { ($0.source == "CryptoSlate") == symbol.isCrypto }.prefix(8)) { row in
+                            DeskRow(row:row,dari:dari,relevant:nil)
+                        }
+                    }
+                }
             }
             ForEach(current) { row in
                 DeskRow(row:row,dari:dari,relevant:!calendar && row.matches(symbol) ? symbol.ticker:nil)
@@ -80,6 +87,7 @@ struct NewsDesk: View {
     }
     private func refresh() async {
         loading = true
+        if APIConfiguration.apiKey(for:.finnhub) != nil { await env.refreshNewsAndCalendar() }
         var items = [Bulletin](), failed = [String]()
         let sources = DeskSource.allCases.filter { $0.calendar == calendar }
         await withTaskGroup(of:(DeskSource,[Bulletin],Bool).self) { group in
@@ -140,7 +148,7 @@ private struct DeskRow: View {
                 Label(row.title,systemImage:"arrow.up.right.square").font(.headline)
             }.buttonStyle(.plain)
             if !row.detail.isEmpty && row.detail != row.title {
-                Text(row.importance.isEmpty ? "Key points · source excerpt":"Reported figures").font(.caption.bold())
+                Text(row.importance.isEmpty ? "Key points · extractive summary":"Reported figures").font(.caption.bold())
                 Text(row.detail).font(.subheadline).foregroundStyle(.secondary)
             }
             if dari {
