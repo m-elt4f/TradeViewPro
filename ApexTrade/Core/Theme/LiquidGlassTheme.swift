@@ -111,11 +111,12 @@ extension View {
         modifier(LiquidGlassCardModifier(cornerRadius: cornerRadius, material: material))
     }
 
-    func liquidGlassPill(isActive: Bool = false) -> some View {
+    @ViewBuilder func liquidGlassPill(isActive: Bool = false) -> some View {
         if #available(iOS 26.0, *) {
-            return AnyView(self.glassEffect(.regular.tint(isActive ? LiquidGlassTheme.accent.opacity(0.32) : .clear).interactive(), in: Capsule()))
+            self.glassEffect(.regular.tint(isActive ? LiquidGlassTheme.accent.opacity(0.32) : .clear).interactive(), in: Capsule())
+        } else {
+            modifier(LiquidGlassPillModifier(isActive: isActive))
         }
-        return AnyView(modifier(LiquidGlassPillModifier(isActive: isActive)))
     }
 }
 

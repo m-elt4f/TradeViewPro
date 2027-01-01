@@ -51,6 +51,7 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor func testWelcomeAndSession() async throws {
+        continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["-testIntro","-stillIntro"]
@@ -63,6 +64,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertFalse(app.tabBars.buttons["Markets"].exists)
         finish.tap()
         XCTAssertTrue(app.staticTexts["Enter Invite Code"].waitForExistence(timeout:5))
+        capture("Access")
         XCTAssertFalse(app.tabBars.buttons["Charts"].exists)
         for bad in ["wrong","Expired Fixture"] {
             app.submitInvite(bad)
@@ -185,7 +187,9 @@ extension XCUIApplication {
         XCTAssertTrue(field.waitForExistence(timeout:10))
         field.tap()
         field.typeText(code)
-        buttons["Activate"].tap()
+        let activate = buttons["Activate"].firstMatch
+        if !activate.isHittable { swipeUp() }
+        activate.tap()
     }
     @MainActor func launchAuthorized() {
         launch()

@@ -32,7 +32,9 @@ struct ChartAssistant: View {
             let base = CGPoint(x:right ? place.right:25,y:place.top+CGFloat(level)*place.span)
             let p = place.clamp(CGPoint(x:base.x+delta.width,y:base.y+delta.height))
             ZStack {
-                Circle().fill(.thinMaterial)
+                if #available(iOS 26.0, *) {
+                    Color.clear.glassEffect(.regular.interactive(),in:Circle())
+                } else { Circle().fill(.thinMaterial) }
                 Circle().strokeBorder(.linearGradient(colors:[.mint,.white.opacity(0.45),.red],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:1)
                 Image("BrandEarth").resizable().scaledToFit().scaleEffect(1.76).frame(width:37,height:37).clipShape(Circle())
                 Text("AI").font(.caption2.bold()).foregroundStyle(.white).padding(.horizontal,4).background(.black.opacity(0.82),in:Capsule()).offset(y:14)
@@ -87,7 +89,7 @@ private struct ResearchPanel: View {
         stop(); focused = false; result = ""
         let selected = env.selectedSymbol,tf = env.timeframe,language = english
         let bars = env.candles,outputs = env.indicatorOutputs
-        let loading = env.isLoadingChart
+        let loading = env.isLoadingChart, freshness = env.dataFreshness
         work = Task {
             defer { if !Task.isCancelled { work = nil } }
             do {
@@ -112,12 +114,12 @@ private struct ResearchPanel: View {
                     return
                 }
                 let current = image == nil && req.symbol.id == selected.id && req.interval == tf && !loading
-                let data: [Candle], actual: MarketSymbol
+                let data: [Candle], actual: MarketSymbol, source: DataFreshness
                 if current && (bars.count >= 56 || replay != nil) {
-                    data = Array(bars.prefix(replay ?? bars.count).suffix(301)); actual = selected
+                    data = Array(bars.prefix(replay ?? bars.count).suffix(301)); actual = selected; source = freshness
                 } else {
                     let history = try await MarketDataManager.shared.fetchCandles(symbol:req.symbol,timeframe:req.interval)
-                    data = history.candles; actual = history.symbol
+                    data = history.candles; actual = history.symbol; source = history.freshness
                 }
                 try Task.checkCancellation()
                 let active = current && replay == nil && actual.id == selected.id ? outputs:[]
@@ -126,7 +128,7 @@ private struct ResearchPanel: View {
                 }
                 let report = await withTaskCancellationHandler { await analysis.value } onCancel: { analysis.cancel() }
                 try Task.checkCancellation()
-                result = prefix+report
+                result = prefix+(current && replay != nil ? "REPLAY":source.badgeText)+" · "+report
             } catch {
                 if !Task.isCancelled { result = t("Image or market data unavailable. Check the source and retry.","تصویر یا دادهٔ بازار در دسترس نیست. دوباره تلاش کنید.") }
             }

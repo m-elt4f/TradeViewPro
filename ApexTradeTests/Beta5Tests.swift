@@ -25,6 +25,8 @@ final class Beta5Tests: XCTestCase {
         XCTAssertEqual(scan.period,.h1)
         XCTAssertEqual(scan.labels,["123.44"])
         XCTAssertNil(ChartScan.parse(["ETH-USD BTC-USD"],axis:[]).symbol)
+        XCTAssertNil(ChartScan.parse(["BINANCE BTCUSDT 1h"],axis:[]).symbol)
+        XCTAssertNil(ChartScan.parse(["COINBASE BTC-USD 1M 1m"],axis:[]).period)
         XCTAssertNil(ChartScan.parse(["Unreadable"],axis:[]).period)
     }
     func testClosedBarsAndOldData() {

@@ -43,13 +43,14 @@ struct ChartScan: Sendable {
         let tokens = text.flatMap { $0.split { $0.isWhitespace || "·:,|".contains($0) }.map(String.init) }
         let terms = Set(tokens.map(ChartRequest.key))
         let venue = ["coinbase","kraken"].filter { terms.contains($0) }
+        let otherVenue = !terms.isDisjoint(with:["binance","bybit","bitstamp","okx","kucoin"])
         let possible = SymbolCatalog.searchable.filter { s in
             terms.contains(ChartRequest.key(s.ticker)) && (venue.isEmpty || venue.contains(s.exchange.lowercased()))
         }
         let ids = Set(possible.map { ChartRequest.key($0.ticker) })
         let periods = Timeframe.allCases.filter { tokens.contains($0.rawValue) }
         let labels = axis.filter { $0.range(of:#"^[0-9]{1,7}(,[0-9]{3})*\.[0-9]{1,9}$"#,options:.regularExpression) != nil }
-        return Self(symbol:ids.count == 1 && venue.count <= 1 ? possible.first:nil,period:periods.count == 1 ? periods.first:nil,labels:Array(labels.prefix(6)))
+        return Self(symbol:!otherVenue && ids.count == 1 && venue.count <= 1 ? possible.first:nil,period:periods.count == 1 ? periods.first:nil,labels:Array(labels.prefix(6)))
     }
     static func read(_ data: Data) async throws -> Self {
         guard let source = CGImageSourceCreateWithData(data as CFData,nil),
@@ -82,7 +83,7 @@ struct ChartResearch {
         let bars = rows.suffix(300).filter { $0.timestamp < boundary }
         guard bars.count >= 55,let last = bars.last,
               zip(bars,bars.dropFirst()).allSatisfy({ $0.timestamp < $1.timestamp }),
-              bars.allSatisfy({ $0.close.isFinite && $0.low <= min($0.open,$0.close) && max($0.open,$0.close) <= $0.high }) else {
+              bars.allSatisfy({ $0.open.isFinite && $0.close.isFinite && $0.low.isFinite && $0.high.isFinite && $0.volume.isFinite && $0.volume >= 0 && $0.low <= min($0.open,$0.close) && max($0.open,$0.close) <= $0.high }) else {
             return header+t("Insufficient or inconsistent history. Need 55 closed bars.","اطلاعات کافی یا معتبر نیست. ۵۵ کندل بسته لازم است.")
         }
         let time = last.timestamp.formatted(date:.abbreviated,time:.standard)

@@ -112,7 +112,11 @@ enum AccessAPI {
     }
     func suspend() { epoch += 1; model?.stopWork(); model = nil; busy = false }
     func check(_ code: String? = nil) async {
-        guard seen,!busy,let value = code ?? SessionVault.read() else { return }
+        guard seen,!busy else { return }
+        guard let value = code ?? SessionVault.read() else {
+            if model != nil { suspend(); message = AccessError.storage.rawValue }
+            return
+        }
         let generation = epoch
         busy = true; message = ""
         defer { if generation == epoch { busy = false } }
@@ -135,7 +139,8 @@ enum AccessAPI {
     func monitor() async {
         if seen { await check() }
         while !Task.isCancelled {
-            do { try await Task.sleep(for:.seconds(30)) } catch { return }
+            let wait = model == nil ? 30.0:min(30.0,max(0,deadline.timeIntervalSinceNow))
+            do { try await Task.sleep(for:.seconds(wait)) } catch { return }
             if model != nil {
                 if deadline <= Date() { model?.stopWork(); model = nil; SessionVault.clear(); message = AccessError.denied.rawValue }
                 else { await check() }
