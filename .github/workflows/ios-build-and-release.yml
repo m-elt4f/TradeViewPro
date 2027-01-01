@@ -29,7 +29,8 @@ env:
 jobs:
   build-unsigned-ipa:
     name: Build and package unsigned IPA
-    runs-on: macos-26
+    # Standard public runner. Device archive remains arm64 regardless of host CPU.
+    runs-on: macos-26-intel
     if: github.event.repository.private == false
     timeout-minutes: 45
 
