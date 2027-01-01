@@ -1,0 +1,11 @@
+# ApexTrade development log
+
+## Resume here
+- Windows workspace on main, upstream m-elt4f/TradeViewPro. Use git status, git log -5 and gh run list --limit 4 before starting. Fetch origin before pushing. Never force push. Check gh run view RUN --log-failed for compiler or simulator failures.
+- The original GitHub tip ef92565 was a separate Expo shell. Its seven files are preserved in Legacy/Expo outside the iOS target. This workspace supplied an uncommitted SwiftUI project. The first checkpoint integrates both trees.
+- $0 only, public standard GitHub macOS runner, no signing credentials, no real trades, no synthetic market prices. No local Xcode on this Windows host. Only count a build after CI, tests, device archive and IPA validation succeed.
+- Next: inspect first CI run. Replace embedded web chart with SwiftUI Canvas, verify provider symbols, candle rollover, cache, drawings and fills. Then add analytics, replay, order flow, expanded tests and simulator captures. Download and verify the final artifact. Keep this file current in each checkpoint.
+
+## Checkpoint 1 · integration
+- Configured iPhone target, Swift 5 language mode, adaptive refresh opt-in, stable Xcode on macOS 26, dependency resolution, iPhone 17 Pro Max simulator tests and release packaging. Suppress intermediate prereleases. Build and feature claims from the supplied README are unverified.
+- Remaining scope follows the user brief sections 3–17. Release, performance and device checks are pending.

@@ -1,0 +1,249 @@
+import SwiftUI
+
+struct PaperTradingView: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var showOrderSheet = false
+    @State private var selectedSegment = 0
+    @State private var alertMessage: String?
+
+    private var equity: Double {
+        env.paperEngine.totalEquity(livePrices: env.livePriceDictionary)
+    }
+
+    private var unrealized: Double {
+        env.paperEngine.totalUnrealizedPnL(livePrices: env.livePriceDictionary)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 10) {
+                // Account Summary Glass Card
+                VStack(spacing: 10) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("SIMULATED EQUITY (PAPER ONLY)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.secondary)
+                            Text(PriceFormatter.currency(equity))
+                                .font(.title.bold().monospacedDigit())
+                        }
+                        Spacer()
+                        Button { showOrderSheet = true } label: {
+                            Label("New Order", systemImage: "plus")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .liquidGlassPill(isActive: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    HStack {
+                        statItem("Cash", PriceFormatter.currency(env.paperEngine.account.cashBalance))
+                        Spacer()
+                        statItem("Unrealized", PriceFormatter.currency(unrealized), color: unrealized >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                        Spacer()
+                        statItem("Realized", PriceFormatter.currency(env.paperEngine.account.realizedPnL), color: env.paperEngine.account.realizedPnL >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                        Spacer()
+                        statItem("Win Rate", String(format: "%.0f%%", env.paperEngine.winRatePercent))
+                    }
+                }
+                .padding(14)
+                .liquidGlassCard(cornerRadius: 20)
+                .padding(.horizontal, 12)
+
+                Picker("View", selection: $selectedSegment) {
+                    Text("Positions (\(env.paperEngine.positions.count))").tag(0)
+                    Text("Orders (\(env.paperEngine.openOrders.count))").tag(1)
+                    Text("History (\(env.paperEngine.closedTrades.count))").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 12)
+
+                List {
+                    if selectedSegment == 0 {
+                        if env.paperEngine.positions.isEmpty {
+                            ContentUnavailableView("No Open Positions", systemImage: "chart.bar.xaxis", description: Text("Place a simulated order to track PnL, SL/TP, and risk/reward."))
+                        } else {
+                            ForEach(env.paperEngine.positions) { pos in
+                                let current = env.livePriceDictionary[pos.symbolID] ?? pos.entryPrice
+                                let pnl = pos.unrealizedPnL(currentPrice: current)
+                                let pct = pos.unrealizedPnLPercent(currentPrice: current)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text("\(pos.side.rawValue.uppercased()) \(pos.ticker)").font(.headline)
+                                        Spacer()
+                                        Text("\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
+                                            .font(.subheadline.monospacedDigit().bold())
+                                            .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                                    }
+                                    HStack {
+                                        Text("Qty \(PriceFormatter.format(pos.quantity, precision: 4)) @ \(PriceFormatter.format(pos.entryPrice))")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                        Spacer()
+                                        if let rr = pos.riskRewardRatio {
+                                            Text("R:R \(String(format: "%.2f", rr))").font(.caption2.bold())
+                                        }
+                                        Button("Close") {
+                                            if let _ = try? env.paperEngine.closePosition(id: pos.id, at: current) {
+                                                Task { await env.persistPaperState() }
+                                            }
+                                        }
+                                        .font(.caption.bold())
+                                        .buttonStyle(.bordered)
+                                    }
+                                }
+                            }
+                        }
+                    } else if selectedSegment == 1 {
+                        ForEach(env.paperEngine.openOrders) { ord in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text("\(ord.side.rawValue) \(ord.type.rawValue) • \(ord.ticker)").font(.subheadline.bold())
+                                    Text("Qty \(PriceFormatter.format(ord.quantity, precision: 4)) @ \(ord.limitPrice.map { PriceFormatter.format($0) } ?? "MKT")")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Cancel", role: .destructive) {
+                                    env.paperEngine.cancelOrder(id: ord.id)
+                                    Task { await env.persistPaperState() }
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    } else {
+                        ForEach(env.paperEngine.closedTrades) { trade in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text("\(trade.side.rawValue) \(trade.ticker) • \(trade.exitReason)").font(.subheadline.bold())
+                                    Text("Entry \(PriceFormatter.format(trade.entryPrice)) → Exit \(PriceFormatter.format(trade.exitPrice))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(PriceFormatter.currency(trade.realizedPnL))
+                                    .font(.subheadline.monospacedDigit().bold())
+                                    .foregroundStyle(trade.realizedPnL >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                            }
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+            }
+            .navigationTitle("Paper Trading")
+            .sheet(isPresented: $showOrderSheet) {
+                OrderEntrySheet()
+            }
+            .alert("Paper Trade", isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) {
+                Button("OK") {}
+            } message: {
+                Text(alertMessage ?? "")
+            }
+        }
+    }
+
+    private func statItem(_ label: String, _ value: String, color: Color = .primary) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 10)).foregroundStyle(.secondary)
+            Text(value).font(.caption.monospacedDigit().bold()).foregroundStyle(color)
+        }
+    }
+}
+
+struct OrderEntrySheet: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+    @State private var side: OrderSide = .buy
+    @State private var type: OrderType = .market
+    @State private var quantityText = "0.1"
+    @State private var limitPriceText = ""
+    @State private var stopLossText = ""
+    @State private var takeProfitText = ""
+    @State private var errorMessage: String?
+
+    private var currentPrice: Double {
+        env.quotes[env.selectedSymbol.id]?.price ?? env.candles.last?.close ?? 0
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Simulated Order • \(env.selectedSymbol.ticker)") {
+                    Picker("Side", selection: $side) {
+                        ForEach(OrderSide.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Picker("Type", selection: $type) {
+                        ForEach(OrderType.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+
+                    HStack {
+                        Text("Current Price")
+                        Spacer()
+                        Text(currentPrice > 0 ? PriceFormatter.format(currentPrice, precision: env.selectedSymbol.pricePrecision) : "Unavailable")
+                            .monospacedDigit().bold()
+                    }
+                    TextField("Quantity", text: $quantityText).keyboardType(.decimalPad)
+                    if type == .limit {
+                        TextField("Limit Price", text: $limitPriceText).keyboardType(.decimalPad)
+                    }
+                    TextField("Stop Loss (Optional)", text: $stopLossText).keyboardType(.decimalPad)
+                    TextField("Take Profit (Optional)", text: $takeProfitText).keyboardType(.decimalPad)
+                }
+
+                if let entry = type == .market ? (currentPrice > 0 ? currentPrice : nil) : Double(limitPriceText),
+                   let sl = Double(stopLossText), let tp = Double(takeProfitText) {
+                    Section("Risk / Reward Preview") {
+                        let rr = PaperTradingEngine.calculateRiskReward(entry: entry, stopLoss: sl, takeProfit: tp)
+                        Text("Estimated R:R Ratio: 1 : \(String(format: "%.2f", rr))").bold()
+                    }
+                }
+
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage).foregroundStyle(LiquidGlassTheme.bearish).font(.caption)
+                    }
+                }
+
+                Section {
+                    Button("Submit Simulated \(side.rawValue) Order") {
+                        submit()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .bold()
+                    .disabled(currentPrice <= 0 && type == .market)
+                }
+            }
+            .navigationTitle("Order Ticket")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func submit() {
+        guard let qty = Double(quantityText), qty > 0 else {
+            errorMessage = "Enter a valid quantity."
+            return
+        }
+        do {
+            _ = try env.paperEngine.placeOrder(
+                symbol: env.selectedSymbol,
+                side: side,
+                type: type,
+                quantity: qty,
+                currentMarketPrice: currentPrice,
+                limitPrice: Double(limitPriceText),
+                stopLoss: Double(stopLossText),
+                takeProfit: Double(takeProfitText)
+            )
+            Task { await env.persistPaperState() }
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

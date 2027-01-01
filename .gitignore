@@ -1,0 +1,19 @@
+# Xcode
+DerivedData/
+build/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcuserstate
+
+# Secrets & Signing
+Config/Secrets.xcconfig
+*.p12
+*.mobileprovision
+*.cer
+
+# macOS
+.DS_Store
