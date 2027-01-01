@@ -61,6 +61,7 @@ if($Action -eq 'add'){
 } else {
  if(!$existing.Count){throw 'Unknown label'}
  if($Action -eq 'expire'){
+  if(!$PSBoundParameters.ContainsKey('Until')){$Until=[datetimeoffset]::UtcNow}
   $state.invites[$existing[0]].until=[Math]::Min([long]$state.invites[$existing[0]].until,$Until.ToUnixTimeMilliseconds())
  }else{$state.invites.Remove($existing[0])}
 }
