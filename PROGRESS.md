@@ -1,10 +1,11 @@
 # ApexTrade development log
 
 ## Resume here
-- Windows workspace on main, upstream m-elt4f/TradeViewPro. Use git status, git log -5 and gh run list --limit 4 before starting. Fetch origin before pushing. Never force push. Check gh run view RUN --log-failed for compiler or simulator failures.
-- The original GitHub tip ef92565 was a separate Expo shell. Its seven files are preserved in Legacy/Expo outside the iOS target. This workspace supplied an uncommitted SwiftUI project. The first checkpoint integrates both trees.
-- $0 only, public standard GitHub macOS runner, no signing credentials, no real trades, no synthetic market prices. No local Xcode on this Windows host. Only count a build after CI, tests, device archive and IPA validation succeed.
-- Next: inspect first CI run. Replace embedded web chart with SwiftUI Canvas, verify provider symbols, candle rollover, cache, drawings and fills. Then add analytics, replay, order flow, expanded tests and simulator captures. Download and verify the final artifact. Keep this file current in each checkpoint.
+
+- Current app snapshot 3554afd, Actions run 53075033739. GitHub m-elt4f/TradeViewPro main, public, standard free macOS runner. Check git status, git log -5, gh run list --limit 5 and gh run view RUN --log-failed. Windows has no local iOS SDK. No local signing credentials.
+- Older expanded test run 53074075014 has a cold simulator. Run 53074707670 is its queued successor. Run 53075033739 runs independently with preboot and per-test timeout. Keep the latest run alive while monitoring. No release verified yet.
+- Next: inspect failing diagnostics or download artifacts into ignored build/ folders with gh run download RUN. Verify the release using scripts/verify-ipa.ps1 and compare hashes. Inspect simulator screenshots. Publish only an IPA whose exact source passed tests. Record run, link and any limitations here.
+- Original GitHub tip ef92565 preserved under Legacy/Expo. Source supplied locally was SwiftUI. Never force push or expose keys. No real transactions, fake prices, paid services or private runner charges. Keep updating this file and commit completed milestones.
 
 ## Checkpoint 1 · integration
 - Configured iPhone target, Swift 5 language mode, adaptive refresh opt-in, stable Xcode on macOS 26, dependency resolution, iPhone 17 Pro Max simulator tests and release packaging. Suppress intermediate prereleases. Build and feature claims from the supplied README are unverified.
@@ -38,3 +39,6 @@
 ## Checkpoint 7 · portability and data integrity
 - Last remote app commit 6d1104f. Added library JSON merge/export (free of credentials, imported rules disabled), Favorites, separate same-currency spread snapshots, atomic paper state migration, Keychain error reporting, UTC VWAP, displaced Ichimoku, and destructive reset confirmation. Restricted new paper tickets to supported crypto.
 - CI queue: inspect 53074075014 (earlier expanded testing), 53074707670 (flow, additional tests and simulator warmup). Verify latest code separately before release.
+
+## Checkpoint 8 · documentation and release checks
+- Replaced outdated claims with implementation boundaries, actual provider attribution and time semantics, free Personal Team signing instructions, architecture and feature matrix. Added a local validator for ZIP structure, arm64 Mach-O type, iOS device platform and SHA-256.

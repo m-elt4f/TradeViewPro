@@ -1,25 +1,9 @@
-# ApexTrade Architecture
+# Engineering notes
 
-```
-ApexTrade/
-├── App/              # @main entry, BGAppRefreshTask, @Observable AppEnvironment, TabView shell
-├── Core/
-│   ├── Theme/        # Apple Liquid Glass materials & adaptive dark/light tokens
-│   ├── Storage/      # LocalStore (atomic JSON persistence + cache) & KeychainStore
-│   ├── Networking/   # HTTPClient, WebSocketClient actor, APIConfiguration
-│   └── Utilities/    # PriceFormatter & OSLog wrapper
-├── Models/           # Pure Codable Sendable value types
-├── Services/
-│   ├── MarketData/   # Binance, Coinbase, Twelve Data, Finnhub + MarketDataManager
-│   ├── Indicators/   # All 21 indicators + TechnicalAnalysisEngine summary scorer
-│   ├── Alerts/       # AlertEngine (price, %, indicator, custom expression, UNNotifications)
-│   └── PaperTrading/ # Pure simulated trading engine (market/limit, SL/TP, R:R, PnL)
-├── Charting/         # WKWebView bridge, chart.html Canvas engine, transformations, 14-tool overlay
-└── Views/            # Modular SwiftUI screens (Chart, Watchlist, Markets, Trade, Alerts, Tools, Settings)
-```
-
-## Key Technical Decisions
-
-1. **Swift Concurrency & `@Observable`**: Network calls run off the main actor via `HTTPClient`, `WebSocketClient`, and `MarketDataManager` actors; UI updates publish on `@MainActor`.
-2. **Data Integrity First**: Zero mock or random prices are generated when offline or missing keys. Every quote displays an explicit `LIVE`, `DELAYED`, or `CACHED` badge.
-3. **iOS Background Constraints**: Real-time WebSocket evaluation runs while active; background checks use `BGAppRefreshTask` (`com.apextrade.personal.alertRefresh`) scheduled every 15 minutes (actual cadence managed by iOS).
+- XcodeGen owns the target graph. ApexTradeApp initializes a main-actor observable AppEnvironment and registers opportunistic refresh. The active chart uses a request ID to reject stale async responses. Indicators and pattern detection run in cancellable tasks.
+- MarketDataManager selects one REST adapter for each instrument. History validates OHLC, deduplicates timestamps and handles UTC weeks and calendar months. TradeHub groups up to 200 logical subscribers by venue and product and streams bounded buffers from a single socket per exchange. A separate on-demand depth reader consumes snapshots and updates.
+- NativeChart paints a visible slice into a SwiftUI Canvas. ChartFrame translates between prices, timestamps and view coordinates. MultiChartLayoutView creates independent secondary data subscriptions and optionally binds the panes to one viewport. Analysis is based on source candles. A shared oscillator region normalizes each study over its visible values.
+- TechnicalIndicators and Formula operate on local arrays. Signals are deterministic. Backtest uses signals through the prior bar and executes at the next open. PaperTradingEngine is simulated and does not use authenticated exchange methods.
+- LocalStore serializes JSON atomically under Application Support or Caches. The paper engine loads legacy split files and prefers a single versioned account snapshot. APIConfiguration reads Keychain first. Exported library files contain user-authored data. They never include service keys.
+- Core calculations use Foundation structs. iOS lifecycle, Keychain, alerts and views remain in the iPhone target. A later macOS client could extract the model and calculation layers into a Swift package.
+- Tests use fixtures exclusively for verification. The shipped application never initializes charts with test candles. The primary release gate is the workflow in .github/workflows/ios-build-and-release.yml.

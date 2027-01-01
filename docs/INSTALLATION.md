@@ -1,36 +1,16 @@
-# Installation, GitHub Setup & Signing Guide
+# Build and device installation
 
-## 1. Push to Your Private GitHub Repository
+The XcodeGen specification targets iPhones running iOS 17 or later and uses iOS 26 glass controls when available. GitHub Actions selects the latest stable installed Xcode on a standard macOS 26 runner, generates the project, resolves dependencies, tests an iPhone 17 Pro Max simulator, archives a Release build for generic iOS, and checks the IPA layout. The workflow runs on this public repository only. See [GitHub Actions usage](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and [runner image details](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md).
 
-From the unzipped `ApexTrade/` folder:
+A successful run provides an unsigned IPA, a build log and simulator attachments. A manual run with publish enabled also creates a prerelease after the tests and archive checks pass. Signing credentials are never sent to Actions.
 
-```bash
-git remote add origin https://github.com/<your-username>/ApexTrade.git
-git branch -M main
-git push -u origin main
-```
+## Personal installation
 
-GitHub Actions (`.github/workflows/ios-build-and-release.yml`) will immediately run on `macos-15`, generate `ApexTrade.xcodeproj` via XcodeGen, compile the app, and execute all XCTest unit tests.
+An unsigned IPA is a build artifact. Stock iOS requires a valid signature and provisioning profile. To install for personal testing with a free Apple Account, build the same release source in Xcode on a Mac.
 
-## 2. Configure GitHub Secrets for Signed IPA Export
+1. Install stable Xcode 26 or later and the open-source [XcodeGen](https://github.com/yonaskolb/XcodeGen) utility. In the checkout, run `xcodegen generate --spec project.yml` and open ApexTrade.xcodeproj.
+2. Sign in to your own Apple Account in Xcode Settings. In the ApexTrade target, select automatic signing, your Personal Team and a unique bundle identifier.
+3. Connect and trust the iPhone. Enable Developer Mode if prompted, select the phone as the run destination and run ApexTrade. For a release-mode install, select Release for the scheme's Run action.
+4. Free Personal Team provisioning profiles expire after seven days. Rebuild and reinstall from Xcode to renew. No paid membership is required for this personal testing route.
 
-To export an **installable** signed `.ipa` from GitHub Actions, add these Secrets under **Settings → Secrets and variables → Actions**:
-
-| Secret Name | Purpose |
-|---|---|
-| `APPLE_CERTIFICATE_P12_BASE64` | Base64-encoded `.p12` distribution/development certificate (`base64 -i cert.p12 \| tr -d '\n'`) |
-| `APPLE_CERTIFICATE_PASSWORD` | Password used when exporting the `.p12` |
-| `APPLE_PROVISIONING_PROFILE_BASE64` | Base64-encoded `.mobileprovision` matching `com.apextrade.personal.app` |
-| `KEYCHAIN_PASSWORD` | Temporary keychain password created inside the CI runner |
-| `APPLE_TEAM_ID` | Your 10-character Apple Developer Team ID |
-| `TWELVEDATA_API_KEY` | *(Optional)* Build-time Twelve Data API key |
-| `FINNHUB_API_KEY` | *(Optional)* Build-time Finnhub API key |
-| `POLYGON_API_KEY` | *(Optional)* Build-time Polygon.io API key |
-
-> **Important:** Without the 5 Apple signing secrets, CI still compiles, tests, and uploads an **unsigned** `.xcarchive` (`ApexTrade-Unsigned-Archive-NOT-Installable`). Unsigned archives cannot be installed directly on an iPhone.
-
-## 3. Installing on Your Personal iPhone
-
-- **Option A — Xcode (Free Apple ID or Paid Developer Account)**: Open `ApexTrade.xcodeproj` on macOS, select your Team under *Signing & Capabilities*, connect your iPhone, and press **Run**.
-- **Option B — Signed Ad-Hoc IPA**: Tag a release (`git tag v1.0.0 && git push origin v1.0.0`) after setting GitHub Secrets. Download `ApexTrade-Signed-IPA` from the Actions artifact or GitHub Release and install via Apple Configurator 2, Xcode Devices window, or Finder.
-- **Option C — Sideloading**: Free Apple ID signing expires every 7 days unless renewed automatically via tools such as AltStore/SideStore.
+See [Apple's account and Personal Team limits](https://developer.apple.com/support/compare-memberships/) and [running on a physical device](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device). Never put Apple credentials or a provisioning profile in this repository.
