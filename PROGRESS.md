@@ -1,6 +1,10 @@
 # Trade World development log
 
-## Resume here · Trade World 1.0 Beta 3 published
+## Resume here · Beta 4 in progress
+
+Continued d2fabad. Build 4 preserves the app identity. Generated the opaque 1024 icon and separate Earth, 12 candles and wordmark from the supplied 1254 square JPEG. Added first-run intro, accessibility and replay. Free source probes confirmed MyMemory prs-AF, BEA UTC calendar, Census Eastern schedule and releases, Fed and crypto RSS. BLS returned 403. Next implement feeds, sessions, forecasting tools and tests.
+
+## Previous release · Trade World 1.0 Beta 3 published
 
 [Unsigned iPhone IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.3/TradeWorld-v1.0-Beta3.ipa) · [Checksum](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.3/SHA256SUMS.txt) · [Tested source](https://github.com/m-elt4f/TradeViewPro/tree/846352f8a70ad85fda1b1ff0780cf8484b70583a) · [GitHub Actions](https://github.com/m-elt4f/TradeViewPro/actions/runs/53104421376)
 
