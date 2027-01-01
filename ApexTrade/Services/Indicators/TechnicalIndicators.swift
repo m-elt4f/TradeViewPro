@@ -47,7 +47,7 @@ enum TechnicalIndicators {
             let tenkan = max(1, Int(p["tenkan"] ?? 9))
             let kijun = max(1, Int(p["kijun"] ?? 26))
             let senkouB = max(1, Int(p["senkouB"] ?? 52))
-            let ichi = ichimoku(candles, tenkanPeriod: tenkan, kijunPeriod: kijun, senkouBPeriod: senkouB)
+            let ichi = ichimoku(candles, tenkanPeriod: tenkan, kijunPeriod: kijun, senkouBPeriod: senkouB, displacement: max(1,Int(p["displacement"] ?? 26)))
             return IndicatorOutput(config: config, series: [
                 "tenkan": zipSeries(times, ichi.tenkan),
                 "kijun": zipSeries(times, ichi.kijun),
@@ -482,7 +482,7 @@ enum TechnicalIndicators {
     }
 
     // MARK: - 15. Ichimoku Cloud
-    static func ichimoku(_ candles: [Candle], tenkanPeriod: Int = 9, kijunPeriod: Int = 26, senkouBPeriod: Int = 52)
+    static func ichimoku(_ candles: [Candle], tenkanPeriod: Int = 9, kijunPeriod: Int = 26, senkouBPeriod: Int = 52, displacement: Int = 26)
     -> (tenkan: [Double?], kijun: [Double?], senkouA: [Double?], senkouB: [Double?], chikou: [Double?]) {
         func midpoint(_ index: Int, period: Int) -> Double? {
             guard index >= period - 1 else { return nil }
@@ -500,12 +500,12 @@ enum TechnicalIndicators {
         for i in 0..<n {
             tenkan[i] = midpoint(i, period: tenkanPeriod)
             kijun[i] = midpoint(i, period: kijunPeriod)
-            if let t = tenkan[i], let k = kijun[i] {
-                senkouA[i] = (t + k) / 2.0
+            if i + displacement < n {
+                if let t = tenkan[i], let k = kijun[i] { senkouA[i+displacement] = (t+k)/2 }
+                senkouB[i+displacement] = midpoint(i,period:senkouBPeriod)
             }
-            senkouB[i] = midpoint(i, period: senkouBPeriod)
-            if i >= kijunPeriod {
-                chikou[i - kijunPeriod] = candles[i].close
+            if i >= displacement {
+                chikou[i - displacement] = candles[i].close
             }
         }
         return (tenkan, kijun, senkouA, senkouB, chikou)
@@ -517,9 +517,9 @@ enum TechnicalIndicators {
         var out = Array<Double?>(repeating: nil, count: candles.count)
         var cumulativePV = 0.0
         var cumulativeVol = 0.0
-        var lastDay = Calendar.current.startOfDay(for: candles[0].timestamp)
+        var lastDay = History.bucket(candles[0].timestamp,.d1)
         for i in 0..<candles.count {
-            let day = Calendar.current.startOfDay(for: candles[i].timestamp)
+            let day = History.bucket(candles[i].timestamp,.d1)
             if day != lastDay {
                 cumulativePV = 0
                 cumulativeVol = 0

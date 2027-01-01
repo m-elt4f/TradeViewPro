@@ -8,6 +8,7 @@ struct ChartScreenView: View {
     @State private var showSymbolPicker = false
     @AppStorage("patterns") private var showPatterns = false
     @State private var viewport = Viewport()
+    @State private var spread = false
     @State private var showFlow = false
     @State private var showOptions = false
     @State private var replay: Int?
@@ -100,6 +101,7 @@ struct ChartScreenView: View {
             .padding(.bottom, 8)
             .navigationBarHidden(true)
             .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
+            .sheet(isPresented:$spread) { SpreadView(primary:env.selectedSymbol,bars:env.candles,timeframe:env.timeframe) }
             .sheet(isPresented:$showFlow) {
                 let data = source
                 let frame = ChartFrame(data,viewport,CGSize(width:400,height:600),scale,oscillator:false)
@@ -157,6 +159,15 @@ struct ChartScreenView: View {
                 }
             }
             .buttonStyle(.plain)
+            .contextMenu {
+                Button("Add to Favorites") {
+                    let id = env.selectedSymbol.id
+                    if let i = env.watchlists.firstIndex(where:{ $0.name == "Favorites" }) {
+                        if !env.watchlists[i].symbolIDs.contains(id) { env.watchlists[i].symbolIDs.append(id) }
+                    } else { env.watchlists.append(Watchlist(name:"Favorites",symbolIDs:[id])) }
+                    env.persistWatchlists()
+                }
+            }
 
             Spacer()
 
@@ -317,6 +328,7 @@ struct ChartScreenView: View {
                     Image(systemName:"slider.horizontal.3").padding(9).liquidGlassPill()
                 }.accessibilityLabel("Chart controls")
                 Menu {
+                    Button("Spread…") { spread = true }
                     ForEach(ChartType.allCases) { type in
                         Button {
                             env.layoutMode = .single

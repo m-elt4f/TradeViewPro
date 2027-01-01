@@ -173,7 +173,7 @@ struct OrderEntrySheet: View {
                         get:{env.paperEngine.account.feeBps ?? 0},set:{env.paperEngine.account.feeBps = $0; Task { await env.persistPaperState() }}),in:0...500)
                     Stepper("Market slippage \(Int(env.paperEngine.account.slippageBps ?? 0)) bp",value:Binding(
                         get:{env.paperEngine.account.slippageBps ?? 0},set:{env.paperEngine.account.slippageBps = $0; Task { await env.persistPaperState() }}),in:0...500)
-                    Text("Full simulated fills only. Limits fill at the limit on observed ticks. USD and USDT use equal virtual units.").font(.caption)
+                    Text("Requires a supported crypto pair. Full simulated fills only. Limits fill at the limit on observed ticks. USD and USDT use equal virtual units.").font(.caption)
                 }
                 Section("Simulated Order • \(env.selectedSymbol.ticker)") {
                     Picker("Side", selection: $side) {
@@ -220,7 +220,7 @@ struct OrderEntrySheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     .bold()
-                    .disabled(currentPrice <= 0 && type == .market)
+                    .disabled(env.selectedSymbol.provider.requiresAPIKey || (currentPrice <= 0 && type == .market))
                 }
             }
             .navigationTitle("Order Ticket")

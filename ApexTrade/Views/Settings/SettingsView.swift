@@ -4,7 +4,7 @@ struct SettingsView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var twelveDataKey = ""
     @State private var finnhubKey = ""
-    @State private var polygonKey = ""
+    @State private var reset = false
     @State private var saveBanner: String?
     @State private var cacheSizeText = "0 KB"
 
@@ -28,21 +28,20 @@ struct SettingsView: View {
             Section("API Keys (Stored in iOS Keychain)") {
                 SecureField("Twelve Data API Key (Stocks/FX/ETFs)", text: $twelveDataKey)
                 SecureField("Finnhub API Key (News/Calendar)", text: $finnhubKey)
-                SecureField("Polygon.io API Key (Optional)", text: $polygonKey)
                 Button("Save Keys to Keychain") {
-                    _ = KeychainStore.save(twelveDataKey, for: .twelveData)
-                    _ = KeychainStore.save(finnhubKey, for: .finnhub)
-                    _ = KeychainStore.save(polygonKey, for: .polygon)
-                    saveBanner = "Keys saved securely on this device."
+                    let stock = KeychainStore.save(twelveDataKey, for: .twelveData)
+                    let news = KeychainStore.save(finnhubKey, for: .finnhub)
+                    saveBanner = stock && news ? "Keychain updated." : "Could not save one or more keys."
                 }
                 if let saveBanner {
                     Text(saveBanner).font(.caption).foregroundStyle(LiquidGlassTheme.bullish)
                 }
-                Text("Crypto pairs (Binance & Coinbase) work with zero API keys. Twelve Data and Finnhub offer free personal tiers.")
+                Text("Coinbase, Kraken and Binance public crypto feeds need no keys. Use only permitted free data. Other coverage varies by entitlement.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
 
+            LibraryTransfer()
             Section("Local Storage & Cache") {
                 LabeledContent("Cached Market Data", value: cacheSizeText)
                 Button("Clear Market Data Cache", role: .destructive) {
@@ -52,8 +51,12 @@ struct SettingsView: View {
                     }
                 }
                 Button("Reset Paper Trading Account ($100,000)", role: .destructive) {
-                    env.paperEngine = PaperTradingEngine(account: PaperAccount())
-                    Task { await env.persistPaperState() }
+                    reset = true
+                }.confirmationDialog("Erase virtual positions, orders and history?",isPresented:$reset,titleVisibility:.visible) {
+                    Button("Reset paper account",role:.destructive) {
+                        env.paperEngine = PaperTradingEngine(account:PaperAccount())
+                        Task { await env.persistPaperState() }
+                    }
                 }
             }
 
@@ -66,7 +69,6 @@ struct SettingsView: View {
         .task {
             twelveDataKey = KeychainStore.read(key: .twelveData) ?? ""
             finnhubKey = KeychainStore.read(key: .finnhub) ?? ""
-            polygonKey = KeychainStore.read(key: .polygon) ?? ""
             await updateCacheSize()
         }
     }

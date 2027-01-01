@@ -38,8 +38,8 @@ struct FinnhubProvider {
         df.dateFormat = "yyyy-MM-dd HH:mm:ss"
         df.timeZone = TimeZone(identifier: "UTC")
 
-        return dto.economicCalendar.prefix(40).enumerated().map { idx, item in
-            let parsedDate = df.date(from: item.time) ?? Date()
+        return dto.economicCalendar.prefix(40).enumerated().compactMap { idx, item in
+            guard let parsedDate = df.date(from: item.time) else { return nil }
             return EconomicCalendarEvent(
                 id: "\(idx)-\(item.event)-\(item.time)",
                 event: item.event,

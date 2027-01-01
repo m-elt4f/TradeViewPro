@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pure simulated trading engine. NEVER places real-money orders.
-struct PaperTradingEngine: Sendable {
+struct PaperTradingEngine: Codable, Sendable {
     var account: PaperAccount
     var openOrders: [PaperOrder] = []
     var positions: [PaperPosition] = []

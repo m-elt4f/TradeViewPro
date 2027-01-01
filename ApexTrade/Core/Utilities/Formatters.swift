@@ -3,19 +3,11 @@ import Foundation
 enum PriceFormatter {
     static func format(_ value: Double, precision: Int = 2) -> String {
         let clamped = max(0, min(precision, 8))
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = clamped
-        formatter.maximumFractionDigits = clamped
-        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.\(clamped)f", value)
+        return value.formatted(.number.precision(.fractionLength(clamped)))
     }
 
     static func currency(_ value: Double, code: String = "USD") -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = code
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: NSNumber(value: value)) ?? String(format: "$%.2f", value)
+        value.formatted(.currency(code:code).precision(.fractionLength(2)))
     }
 
     static func signedPercent(_ value: Double) -> String {

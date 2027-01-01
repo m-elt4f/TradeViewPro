@@ -78,6 +78,7 @@ final class AppEnvironment {
 
     // Watchlists & Quotes
     var watchlists: [Watchlist] = [
+        Watchlist(name:"Favorites",symbolIDs:[SymbolCatalog.defaults[9].id,SymbolCatalog.defaults[10].id]),
         Watchlist(name: "Core Markets", symbolIDs: [
             SymbolCatalog.defaults[0].id,
             SymbolCatalog.defaults[1].id,
@@ -167,6 +168,7 @@ final class AppEnvironment {
             journalEntries = jrn
         }
 
+        if let state = await LocalStore.shared.load(PaperTradingEngine.self,key:"paper_v2") { paperEngine = state }
         await loadChart(symbol: selectedSymbol, timeframe: timeframe)
     }
 
@@ -409,10 +411,7 @@ final class AppEnvironment {
         }
     }
     func persistPaperState() async {
-        await save(paperEngine.account, key: Keys.paperAccount)
-        await save(paperEngine.openOrders, key: Keys.paperOrders)
-        await save(paperEngine.positions, key: Keys.paperPositions)
-        await save(paperEngine.closedTrades, key: Keys.closedTrades)
+        await save(paperEngine,key:"paper_v2")
     }
     func persistJournal() { Task { await save(journalEntries, key: Keys.journal) } }
 
