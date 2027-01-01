@@ -3,8 +3,6 @@ import SwiftUI
 struct MarketsOverviewView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var selectedSection: MarketSection = .overview
-    @State private var selectedAssetClass: AssetClass = .crypto
-    @State private var minChangeFilter: Double = -100
     let onSelectSymbol: (MarketSymbol) -> Void
 
     enum MarketSection: String, CaseIterable, Identifiable {
@@ -40,7 +38,7 @@ struct MarketsOverviewView: View {
                 switch selectedSection {
                 case .overview: overviewList
                 case .heatmap: heatmapGrid
-                case .screener: screenerView
+                case .screener: TechnicalScan(onSelect:onSelectSymbol)
                 case .news: newsList
                 case .calendar: calendarList
                 }
@@ -121,49 +119,6 @@ struct MarketsOverviewView: View {
                 }
                 .padding(14)
             }
-        }
-    }
-
-    private var screenerView: some View {
-        let matching = SymbolCatalog.defaults.filter { sym in
-            guard sym.assetClass == selectedAssetClass else { return false }
-            if let q = env.quotes[sym.id] { return q.changePercent >= minChangeFilter }
-            return minChangeFilter <= -100
-        }
-        return VStack {
-            VStack(spacing: 8) {
-                Picker("Category", selection: $selectedAssetClass) {
-                    ForEach(AssetClass.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.menu)
-                HStack {
-                    Text("Min 24h %: \(minChangeFilter <= -100 ? "Any" : PriceFormatter.signedPercent(minChangeFilter))")
-                        .font(.caption)
-                    Slider(value: $minChangeFilter, in: -10...10, step: 0.5)
-                }
-            }
-            .padding(12)
-            .liquidGlassCard(cornerRadius: 16)
-            .padding(.horizontal, 14)
-
-            List(matching) { sym in
-                Button { onSelectSymbol(sym) } label: {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(sym.ticker).font(.headline)
-                            Text(sym.displayName).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if let q = env.quotes[sym.id] {
-                            Text(PriceFormatter.signedPercent(q.changePercent))
-                                .font(.caption.monospacedDigit().bold())
-                                .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-            .scrollContentBackground(.hidden)
         }
     }
 

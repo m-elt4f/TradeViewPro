@@ -27,6 +27,7 @@ struct PriceAlertRule: Identifiable, Codable, Hashable, Sendable {
     var notes: String = ""
     var createdAt: Date = Date()
     var lastTriggeredAt: Date?
+    var technical: Bool { condition == .indicatorCrossAbove || condition == .indicatorCrossBelow || condition == .customExpression }
 }
 
 struct AlertTriggerEvent: Identifiable, Codable, Hashable, Sendable {

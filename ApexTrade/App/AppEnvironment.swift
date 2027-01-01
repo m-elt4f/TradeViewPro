@@ -286,12 +286,35 @@ final class AppEnvironment {
         }
     }
 
+    private var lastStudyCheck: [String:Date] = [:]
+    private var crossedBars: [UUID:Date] = [:]
+
+    func refreshMonitored() async {
+        let enabled = alertRules.filter(\.isEnabled)
+        let ids = Set(enabled.map(\.symbolID) + paperEngine.positions.map(\.symbolID) + paperEngine.openOrders.map(\.symbolID))
+        for id in ids {
+            guard !Task.isCancelled else { return }
+            guard let sym = SymbolCatalog.symbol(forID:id), !sym.provider.requiresAPIKey else { continue }
+            if id == selectedSymbol.id && livePriceTick.map({ abs($0.time.timeIntervalSinceNow) < 45 }) == true { continue }
+            var bars: [Candle] = []
+            if enabled.contains(where:{ $0.symbolID == id && $0.technical }),
+               let result = try? await MarketDataManager.shared.fetchCandles(symbol:sym,timeframe:timeframe),
+               result.freshness == .realTime { bars = result.candles }
+            if let q = try? await MarketDataManager.shared.fetchQuote(symbol:sym), !Task.isCancelled {
+                if let previous = quotes[id], previous.timestamp > q.timestamp { continue }
+                quotes[id] = q
+                evaluateAlertsAndPaperOrders(for:q,additional:bars)
+            }
+        }
+    }
+
     func refreshWatchlistQuotes() async {
         guard watchlists.indices.contains(activeWatchlistIndex) else { return }
         let ids = watchlists[activeWatchlistIndex].symbolIDs
         for id in ids {
             guard let symbol = SymbolCatalog.symbol(forID: id) else { continue }
             if let q = try? await MarketDataManager.shared.fetchQuote(symbol: symbol) {
+                if let previous = quotes[id], previous.timestamp > q.timestamp { continue }
                 quotes[id] = q
                 evaluateAlertsAndPaperOrders(for: q)
             }
@@ -309,15 +332,43 @@ final class AppEnvironment {
 
     // MARK: - Alerts & Paper Execution
 
-    private func evaluateAlertsAndPaperOrders(for quote: MarketQuote) {
+    private func evaluateAlertsAndPaperOrders(for quote: MarketQuote, additional: [Candle] = []) {
         guard quote.freshness == .realTime, abs(quote.timestamp.timeIntervalSinceNow) < 90 else { return }
         var didChangeAlerts = false
-        for i in alertRules.indices where alertRules[i].symbolID == quote.symbolID {
-            if let event = AlertEngine.evaluate(
-                rule: alertRules[i],
-                quote: quote,
-                candles: quote.symbolID == selectedSymbol.id ? candles : []
-            ) {
+        let bars = quote.symbolID == selectedSymbol.id ? candles : additional
+        let studyDue = !bars.isEmpty && (lastStudyCheck[quote.symbolID]?.timeIntervalSinceNow ?? -10) <= -1
+        if studyDue { lastStudyCheck[quote.symbolID] = Date() }
+        var outputs: [IndicatorType: [IndicatorSeriesPoint]] = [:]
+        var metrics: [String: Double]?
+        for i in alertRules.indices where alertRules[i].isEnabled && alertRules[i].symbolID == quote.symbolID {
+            let rule = alertRules[i]
+            if let last = rule.lastTriggeredAt, !rule.repeatAlert || Date().timeIntervalSince(last) < 60 { continue }
+            let event: AlertTriggerEvent?
+            if rule.technical {
+                guard studyDue else { continue }
+                var reason: String
+                if rule.condition == .customExpression {
+                    if metrics == nil {
+                        metrics = MarketMetrics.values(Array(bars.suffix(500)))
+                        metrics?["PRICE"] = quote.price
+                        metrics?["CHANGE_PCT"] = quote.changePercent
+                    }
+                    guard let expr = rule.customCondition, MarketMetrics.matches(expr,metrics ?? [:]) else { continue }
+                    reason = expr
+                } else {
+                    guard let type = rule.indicatorType, let stamp = bars.last?.timestamp, crossedBars[rule.id] != stamp else { continue }
+                    if outputs[type] == nil {
+                        outputs[type] = TechnicalIndicators.compute(config:IndicatorConfig(type:type),candles:Array(bars.suffix(500))).primary ?? []
+                    }
+                    guard AlertEngine.crosses(outputs[type] ?? [],threshold:rule.threshold,above:rule.condition == .indicatorCrossAbove) else { continue }
+                    crossedBars[rule.id] = stamp
+                    reason = "\(type.shortName) crossed \(rule.threshold)"
+                }
+                event = AlertTriggerEvent(ruleID:rule.id,symbolTicker:rule.symbolTicker,message:rule.notes.isEmpty ? reason : rule.notes,triggerPrice:quote.price)
+            } else {
+                event = AlertEngine.evaluate(rule:rule,quote:quote)
+            }
+            if let event {
                 alertRules[i].lastTriggeredAt = Date()
                 if !alertRules[i].repeatAlert {
                     alertRules[i].isEnabled = false

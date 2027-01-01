@@ -13,7 +13,7 @@ struct TwelveDataProvider: MarketDataProvider {
             throw NetworkError.missingAPIKey("Twelve Data")
         }
         let encodedSymbol = symbol.providerSymbol.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? symbol.providerSymbol
-        guard let url = URL(string: "\(baseURL)/time_series?symbol=\(encodedSymbol)&interval=\(timeframe.twelveDataInterval)&outputsize=\(limit)&apikey=\(apiKey)") else {
+        guard let url = URL(string: "\(baseURL)/time_series?symbol=\(encodedSymbol)&interval=\(timeframe.twelveDataInterval)&timezone=UTC&outputsize=\(limit)&apikey=\(apiKey)") else {
             throw NetworkError.invalidURL
         }
         let dto = try await HTTPClient.shared.getJSON(TimeSeriesDTO.self, url: url)

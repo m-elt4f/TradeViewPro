@@ -7,7 +7,17 @@ struct AlertsView: View {
     @State private var thresholdText = ""
     @State private var selectedIndicator: IndicatorType = .rsi
     @State private var customConditionText = "RSI < 30 AND PRICE > 50000"
+    @State private var watchlist = false
+    @State private var message = ""
     @State private var repeatAlert = false
+
+    private var canSave: Bool {
+        if watchlist {
+            guard env.watchlists.indices.contains(env.activeWatchlistIndex),
+                  env.watchlists[env.activeWatchlistIndex].symbolIDs.contains(where: { SymbolCatalog.symbol(forID:$0)?.provider.requiresAPIKey == false }) else { return false }
+        } else if env.selectedSymbol.provider.requiresAPIKey { return false }
+        return condition == .customExpression ? MarketMetrics.matches(customConditionText,[:],syntaxOnly:true) : Double(thresholdText)?.isFinite == true
+    }
 
     var body: some View {
         List {
@@ -22,6 +32,7 @@ struct AlertsView: View {
                         Toggle(isOn: Binding(
                             get: { env.alertRules[idx].isEnabled },
                             set: {
+                                if $0 { env.alertRules[idx].lastTriggeredAt = nil }
                                 env.alertRules[idx].isEnabled = $0
                                 env.persistAlerts()
                             }
@@ -58,7 +69,7 @@ struct AlertsView: View {
             }
 
             Section("iOS Background Limitations") {
-                Text("Alerts evaluate continuously in real time while the app is open, and periodically in the background via BGAppRefreshTask (subject to iOS battery scheduling). For mission-critical instant execution when the app is closed, use a server-side webhook.")
+                Text("While active, selected crypto prices use observed trades. Other crypto rules are polled about once per minute. Technical rules use the current chart interval. Background refresh is opportunistic and can be suspended. Repeat alerts have a minimum 60 second cooldown. Cached and delayed quotes do not trigger.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -78,16 +89,19 @@ struct AlertsView: View {
                         }
                         if condition == .indicatorCrossAbove || condition == .indicatorCrossBelow {
                             Picker("Indicator", selection: $selectedIndicator) {
-                                ForEach(IndicatorType.allCases.filter { !$0.isOverlay }) { Text($0.rawValue).tag($0) }
+                                ForEach([IndicatorType.rsi,.macd,.ema,.sma,.stochastic,.stochRSI,.adx,.cci,.roc,.mfi,.atr,.obv,.momentum,.williams,.cmf]) { Text($0.rawValue).tag($0) }
                             }
                         }
                         if condition == .customExpression {
+                            Text("Try “Alert me when price is above 50000” or PRICE > RESISTANCE AND VOLUME > 100. Also supported • " + MarketMetrics.names.joined(separator:", ")).font(.caption)
                             TextField("Expression", text: $customConditionText)
                                 .textInputAutocapitalization(.characters)
                         } else {
                             TextField("Threshold value", text: $thresholdText)
                                 .keyboardType(.decimalPad)
                         }
+                        TextField("Optional notification message",text:$message)
+                        Toggle("Apply to crypto in active watchlist",isOn:$watchlist)
                         Toggle("Repeat after trigger", isOn: $repeatAlert)
                     }
                 }
@@ -107,11 +121,20 @@ struct AlertsView: View {
                                 isEnabled: true,
                                 repeatAlert: repeatAlert
                             )
-                            env.alertRules.insert(rule, at: 0)
+                            let ids = watchlist && env.watchlists.indices.contains(env.activeWatchlistIndex)
+                                ? env.watchlists[env.activeWatchlistIndex].symbolIDs : [env.selectedSymbol.id]
+                            for id in ids {
+                                guard let sym = SymbolCatalog.symbol(forID:id), !sym.provider.requiresAPIKey else { continue }
+                                var copy = rule
+                                copy.symbolID = id; copy.symbolTicker = sym.ticker
+                                copy.id = UUID(); copy.notes = message
+                                env.alertRules.insert(copy,at:0)
+                            }
+                            Task { _ = await AlertEngine.requestNotificationPermission() }
                             env.persistAlerts()
                             thresholdText = ""
                             showCreateAlert = false
-                        }
+                        }.disabled(!canSave)
                     }
                 }
             }

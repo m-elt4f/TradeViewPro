@@ -74,7 +74,7 @@ struct WatchlistView: View {
                                                 HStack(spacing: 6) {
                                                     Text(sym.ticker).font(.headline)
                                                     if let q = quote {
-                                                        Text(q.freshness.badgeText)
+                                                        Text(q.freshness == .realTime ? q.timestamp.formatted(date:.omitted,time:.shortened) : q.freshness.badgeText)
                                                             .font(.system(size: 8, weight: .bold))
                                                             .padding(.horizontal, 5)
                                                             .padding(.vertical, 1.5)

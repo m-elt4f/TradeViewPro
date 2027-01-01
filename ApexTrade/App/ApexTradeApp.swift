@@ -4,6 +4,7 @@ import BackgroundTasks
 @main
 struct ApexTradeApp: App {
     @State private var environment: AppEnvironment
+    @Environment(\.scenePhase) private var phase
     static let alertRefreshIdentifier = "com.apextrade.personal.alertRefresh"
 
     init() {
@@ -17,8 +18,13 @@ struct ApexTradeApp: App {
             ContentView()
                 .environment(environment)
                 .preferredColorScheme(environment.resolvedColorScheme)
-                .task {
+                .task(id:phase) {
+                    guard phase == .active else { return }
                     Self.scheduleAlertRefresh()
+                    while !Task.isCancelled {
+                        await environment.refreshMonitored()
+                        try? await Task.sleep(for:.seconds(60))
+                    }
                 }
         }
     }
@@ -31,7 +37,7 @@ struct ApexTradeApp: App {
                 return
             }
             let work = Task {
-                await environment.refreshWatchlistQuotes()
+                await environment.refreshMonitored()
                 refreshTask.setTaskCompleted(success: !Task.isCancelled)
             }
             refreshTask.expirationHandler = {

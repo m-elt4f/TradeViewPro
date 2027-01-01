@@ -10,9 +10,10 @@ enum AlertEngine {
         quote: MarketQuote,
         candles: [Candle] = []
     ) -> AlertTriggerEvent? {
-        guard rule.isEnabled else { return nil }
+        guard quote.symbolID == rule.symbolID, quote.freshness == .realTime, rule.isEnabled else { return nil }
         guard rule.repeatAlert || rule.lastTriggeredAt == nil else { return nil }
 
+        if rule.repeatAlert, let last = rule.lastTriggeredAt, Date().timeIntervalSince(last) < 60 { return nil }
         let triggered: Bool
         let description: String
 
@@ -33,22 +34,12 @@ enum AlertEngine {
             triggered = quote.changePercent <= -abs(rule.threshold)
             description = "\(rule.symbolTicker) dropped \(PriceFormatter.signedPercent(quote.changePercent))"
 
-        case .indicatorCrossAbove:
-            guard let indType = rule.indicatorType, !candles.isEmpty else { return nil }
-            let cfg = IndicatorConfig(type: indType)
-            let out = TechnicalIndicators.compute(config: cfg, candles: candles)
-            guard let lastVal = out.series["main"]?.last?.value else { return nil }
-            triggered = lastVal >= rule.threshold
-            description = "\(rule.symbolTicker) \(indType.shortName) reached \(String(format: "%.2f", lastVal)) (>= \(rule.threshold))"
-
-        case .indicatorCrossBelow:
-            guard let indType = rule.indicatorType, !candles.isEmpty else { return nil }
-            let cfg = IndicatorConfig(type: indType)
-            let out = TechnicalIndicators.compute(config: cfg, candles: candles)
-            guard let lastVal = out.series["main"]?.last?.value else { return nil }
-            triggered = lastVal <= rule.threshold
-            description = "\(rule.symbolTicker) \(indType.shortName) dropped to \(String(format: "%.2f", lastVal)) (<= \(rule.threshold))"
-
+        case .indicatorCrossAbove, .indicatorCrossBelow:
+            guard let type = rule.indicatorType, !candles.isEmpty else { return nil }
+            let output = TechnicalIndicators.compute(config:IndicatorConfig(type:type),candles:candles)
+            guard let line = output.primary else { return nil }
+            triggered = crosses(line,threshold:rule.threshold,above:rule.condition == .indicatorCrossAbove)
+            description = "\(rule.symbolTicker) \(type.shortName) crossed \(rule.threshold)"
         case .customExpression:
             guard let expr = rule.customCondition?.uppercased(), !expr.isEmpty else { return nil }
             triggered = evaluateCustomExpression(expr, quote: quote, candles: candles)
@@ -59,47 +50,22 @@ enum AlertEngine {
         return AlertTriggerEvent(
             ruleID: rule.id,
             symbolTicker: rule.symbolTicker,
-            message: description,
+            message: rule.notes.isEmpty ? description : rule.notes,
             triggerPrice: quote.price
         )
     }
 
-    /// Supports simple expressions combining PRICE, CHANGE_PCT, and RSI with AND/OR clauses.
-    /// Example: "RSI < 30 AND PRICE > 50000"
+    static func crosses(_ line: [IndicatorSeriesPoint], threshold: Double, above: Bool) -> Bool {
+        guard line.count >= 2 else { return false }
+        let a = line[line.count-2].value, b = line[line.count-1].value
+        return above ? a <= threshold && b > threshold : a >= threshold && b < threshold
+    }
+
     static func evaluateCustomExpression(_ expression: String, quote: MarketQuote, candles: [Candle]) -> Bool {
-        let orBranches = expression.components(separatedBy: " OR ")
-        let rsiValue = candles.count >= 15
-            ? (TechnicalIndicators.rsi(candles.map(\.close), period: 14).last ?? nil)
-            : nil
-
-        for branch in orBranches {
-            let andClauses = branch.components(separatedBy: " AND ")
-            let branchMatches = andClauses.allSatisfy { rawClause in
-                let parts = rawClause.trimmingCharacters(in: .whitespaces).split(separator: " ")
-                guard parts.count == 3, let rhs = Double(parts[2]) else { return false }
-                let metricName = String(parts[0])
-                let op = String(parts[1])
-
-                let lhs: Double?
-                switch metricName {
-                case "PRICE": lhs = quote.price
-                case "CHANGE_PCT": lhs = quote.changePercent
-                case "RSI": lhs = rsiValue
-                default: lhs = nil
-                }
-                guard let value = lhs else { return false }
-
-                switch op {
-                case ">": return value > rhs
-                case ">=": return value >= rhs
-                case "<": return value < rhs
-                case "<=": return value <= rhs
-                default: return false
-                }
-            }
-            if branchMatches { return true }
-        }
-        return false
+        var metrics = MarketMetrics.values(candles)
+        metrics["PRICE"] = quote.price
+        metrics["CHANGE_PCT"] = quote.changePercent
+        return MarketMetrics.matches(expression,metrics)
     }
 
     static func requestNotificationPermission() async -> Bool {
