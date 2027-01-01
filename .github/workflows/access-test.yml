@@ -1,0 +1,27 @@
+name: Invite server integration
+on:
+  push:
+    paths:
+      - 'access/**'
+      - '.github/workflows/access-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: access
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --no-save --no-package-lock miniflare@5.20261217.1
+      - run: node --test gate.test.mjs
+      - run: node smoke.mjs
