@@ -1,6 +1,10 @@
 # Trade World development log
 
-## Resume here · Trade World 1.0 Beta 4 published
+## Resume here · Beta 5 in progress
+
+Started at 9514331. Run the unchanged Beta 4 application with a repeatable Markets up/down scroll workload before optimizing. Deployment authorization for a free server has been requested. Keep credentials out of source, logs and public builds.
+
+## Previous release · Trade World 1.0 Beta 4 published
 
 [Direct IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.4/TradeWorld-v1.0-Beta4.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.4/SHA256SUMS.txt) · [Source](https://github.com/m-elt4f/TradeViewPro/tree/46449d3dfecd976a6b92f02df90e899ca51365d1) · [Actions](https://github.com/m-elt4f/TradeViewPro/actions/runs/53138165837)
 
