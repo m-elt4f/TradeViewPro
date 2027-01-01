@@ -62,9 +62,10 @@ jobs:
       - name: Generate Xcode project
         run: |
           set -euo pipefail
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
-          fi
+          curl --retry 3 --fail --location --silent --show-error https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          (cd "$RUNNER_TEMP" && echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c - && unzip -q xcodegen.zip)
+          export PATH="$RUNNER_TEMP/xcodegen/bin:$PATH"
+          chmod +x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
           xcodegen version
           xcodegen generate --spec project.yml
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -list
