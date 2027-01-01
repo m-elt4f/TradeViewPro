@@ -3,7 +3,7 @@
 ## Resume here
 
 - Current app snapshot 3554afd, Actions run 53075033739. GitHub m-elt4f/TradeViewPro main, public, standard free macOS runner. Check git status, git log -5, gh run list --limit 5 and gh run view RUN --log-failed. Windows has no local iOS SDK. No local signing credentials.
-- Older expanded test run 53074075014 has a cold simulator. Run 53074707670 is its queued successor. Run 53075033739 runs independently with preboot and per-test timeout. Keep the latest run alive while monitoring. No release verified yet.
+- First verified device archive and local IPA at build/53074075014/ApexTrade-unsigned-ipa/ApexTrade-unsigned.ipa from dfc78a5. This earlier build lacks changes after checkpoint 4. Wait for 53075033739 (3554afd) or fix and retest it before publishing. The intermediate run 53074707670 is also active.
 - Next: inspect failing diagnostics or download artifacts into ignored build/ folders with gh run download RUN. Verify the release using scripts/verify-ipa.ps1 and compare hashes. Inspect simulator screenshots. Publish only an IPA whose exact source passed tests. Record run, link and any limitations here.
 - Original GitHub tip ef92565 preserved under Legacy/Expo. Source supplied locally was SwiftUI. Never force push or expose keys. No real transactions, fake prices, paid services or private runner charges. Keep updating this file and commit completed milestones.
 
@@ -42,3 +42,8 @@
 
 ## Checkpoint 8 · documentation and release checks
 - Replaced outdated claims with implementation boundaries, actual provider attribution and time semantics, free Personal Team signing instructions, architecture and feature matrix. Added a local validator for ZIP structure, arm64 Mach-O type, iOS device platform and SHA-256.
+
+## Checkpoint 9 · first verified IPA
+- [Run 53074075014](https://github.com/m-elt4f/TradeViewPro/actions/runs/53074075014) succeeded on macOS 26, Xcode 26.6 build 17F113. Commit dfc78a5 passed 21 unit tests and one UI test on the iPhone 17 Pro Max simulator. The Release archive succeeded. Downloaded the IPA and four XCUI captures into build/53074075014. Portrait shows the Coinbase chart with live prints, EMA, volume and RSI.
+- Local validation passed. IPA bytes 1,318,568. Device arm64 executable bytes 1,652,608. SHA256 7800052CCB7B758ED2DC8F7CC2D43696E364BB080ACEBB5B235833D22EC4896D. No profile, unsigned. No hardware installation.
+- Public endpoint checks from Windows confirmed BTC-USD Coinbase and BTC/USD Kraken OHLC schemas, plus actual Coinbase match and Kraken trade messages with IDs and sizes. No account or paid calls. No direct Binance or optional key-provider integration test.
