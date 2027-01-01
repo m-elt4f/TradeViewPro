@@ -43,6 +43,7 @@ enum DataFreshness: String, Codable, Sendable {
 }
 
 enum DataProviderID: String, Codable, CaseIterable, Identifiable, Sendable {
+    case kraken = "Kraken"
     case binance = "Binance"
     case coinbase = "Coinbase"
     case twelveData = "Twelve Data"
@@ -52,7 +53,7 @@ enum DataProviderID: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var requiresAPIKey: Bool {
         switch self {
-        case .binance, .coinbase: return false
+        case .binance, .coinbase, .kraken: return false
         case .twelveData, .finnhub: return true
         }
     }
@@ -139,6 +140,10 @@ enum ChartType: String, Codable, CaseIterable, Identifiable, Sendable {
     case line = "Line"
     case area = "Area"
     case baseline = "Baseline"
+    case volume = "Volume candles"
+    case range = "Range bars"
+    case kagi = "Kagi"
+    case pointFigure = "Point & Figure"
     case renko = "Renko"
 
     var id: String { rawValue }
@@ -152,6 +157,7 @@ enum ChartType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .line: return "chart.xyaxis.line"
         case .area: return "mountain.2.fill"
         case .baseline: return "arrow.up.and.down.text.horizontal"
+        case .volume, .range, .kagi, .pointFigure: return "chart.bar.xaxis"
         case .renko: return "square.grid.3x3.fill"
         }
     }
@@ -230,7 +236,9 @@ enum Timeframe: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var coinbaseGranularity: Int? {
         switch self {
-        case .m1: return 60
+        case .m1, .m3: return 60
+        case .m30, .m45: return 900
+        case .w1, .M1: return 86400
         case .m5: return 300
         case .m15: return 900
         case .h1: return 3_600
@@ -296,7 +304,13 @@ enum SymbolCatalog {
         MarketSymbol(ticker: "XAU/USD", displayName: "Gold Spot", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 2),
         MarketSymbol(ticker: "XAG/USD", displayName: "Silver Spot", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 3),
         MarketSymbol(ticker: "WTI/USD", displayName: "WTI Crude Oil", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 2)
-    ]
+    ] + ["BTC", "ETH", "SOL", "XRP"].map {
+        MarketSymbol(ticker: $0 + "/USD", displayName: $0, exchange: "KRAKEN", assetClass: .crypto,
+                     provider: .kraken, providerSymbol: $0 + "/USD", pricePrecision: $0 == "XRP" ? 4 : 2)
+    } + ["SOL","XRP","ADA","LINK","AVAX","DOGE","LTC","BCH","DOT","UNI","AAVE","ATOM","NEAR","SUI"].map {
+        MarketSymbol(ticker: $0 + "-USD", displayName: $0, exchange: "COINBASE", assetClass: .crypto,
+                     provider: .coinbase, pricePrecision: 4)
+    }
 
     static func symbol(forID id: String) -> MarketSymbol? {
         defaults.first { $0.id == id }

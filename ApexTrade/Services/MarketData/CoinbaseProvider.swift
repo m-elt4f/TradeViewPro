@@ -8,27 +8,28 @@ struct CoinbaseProvider: MarketDataProvider {
     private let baseURL = "https://api.exchange.coinbase.com"
 
     func fetchCandles(symbol: MarketSymbol, timeframe: Timeframe, limit: Int = 300) async throws -> [Candle] {
-        let granularity = timeframe.coinbaseGranularity ?? 3_600
-        guard let url = URL(string: "\(baseURL)/products/\(symbol.providerSymbol)/candles?granularity=\(granularity)") else {
-            throw NetworkError.invalidURL
-        }
-        let data = try await HTTPClient.shared.getData(url: url, headers: ["User-Agent": "ApexTrade-iOS/1.0"])
-        guard let rows = try JSONSerialization.jsonObject(with: data) as? [[Double]] else {
-            throw NetworkError.decodingFailed("Expected Coinbase candle array")
-        }
-        // Coinbase format: [time, low, high, open, close, volume] newest first
-        let rawCandles = rows.prefix(limit).compactMap { r -> Candle? in
-            guard r.count >= 6 else { return nil }
-            return Candle(
-                timestamp: Date(timeIntervalSince1970: r[0]),
-                open: r[3], high: r[2], low: r[1], close: r[4], volume: r[5]
-            )
-        }.sorted { $0.timestamp < $1.timestamp }
+        guard let step = timeframe.coinbaseGranularity else { throw NetworkError.noData }
+        return History.aggregate(try await page(symbol, step: step, before: nil), timeframe)
+    }
 
-        if timeframe == .h2 || timeframe == .h4 || timeframe == .m45 || timeframe == .m30 {
-            return ChartTransformations.aggregate(rawCandles, targetIntervalSeconds: timeframe.seconds)
+    func page(_ symbol: MarketSymbol, step: Int, before: Date?) async throws -> [Candle] {
+        var endpoint = "\(baseURL)/products/\(symbol.providerSymbol)/candles?granularity=\(step)"
+        if let end = before {
+            let start = end.addingTimeInterval(-Double(step * 299))
+            endpoint += "&start=\(start.ISO8601Format())&end=\(end.ISO8601Format())"
         }
-        return rawCandles
+        guard let url = URL(string: endpoint) else { throw NetworkError.invalidURL }
+        let data = try await HTTPClient.shared.getData(url: url, headers: ["User-Agent":"ApexTrade/1"])
+        return try Self.decode(data)
+    }
+
+    static func decode(_ data: Data) throws -> [Candle] {
+        let rows = try JSONDecoder().decode([[Double]].self, from: data)
+        return History.merge([], rows.compactMap { r in
+            guard r.count >= 6 else { return nil }
+            return Candle(timestamp: Date(timeIntervalSince1970: r[0]), open: r[3], high: r[2],
+                          low: r[1], close: r[4], volume: r[5])
+        })
     }
 
     func fetchQuote(symbol: MarketSymbol) async throws -> MarketQuote {
@@ -56,17 +57,9 @@ struct CoinbaseProvider: MarketDataProvider {
             low: low,
             previousClose: open,
             volume: vol,
-            timestamp: Date(),
+            timestamp: TradePrint.date(ticker.time) ?? .distantPast,
             freshness: .realTime
         )
-    }
-
-    static func streamURL() -> URL? {
-        URL(string: "wss://ws-feed.exchange.coinbase.com")
-    }
-
-    static func subscribePayload(productID: String) -> String {
-        "{\"type\":\"subscribe\",\"product_ids\":[\"\(productID)\"],\"channels\":[\"ticker\"]}"
     }
 
     private struct CoinbaseStatsDTO: Decodable {
@@ -77,6 +70,7 @@ struct CoinbaseProvider: MarketDataProvider {
     }
 
     private struct CoinbaseTickerDTO: Decodable {
+        let time: String
         let price: String
     }
 }

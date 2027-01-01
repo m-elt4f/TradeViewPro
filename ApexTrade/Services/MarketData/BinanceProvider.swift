@@ -9,11 +9,16 @@ struct BinanceProvider: MarketDataProvider {
     private let baseURL = "https://api.binance.com/api/v3"
 
     func fetchCandles(symbol: MarketSymbol, timeframe: Timeframe, limit: Int = 300) async throws -> [Candle] {
+        try await page(symbol, timeframe: timeframe, limit: limit, before: nil)
+    }
+
+    func page(_ symbol: MarketSymbol, timeframe: Timeframe, limit: Int, before: Date?) async throws -> [Candle] {
+        let suffix = before.map { "&endTime=" + String(Int64($0.timeIntervalSince1970 * 1000) - 1) } ?? ""
         let needs45mAggregation = timeframe == .m45
         let interval = needs45mAggregation ? "15m" : (timeframe.binanceInterval ?? "1h")
         let fetchLimit = needs45mAggregation ? min(1000, limit * 3) : min(1000, limit)
 
-        guard let url = URL(string: "\(baseURL)/klines?symbol=\(symbol.providerSymbol)&interval=\(interval)&limit=\(fetchLimit)") else {
+        guard let url = URL(string: "\(baseURL)/klines?symbol=\(symbol.providerSymbol)&interval=\(interval)&limit=\(fetchLimit)\(suffix)") else {
             throw NetworkError.invalidURL
         }
 
@@ -64,17 +69,13 @@ struct BinanceProvider: MarketDataProvider {
             low: low,
             previousClose: prev,
             volume: vol,
-            timestamp: Date(),
+            timestamp: Date(timeIntervalSince1970: dto.closeTime / 1000),
             freshness: .realTime
         )
     }
 
-    static func streamURL(for symbol: MarketSymbol) -> URL? {
-        let stream = symbol.providerSymbol.lowercased()
-        return URL(string: "wss://stream.binance.com:9443/ws/\(stream)@miniTicker")
-    }
-
     private struct BinanceTickerDTO: Decodable {
+        let closeTime: Double
         let lastPrice: String
         let openPrice: String
         let highPrice: String

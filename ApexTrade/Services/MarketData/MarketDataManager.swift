@@ -8,42 +8,61 @@ actor MarketDataManager {
     private let coinbase = CoinbaseProvider()
     private let twelveData = TwelveDataProvider()
     private let finnhub = FinnhubProvider()
-    private let wsClient = WebSocketClient()
+    private let kraken = KrakenProvider()
 
     private var quoteCache: [String: MarketQuote] = [:]
 
     func fetchCandles(symbol: MarketSymbol, timeframe: Timeframe, limit: Int = 300) async throws -> (candles: [Candle], freshness: DataFreshness) {
-        let cacheKey = "candles_\(symbol.id)_\(timeframe.rawValue)"
+        let key = "ohlc_v2_\(symbol.id)_\(timeframe.rawValue)"
         let provider = resolveProvider(for: symbol)
-
         do {
-            let candles = try await provider.fetchCandles(symbol: symbol, timeframe: timeframe, limit: limit)
-            try? await LocalStore.shared.save(candles, key: cacheKey, isCache: true)
-            return (candles, provider.freshness)
+            guard timeframe != .s1 || symbol.provider == .binance,
+                  symbol.provider != .twelveData || timeframe != .m3 else { throw NetworkError.noData }
+            let fresh = try await provider.fetchCandles(symbol: symbol, timeframe: timeframe, limit: limit)
+            guard !History.merge([],fresh).isEmpty else { throw NetworkError.noData }
+            let old = await LocalStore.shared.load([Candle].self, key: key, isCache: true) ?? []
+            let merged = History.merge(old,fresh)
+            try? await LocalStore.shared.save(merged, key: key, isCache: true)
+            return (merged, provider.freshness)
         } catch {
-            // If Binance fails (e.g. geo-restriction), try Coinbase for BTC/ETH
-            if symbol.provider == .binance, let cbPair = coinbaseFallback(for: symbol.ticker) {
-                let fallbackSymbol = MarketSymbol(
-                    ticker: cbPair,
-                    displayName: symbol.displayName,
-                    exchange: "COINBASE",
-                    assetClass: symbol.assetClass,
-                    quoteCurrency: "USD",
-                    provider: .coinbase,
-                    providerSymbol: cbPair,
-                    pricePrecision: symbol.pricePrecision
-                )
-                if let fallbackCandles = try? await coinbase.fetchCandles(symbol: fallbackSymbol, timeframe: timeframe, limit: limit) {
-                    try? await LocalStore.shared.save(fallbackCandles, key: cacheKey, isCache: true)
-                    return (fallbackCandles, .realTime)
-                }
-            }
-
-            if let cached = await LocalStore.shared.load([Candle].self, key: cacheKey, isCache: true), !cached.isEmpty {
+            if let cached = await LocalStore.shared.load([Candle].self, key: key, isCache: true), !cached.isEmpty {
                 return (cached, .cached)
             }
             throw error
         }
+    }
+
+    func older(_ symbol: MarketSymbol, _ tf: Timeframe, before: Date, count: Int) async throws -> [Candle] {
+        var cursor = before
+        var pages: [Candle] = []
+        let key = "ohlc_v2_\(symbol.id)_\(tf.rawValue)"
+        while pages.count + count < 40_000 {
+            try Task.checkCancellation()
+            let page: [Candle]
+            do {
+                if symbol.provider == .coinbase, let step = tf.coinbaseGranularity {
+                    // Fetch complete output buckets, including a possibly partial oldest bucket.
+                    let end = cursor.addingTimeInterval(tf == .M1 ? 31*86400 : tf.seconds).addingTimeInterval(-1)
+                    let rows = try await coinbase.page(symbol, step: step, before: end)
+                    page = History.aggregate(rows,tf).filter { $0.timestamp <= cursor }
+                } else if symbol.provider == .binance {
+                    let end = tf == .m45 ? cursor.addingTimeInterval(tf.seconds) : cursor
+                    page = try await binance.page(symbol, timeframe: tf, limit: 1000, before: end)
+                } else { break }
+            } catch {
+                if pages.isEmpty { throw error }
+                break
+            }
+            guard let first = page.first, first.timestamp < cursor else { break }
+            cursor = first.timestamp
+            pages.append(contentsOf: page)
+            if pages.count >= 40_000 - count { break }
+        }
+        try Task.checkCancellation()
+        let current = await LocalStore.shared.load([Candle].self, key: key, isCache: true) ?? []
+        let result = History.merge(current,pages)
+        try await LocalStore.shared.save(result, key: key, isCache: true)
+        return result
     }
 
     func fetchQuote(symbol: MarketSymbol) async throws -> MarketQuote {
@@ -70,36 +89,6 @@ actor MarketDataManager {
         }
     }
 
-    func startLivePriceStream(for symbol: MarketSymbol, onPriceUpdate: @escaping @Sendable (Double, Date) -> Void) async {
-        switch symbol.provider {
-        case .binance:
-            guard let url = BinanceProvider.streamURL(for: symbol) else { return }
-            await wsClient.connect(url: url) { text in
-                guard let data = text.data(using: .utf8),
-                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let closeStr = json["c"] as? String,
-                      let price = Double(closeStr) else { return }
-                onPriceUpdate(price, Date())
-            }
-        case .coinbase:
-            guard let url = CoinbaseProvider.streamURL() else { return }
-            let sub = CoinbaseProvider.subscribePayload(productID: symbol.providerSymbol)
-            await wsClient.connect(url: url, initialMessage: sub) { text in
-                guard let data = text.data(using: .utf8),
-                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let priceStr = json["price"] as? String,
-                      let price = Double(priceStr) else { return }
-                onPriceUpdate(price, Date())
-            }
-        case .twelveData, .finnhub:
-            await wsClient.disconnect()
-        }
-    }
-
-    func stopLiveStream() async {
-        await wsClient.disconnect()
-    }
-
     func fetchNews() async throws -> [MarketNewsArticle] {
         try await finnhub.fetchMarketNews()
     }
@@ -110,22 +99,11 @@ actor MarketDataManager {
 
     private func resolveProvider(for symbol: MarketSymbol) -> any MarketDataProvider {
         switch symbol.provider {
+        case .kraken: return kraken
         case .binance: return binance
         case .coinbase: return coinbase
         case .twelveData, .finnhub: return twelveData
         }
     }
 
-    private func coinbaseFallback(for binanceTicker: String) -> String? {
-        switch binanceTicker {
-        case "BTCUSDT": return "BTC-USD"
-        case "ETHUSDT": return "ETH-USD"
-        case "SOLUSDT": return "SOL-USD"
-        case "AVAXUSDT": return "AVAX-USD"
-        case "LINKUSDT": return "LINK-USD"
-        case "ADAUSDT": return "ADA-USD"
-        case "XRPUSDT": return "XRP-USD"
-        default: return nil
-        }
-    }
 }

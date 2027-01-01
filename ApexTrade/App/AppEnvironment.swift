@@ -10,7 +10,7 @@ final class AppEnvironment {
     var preferredScheme: String = "dark" // system | dark | light
 
     // Active Chart State
-    var selectedSymbol: MarketSymbol = SymbolCatalog.defaults[0]
+    var selectedSymbol: MarketSymbol = SymbolCatalog.defaults[9]
     var timeframe: Timeframe = .h1
     var chartType: ChartType = .candlestick
     var candles: [Candle] = []
@@ -134,78 +134,119 @@ final class AppEnvironment {
 
     // MARK: - Chart Loading & Live Streaming
 
-    func loadChart(symbol: MarketSymbol, timeframe: Timeframe) async {
-        self.selectedSymbol = symbol
-        self.timeframe = timeframe
-        self.isLoadingChart = true
-        self.lastErrorMessage = nil
+    private var requestID = UUID()
+    private var streamTask: Task<Void,Never>?
+    private var analysisTask: Task<Void,Never>?
+    private var historyTask: Task<Void,Never>?
+    var loadingHistory = false
+    var tape: [TradePrint] = []
 
-        // Track recents
+    func loadChart(symbol: MarketSymbol, timeframe: Timeframe) async {
+        streamTask?.cancel()
+        historyTask?.cancel()
+        analysisTask?.cancel()
+        loadingHistory = false
+        let token = UUID()
+        requestID = token
+        selectedSymbol = symbol
+        self.timeframe = timeframe
+        isLoadingChart = true
+        candles = []
+        indicatorOutputs = []
+        technicalSummary = nil
+        dataFreshness = .unavailable
+        lastErrorMessage = nil
+        livePriceTick = nil
+        tape = []
+        activeDrawingTool = nil
+        selectedDrawingID = nil
         recentSymbolIDs.removeAll { $0 == symbol.id }
         recentSymbolIDs.insert(symbol.id, at: 0)
         recentSymbolIDs = Array(recentSymbolIDs.prefix(12))
         await save(recentSymbolIDs, key: Keys.recents)
-
         do {
             let res = try await MarketDataManager.shared.fetchCandles(symbol: symbol, timeframe: timeframe)
-            self.candles = res.candles
-            self.dataFreshness = res.freshness
+            guard token == requestID else { return }
+            candles = res.candles
+            dataFreshness = res.freshness
             recomputeIndicators()
         } catch {
-            self.lastErrorMessage = error.localizedDescription
-            self.dataFreshness = .unavailable
-            self.candles = []
-            self.indicatorOutputs = []
-            self.technicalSummary = nil
+            guard token == requestID else { return }
+            lastErrorMessage = error.localizedDescription
         }
-
-        if let quote = try? await MarketDataManager.shared.fetchQuote(symbol: symbol) {
-            quotes[symbol.id] = quote
-            evaluateAlertsAndPaperOrders(for: quote)
-        }
-
         isLoadingChart = false
-
-        await MarketDataManager.shared.startLivePriceStream(for: symbol) { [weak self] price, date in
-            Task { @MainActor [weak self] in
-                guard let self, self.selectedSymbol.id == symbol.id else { return }
-                self.livePriceTick = (price, date)
-                if let last = self.candles.last {
-                    self.candles[self.candles.count - 1] = Candle(
-                        timestamp: last.timestamp,
-                        open: last.open,
-                        high: max(last.high, price),
-                        low: min(last.low, price),
-                        close: price,
-                        volume: last.volume
-                    )
+        if !candles.isEmpty && !symbol.provider.requiresAPIKey {
+            streamTask = Task { [weak self] in
+                let events = await TradeHub.shared.subscribe(symbol)
+                var nextAnalysis = Date()
+                for await trade in events {
+                    guard let self, token == self.requestID, !Task.isCancelled else { break }
+                    guard trade.time >= (self.livePriceTick?.time ?? .distantPast) else { continue }
+                    self.livePriceTick = (trade.price, trade.time)
+                    self.tape.append(trade)
+                    if self.tape.count > 2000 { self.tape.removeFirst(500) }
+                    History.apply(trade, to: &self.candles, timeframe: timeframe)
+                    self.dataFreshness = .realTime
+                    let old = self.quotes[symbol.id]
+                    let quote = MarketQuote(symbolID: symbol.id, price: trade.price, open: old?.open ?? trade.price,
+                        high: max(old?.high ?? trade.price,trade.price), low: min(old?.low ?? trade.price,trade.price),
+                        previousClose: old?.previousClose ?? trade.price, volume: (old?.volume ?? 0) + trade.size,
+                        timestamp: trade.time, freshness: .realTime)
+                    self.quotes[symbol.id] = quote
+                    self.evaluateAlertsAndPaperOrders(for: quote)
+                    if Date() >= nextAnalysis {
+                        self.recomputeIndicators()
+                        nextAnalysis = Date().addingTimeInterval(self.candles.count > 5000 ? 5 : 1)
+                    }
                 }
-                let updatedQuote = MarketQuote(
-                    symbolID: symbol.id,
-                    price: price,
-                    open: self.quotes[symbol.id]?.open ?? price,
-                    high: max(self.quotes[symbol.id]?.high ?? price, price),
-                    low: min(self.quotes[symbol.id]?.low ?? price, price),
-                    previousClose: self.quotes[symbol.id]?.previousClose ?? price,
-                    volume: self.quotes[symbol.id]?.volume ?? 0,
-                    timestamp: date,
-                    freshness: .realTime
-                )
-                self.quotes[symbol.id] = updatedQuote
-                self.evaluateAlertsAndPaperOrders(for: updatedQuote)
+            }
+        }
+        if let quote = try? await MarketDataManager.shared.fetchQuote(symbol: symbol), token == requestID {
+            let tick = livePriceTick
+            let newer = (tick?.time ?? .distantPast) > quote.timestamp
+            let current = MarketQuote(symbolID: symbol.id, price: newer ? tick!.price : quote.price,
+                open: quote.open, high: quote.high, low: quote.low, previousClose: quote.previousClose,
+                volume: quote.volume, timestamp: newer ? tick!.time : quote.timestamp,
+                freshness: newer ? .realTime : quote.freshness)
+            quotes[symbol.id] = current
+            if !newer { evaluateAlertsAndPaperOrders(for: current) }
+        }
+    }
+
+    func toggleHistory() {
+        if loadingHistory { historyTask?.cancel(); return }
+        guard let first = candles.first else { return }
+        let token = requestID
+        loadingHistory = true
+        historyTask = Task {
+            defer { if token == requestID { loadingHistory = false } }
+            do {
+                let older = try await MarketDataManager.shared.older(selectedSymbol,timeframe,before:first.timestamp,count:candles.count)
+                guard token == requestID, !Task.isCancelled else { return }
+                candles = History.merge(older, Array(candles.dropFirst()))
+                recomputeIndicators()
+            } catch {
+                if !Task.isCancelled { lastErrorMessage = error.localizedDescription }
             }
         }
     }
 
     func recomputeIndicators() {
-        indicatorOutputs = activeIndicators
-            .filter(\.isEnabled)
-            .map { TechnicalIndicators.compute(config: $0, candles: candles) }
-        technicalSummary = TechnicalAnalysisEngine.analyze(
-            symbolID: selectedSymbol.id,
-            timeframe: timeframe,
-            candles: candles
-        )
+        analysisTask?.cancel()
+        let series = candles, configs = activeIndicators.filter(\.isEnabled), id = selectedSymbol.id, tf = timeframe
+        analysisTask = Task {
+            let worker = Task.detached(priority: .userInitiated) {
+                let outputs = configs.compactMap { config -> IndicatorOutput? in
+                    guard !Task.isCancelled else { return nil }
+                    return TechnicalIndicators.compute(config: config, candles: series)
+                }
+                return (outputs, TechnicalAnalysisEngine.analyze(symbolID: id, timeframe: tf, candles: series))
+            }
+            let result = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            guard !Task.isCancelled else { return }
+            indicatorOutputs = result.0
+            technicalSummary = result.1
+        }
     }
 
     func refreshWatchlistQuotes() async {
@@ -232,6 +273,7 @@ final class AppEnvironment {
     // MARK: - Alerts & Paper Execution
 
     private func evaluateAlertsAndPaperOrders(for quote: MarketQuote) {
+        guard quote.freshness == .realTime, abs(quote.timestamp.timeIntervalSinceNow) < 90 else { return }
         var didChangeAlerts = false
         for i in alertRules.indices where alertRules[i].symbolID == quote.symbolID {
             if let event = AlertEngine.evaluate(
@@ -255,8 +297,9 @@ final class AppEnvironment {
             }
         }
 
+        let ordersBefore = paperEngine.openOrders.count
         let closed = paperEngine.processPriceTick(symbolID: quote.symbolID, price: quote.price)
-        if !closed.isEmpty {
+        if ordersBefore != paperEngine.openOrders.count || !closed.isEmpty {
             Task { await persistPaperState() }
         }
     }

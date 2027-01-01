@@ -27,15 +27,28 @@ actor HTTPClient {
     static let shared = HTTPClient()
     private let session: URLSession
 
+    private var nextRequest: [String: Date] = [:]
+
+    private func throttle(_ host: String) async throws {
+        let spacing: Double = host.contains("kraken") ? 1.1 : host.contains("twelvedata") ? 8 : 0.25
+        while let next = nextRequest[host], next > Date() {
+            try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
+        }
+        try Task.checkCancellation()
+        nextRequest[host] = Date().addingTimeInterval(spacing)
+    }
+
     init() {
-        let config = URLSessionConfiguration.default
+        let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 30
-        config.waitsForConnectivity = true
+        config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
     }
 
     func getData(url: URL, headers: [String: String] = [:]) async throws -> Data {
+        let host = url.host ?? ""
+        try await throttle(host)
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -48,7 +61,11 @@ actor HTTPClient {
             throw NetworkError.noData
         }
         guard (200...299).contains(http.statusCode) else {
-            let text = String(data: data, encoding: .utf8) ?? ""
+            if [418,429].contains(http.statusCode) {
+                let pause = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 60
+                nextRequest[host] = Date().addingTimeInterval(max(1, pause))
+            }
+            let text = HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
             throw NetworkError.httpStatus(http.statusCode, text)
         }
         return data
