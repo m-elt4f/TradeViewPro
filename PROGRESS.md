@@ -2,7 +2,7 @@
 
 ## Resume here · Beta 4 in progress
 
-Continued d2fabad. Build 4 preserves the app identity. Generated the opaque 1024 icon and separate Earth, 12 candles and wordmark from the supplied 1254 square JPEG. Added first-run intro, accessibility and replay. Free source probes confirmed MyMemory prs-AF, BEA UTC calendar, Census Eastern schedule and releases, Fed and crypto RSS. BLS returned 403. Implemented shared headline/calendar readers, direct links and opt-in Dari, status checks and session sheets for single and multi-chart views. Next implement forecast tools, validate feed formats and run simulator tests.
+Continued d2fabad. Build 4 preserves the app identity. Generated the opaque 1024 icon and separate Earth, 12 candles and wordmark from the supplied 1254 square JPEG. Added first-run intro, accessibility and replay. Free source probes confirmed MyMemory prs-AF, BEA UTC calendar, Census Eastern schedule and releases, Fed and crypto RSS. BLS returned 403. Implemented shared headline/calendar readers, direct links and opt-in Dari, status checks and session sheets for single and multi-chart views. Added all 12 forecasting and measurement modes, including an optional right projection gutter. Added test cases for calendars, formats, failure paths, language guard, profile volume, VWAP, persistence, intro and session/news access. Next verify Actions logs, source coverage, rendered screenshots and device package.
 
 ## Previous release · Trade World 1.0 Beta 3 published
 

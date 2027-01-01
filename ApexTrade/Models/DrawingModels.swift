@@ -21,6 +21,15 @@ enum DrawingToolType: String, Codable, CaseIterable, Identifiable, Sendable {
     case shortPosition = "Short Position"
     case textAnnotation = "Text"
     case arrow = "Arrow"
+    case positionForecast = "Position Forecast"
+    case barsPattern = "Bars Pattern"
+    case ghostFeed = "Ghost Feed"
+    case sector = "Sector"
+    case anchoredVWAP = "Anchored VWAP"
+    case fixedProfile = "Fixed Range Volume Profile"
+    case anchoredProfile = "Anchored Volume Profile"
+    case dateRange = "Date Range"
+    case datePrice = "Date and Price Range"
     case priceRange = "Price Range"
 
     var id: String { rawValue }
@@ -42,15 +51,24 @@ enum DrawingToolType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .shortPosition: return "arrow.down.square.fill"
         case .textAnnotation: return "textformat"
         case .arrow: return "arrow.right"
+        case .positionForecast: return "arrow.up.forward.circle"
+        case .barsPattern: return "chart.bar.xaxis"
+        case .ghostFeed: return "square.on.square.dashed"
+        case .sector: return "chart.pie"
+        case .anchoredVWAP: return "waveform.path.ecg"
+        case .fixedProfile: return "chart.bar.xaxis"
+        case .anchoredProfile: return "chart.bar.fill"
+        case .dateRange: return "calendar"
+        case .datePrice: return "arrow.up.left.and.down.right"
         case .priceRange: return "ruler"
         }
     }
 
     var requiredAnchorCount: Int {
         switch self {
-        case .horizontalLine, .verticalLine, .textAnnotation:
+        case .anchoredVWAP, .anchoredProfile, .horizontalLine, .verticalLine, .textAnnotation:
             return 1
-        case .fibExtension, .parallelChannel, .fibChannel, .longPosition, .shortPosition:
+        case .barsPattern, .ghostFeed, .sector, .fibExtension, .parallelChannel, .fibChannel, .longPosition, .shortPosition:
             return 3
         default:
             return 2

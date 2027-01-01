@@ -4,6 +4,7 @@ struct Viewport: Equatable {
     var bars = 68.0
     var offset = 0.0
     var right: Date?
+    var projection = false
     var cursorPrice: Double?
 
     func position(_ data: [Candle]) -> Double {
@@ -46,7 +47,7 @@ struct ChartFrame {
         width = max(1, size.width - (size.width > 240 ? 70 : 6))
         height = max(1, size.height - 22)
         bottom = max(4, height * (oscillator ? 0.74 : 1))
-        dx = width / max(1,visible)
+        dx = width * (view.projection ? 0.74 : 1) / max(1,visible)
         var minP = slice.first?.low ?? 0, maxP = slice.first?.high ?? 1
         for bar in slice { minP = min(minP,bar.low); maxP = max(maxP,bar.high) }
         let useLog = mode == "Log" && minP > 0
@@ -168,6 +169,12 @@ struct NativeChart: View {
                 }
             }
             .overlay { ChartTouch(drawing:editable && env.activeDrawingTool != nil) { handle($0,frame) } }
+            .overlay(alignment:.topLeading) {
+                if editable && (view.projection || env.activeDrawingTool?.scenario == true) {
+                    Button(view.projection ? "Exit scenario space":"Add scenario space") { view.projection.toggle() }
+                        .font(.caption2).buttonStyle(.bordered).padding(4)
+                }
+            }
             .overlay(alignment:.topTrailing) {
                 if editable && (env.activeDrawingTool != nil || selected != nil) {
                     Button {
@@ -236,7 +243,7 @@ struct NativeChart: View {
         case .zoom(let p,let factor):
             if start == nil { start = view; touch = p }
             if var v = start {
-                v.zoom(factor,from:min(1,max(0,touch.x/f.width)),to:min(1,max(0,p.x/f.width)),data:data)
+                v.zoom(factor,from:min(1,max(0,touch.x/(f.width*(v.projection ? 0.74:1)))),to:min(1,max(0,p.x/(f.width*(v.projection ? 0.74:1)))),data:data)
                 view = v
             }
         case .coast(let delta):

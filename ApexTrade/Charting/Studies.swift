@@ -1,0 +1,161 @@
+import SwiftUI
+
+extension DrawingToolType {
+    var scenario: Bool { self == .barsPattern || self == .ghostFeed || self == .positionForecast }
+}
+
+func sectorPath(_ a: CGPoint,_ b: CGPoint,_ c: CGPoint) -> Path {
+    var path = Path()
+    path.move(to:a)
+    path.addArc(center:a,radius:hypot(b.x-a.x,b.y-a.y),startAngle:.radians(atan2(b.y-a.y,b.x-a.x)),endAngle:.radians(atan2(c.y-a.y,c.x-a.x)),clockwise:false)
+    path.closeSubpath()
+    return path
+}
+
+enum Study {
+    static func price(_ p: Double) -> String { String(format:"%.8g",p) }
+    static func change(_ entry: Double,_ p: Double) -> String {
+        price(p)+(entry == 0 ? "" : String(format:" (%+.2f%%)",100*(p-entry)/abs(entry)))
+    }
+    static func vwap(_ bars: ArraySlice<Candle>,visible: Range<Int>) -> [(Int,Double)] {
+        var value = 0.0, volume = 0.0
+        var result = [(Int,Double)]()
+        for i in bars.indices {
+            if i >= visible.upperBound { break }
+            let bar = bars[i]
+            if bar.volume > 0 {
+                volume += bar.volume
+                value += (bar.high+bar.low+bar.close)/3*bar.volume
+            }
+            if volume > 0 && visible.contains(i) { result.append((i,value/volume)) }
+        }
+        return result
+    }
+    static func profile(_ bars: ArraySlice<Candle>) -> (Double,Double,[Double])? {
+        guard let first = bars.first else { return nil }
+        var low = first.low,high = first.high
+        for c in bars { low = min(low,c.low); high = max(high,c.high) }
+        let step = max(1e-12,(high-low)/24)
+        var bins = [Double](repeating:0,count:24)
+        for c in bars where c.volume > 0 {
+            let typical = (c.high+c.low+c.close)/3
+            let index = max(0,min(23,Int((typical-low)/step)))
+            bins[index] += c.volume
+        }
+        return bins.contains(where:{$0 > 0}) ? (low,step,bins):nil
+    }
+}
+
+extension DrawingObject {
+    func sample(_ f: ChartFrame) -> ArraySlice<Candle> {
+        let start = f.coordinate(anchors[0].time)
+        let end = anchors.count == 1 ? Double(f.data.count-1) : f.coordinate(anchors[1].time)
+        guard !f.data.isEmpty,min(start,end) >= -0.501,max(start,end) <= Double(f.data.count)-0.499 else { return f.data[0..<0] }
+        let i = max(0,Int(min(start,end).rounded())),j = min(f.data.count-1,Int(max(start,end).rounded()))
+        return f.data[i...j]
+    }
+    func studyHit(_ p: CGPoint,_ f: ChartFrame,_ pts: [CGPoint]) -> Bool {
+        let bars = sample(f)
+        guard let first = bars.first else { return false }
+        if type == .anchoredVWAP {
+            return Study.vwap(bars,visible:f.rows.indices).contains { abs(f.x($0.0)-p.x) < max(12,f.dx/2) && abs(f.y($0.1)-p.y)<14 }
+        }
+        if type == .anchoredProfile || type == .fixedProfile {
+            guard let (low,step,_) = Study.profile(bars) else { return false }
+            let x = max(0,f.x(bars.startIndex))
+            return p.x >= x && p.x <= x+90 && p.y >= f.y(low+24*step)-12 && p.y <= f.y(low)+12
+        }
+        let index = Int(((p.x-pts[2].x)/f.dx).rounded())
+        guard index >= 0 && index < bars.count else { return false }
+        let bar = bars[bars.startIndex+index],delta = anchors[2].price-first.open
+        return p.y >= f.y(bar.high+delta)-10 && p.y <= f.y(bar.low+delta)+10
+    }
+}
+
+extension GraphicsContext {
+    func panel(_ lines: [String],at a: CGPoint,in f: ChartFrame,color: Color) {
+        let width = min(f.width,CGFloat(lines.map(\.count).max() ?? 0)*6.3+14)
+        let height = CGFloat(lines.count)*14+6
+        let x = max(0,min(f.width-width,a.x+6))
+        let y = max(0,min(f.bottom-height,a.y > height+10 ? a.y-height-8:a.y+8))
+        fill(Path(roundedRect:CGRect(x:x,y:y,width:width,height:height),cornerRadius:6),with:.color(.black.opacity(0.83)))
+        for (i,label) in lines.enumerated() { note(label,x:x+5,y:y+10+CGFloat(i)*14,color:.white) }
+    }
+    func paintStudy(_ item: DrawingObject,_ f: ChartFrame,_ points: [CGPoint],_ color: Color) {
+        let a = points[0],b = points.count > 1 ? points[1]:a
+        let style = StrokeStyle(lineWidth:item.lineWidth,lineCap:.round,dash:item.inkStyle?.dash ?? [])
+        let bars = item.sample(f)
+        func guide(_ p: CGPoint,_ q: CGPoint) { line(p,q,color,item.lineWidth,dash:style.dash) }
+        switch item.type {
+        case .sector:
+            let path = sectorPath(a,b,points[2])
+            fill(path,with:.color(color.opacity(0.17))); stroke(path,with:.color(color),style:style)
+            guide(a,points[2])
+        case .datePrice,.dateRange,.priceRange,.positionForecast:
+            let start = item.anchors[0],end = item.anchors[1]
+            let count = Int(abs(f.coordinate(end.time)-f.coordinate(start.time)).rounded())
+            let interval = Duration.seconds(abs(end.time-start.time)).formatted(.time(pattern:.hourMinuteSecond))
+            var lines = [String]()
+            if item.type == .positionForecast { lines.append("Manual scenario") }
+            if item.type != .dateRange { lines.append("Δ "+Study.price(end.price-start.price)+" → "+Study.change(start.price,end.price)) }
+            if item.type != .priceRange { lines.append("\(count) bars · "+interval) }
+            if item.type == .datePrice {
+                let box = CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(a.x-b.x),height:abs(a.y-b.y))
+                fill(Path(box),with:.color(color.opacity(0.12))); stroke(Path(box),with:.color(color),style:style)
+            }
+            if item.type == .dateRange { guide(a,CGPoint(x:b.x,y:a.y)); guide(CGPoint(x:b.x,y:a.y),b) }
+            else { guide(a,b) }
+            if item.type == .positionForecast {
+                fill(Path(ellipseIn:CGRect(x:b.x-5,y:b.y-5,width:10,height:10)),with:.color(color))
+                lines.append(Date(timeIntervalSince1970:end.time).formatted())
+            }
+            panel(lines,at:a,in:f,color:color)
+        case .anchoredVWAP:
+            let series = Study.vwap(bars,visible:f.rows.indices)
+            var path = Path()
+            for (i,p) in series.enumerated() {
+                let point = CGPoint(x:f.x(p.0),y:f.y(p.1))
+                if i == 0 { path.move(to:point) } else { path.addLine(to:point) }
+            }
+            stroke(path,with:.color(color),style:style)
+            if let v = series.last { panel(["VWAP ≈ "+Study.price(v.1)+" · OHLCV"],at:a,in:f,color:color) }
+            else if a.x >= 0 && a.x <= f.width { panel(["No volume / range"],at:a,in:f,color:color) }
+        case .anchoredProfile,.fixedProfile:
+            guard let (low,step,bins) = Study.profile(bars),let peak = bins.max() else {
+                panel(["No volume / range"],at:a,in:f,color:color); return
+            }
+            if item.type == .fixedProfile { guide(a,b) }
+            let x = max(0,f.x(bars.startIndex))
+            for (i,v) in bins.enumerated() where v > 0 {
+                let price = low+Double(i)*step
+                let y = f.y(price+step)
+                let box = CGRect(x:x,y:y,width:85*v/peak,height:max(1,f.y(price)-y))
+                fill(Path(box),with:.color(color.opacity(v == peak ? 1:0.42)))
+            }
+            panel(["Volume · OHLCV estimate"],at:a,in:f,color:color)
+        case .barsPattern,.ghostFeed:
+            guide(a,b)
+            let c = points[2]
+            guard let first = bars.first else { panel(["Load source range"],at:c,in:f,color:color); return }
+            let delta = item.anchors[2].price-first.open
+            var path = Path()
+            let from = max(0,Int(-c.x/f.dx)),to = min(bars.count,Int((f.width-c.x)/f.dx)+1)
+            if from < to {
+                for j in from..<to {
+                    let bar = bars[bars.startIndex+j]
+                    let x = c.x+CGFloat(j)*f.dx
+                    let p = CGPoint(x:x,y:f.y(bar.close+delta))
+                    if item.type == .barsPattern {
+                        if j == from { path.move(to:p) } else { path.addLine(to:p) }
+                    } else {
+                        line(CGPoint(x:x,y:f.y(bar.high+delta)),CGPoint(x:x,y:f.y(bar.low+delta)),color.opacity(0.6),1)
+                        line(CGPoint(x:x,y:f.y(bar.open+delta)),p,color.opacity(0.6),max(2,f.dx*0.56))
+                    }
+                }
+                stroke(path,with:.color(color),style:style)
+                panel(["Manual · "+item.type.rawValue],at:c,in:f,color:color)
+            }
+        default: break
+        }
+    }
+}

@@ -1,11 +1,38 @@
 import XCTest
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testWelcomeAndSession() throws {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-testIntro","-stillIntro"]
+        app.launch()
+        let finish = app.buttons["intro.finish"]
+        XCTAssertTrue(finish.waitForExistence(timeout:20))
+        capture("Welcome")
+        finish.tap()
+        let session = app.buttons["chart.session"].firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout:12))
+        session.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout:10))
+        capture("Session")
+        app.buttons["Done"].tap()
+        app.buttons["chart.news"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout:10))
+        capture("Headlines")
+        app.buttons["Done"].tap()
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(session.waitForExistence(timeout:15))
+        XCTAssertFalse(finish.exists)
+    }
+
     @MainActor func testPanInspectDrawAndDuplicate() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         app.launch()
+        if app.buttons["intro.finish"].waitForExistence(timeout:2) { app.buttons["intro.finish"].tap() }
         let trend = app.buttons["quick.Trend Line"]
         XCTAssertTrue(trend.waitForExistence(timeout:25))
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
@@ -61,6 +88,7 @@ final class NavigationTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
         app.launch()
+        if app.buttons["intro.finish"].waitForExistence(timeout:2) { app.buttons["intro.finish"].tap() }
         let tools = app.tabBars.buttons["Tools"]
         XCTAssertTrue(tools.waitForExistence(timeout:25))
         let controls = app.buttons["Chart controls"]

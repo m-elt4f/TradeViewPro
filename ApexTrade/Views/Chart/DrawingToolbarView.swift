@@ -2,7 +2,7 @@ import SwiftUI
 
 enum DrawingGroup: String, CaseIterable {
     case trend = "Trend lines", levels = "Support & resistance", fib = "Fibonacci", shapes = "Shapes"
-    case annotations = "Annotations", measures = "Measurements", positions = "Long & short positions"
+    case annotations = "Annotations", measures = "Forecasting and Measurement"
     var tools: [DrawingToolType] {
         switch self {
         case .trend: return [.trendLine,.ray,.extended,.parallelChannel]
@@ -10,8 +10,7 @@ enum DrawingGroup: String, CaseIterable {
         case .fib: return [.fibRetracement,.fibExtension,.fibChannel,.fibTime]
         case .shapes: return [.rectangle,.freehand,.brush,.highlight]
         case .annotations: return [.textAnnotation,.arrow]
-        case .measures: return [.priceRange]
-        case .positions: return [.longPosition,.shortPosition]
+        case .measures: return [.longPosition,.shortPosition,.positionForecast,.barsPattern,.ghostFeed,.sector,.anchoredVWAP,.fixedProfile,.anchoredProfile,.priceRange,.dateRange,.datePrice]
         }
     }
 }
@@ -120,7 +119,7 @@ struct DrawingToolbarView: View {
                 if tab == 0 {
                     Section("Favorites") {
                         ForEach(favorites.split(separator:"|").compactMap { DrawingToolType(rawValue:String($0)) }) { tool in row(tool) }
-                        Text("Star a tool for quick access. Tap each anchor or drag to place a line. For positions place entry, stop and target.").font(.caption).foregroundStyle(.secondary)
+                        Text("Star a tool for quick access. Tap each anchor or drag to place a line. For positions place entry, stop and target. Patterns and ghost feeds copy a range to a third anchor. Sector uses center, radius and end angle. Forecasts are manual scenarios. VWAP and profiles use loaded bars.").font(.caption).foregroundStyle(.secondary)
                     }
                     ForEach(DrawingGroup.allCases,id:\.rawValue) { group in
                         Section(group.rawValue) { ForEach(group.tools) { tool in row(tool) } }

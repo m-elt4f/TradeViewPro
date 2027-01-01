@@ -25,6 +25,12 @@ extension DrawingObject {
             let extent = max(35,CGFloat(text.count)*7)
             let along = a.x > f.width/2 ? a.x-p.x : p.x-a.x
             return abs(p.y-a.y) < 16 && along >= -12 && along <= extent
+        case .fixedProfile: return near(a,b) || studyHit(p,f,points)
+        case .datePrice: return CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(b.x-a.x),height:abs(b.y-a.y)).insetBy(dx:-10,dy:-10).contains(p) || near(a,b)
+        case .dateRange: return abs(p.y-a.y)<13 && p.x >= min(a.x,b.x)-10 && p.x <= max(a.x,b.x)+10
+        case .sector: return near(a,b) || near(a,c) || sectorPath(a,b,c).contains(p)
+        case .anchoredVWAP,.anchoredProfile,.barsPattern,.ghostFeed:
+            return studyHit(p,f,points)
         case .rectangle,.supportResistanceZone,.longPosition,.shortPosition:
             let left = type == .supportResistanceZone ? 0 : min(a.x,b.x,c.x)
             let right = type == .supportResistanceZone ? f.width : max(a.x,b.x,c.x,points.count == 3 ? a.x+45 : a.x)
@@ -97,7 +103,9 @@ extension GraphicsContext {
                 fill(Path(CGRect(x:left,y:min(p.y,a.y),width:right-left,height:abs(p.y-a.y))),with:.color(tint.opacity(0.18*object.opacity)))
             }
             line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w)
-            note(risk > 0 && profit > 0 ? String(format:"R/R %.2f",profit/risk) : "Check stop & target",x:a.x,y:max(7,a.y-8),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
+            let rr = risk > 0 && profit > 0 ? String(format:"R/R %.2f",profit/risk) : "Check stop & target"
+            let labels = ["Entry "+Study.price(entry)+" · "+rr,"Stop "+Study.change(entry,object.anchors[1].price),"Target "+Study.change(entry,object.anchors[2].price)]
+            panel(labels,at:a,in:f,color:color)
         case .fibRetracement, .fibExtension, .fibChannel:
             for ratio in DrawingObject.ratios {
                 if object.type == .fibChannel {
@@ -115,10 +123,9 @@ extension GraphicsContext {
                 line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.bottom),color,w)
             }
         case .textAnnotation: note(object.text,x:a.x,y:max(7,min(f.bottom-7,a.y)),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
-        case .priceRange:
-            line(a,b,color,w)
-            note(String(format:"%+.4f · %.1fh",object.anchors[1].price-object.anchors[0].price,
-                        abs(object.anchors[1].time-object.anchors[0].time)/3600),x:a.x,y:max(7,a.y-8),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
+        case .datePrice,.dateRange,.priceRange,.positionForecast,.sector,.barsPattern,.ghostFeed,.anchoredVWAP,.fixedProfile,.anchoredProfile:
+            paintStudy(object,f,points,color)
+        case .trendLine: line(a,b,color,w)
         case .ray, .extended:
             let factor = 2 * (f.width+f.bottom+abs(a.x)+abs(a.y)+abs(b.x)+abs(b.y))/max(0.01,hypot(b.x-a.x,b.y-a.y))
             let dx = (b.x-a.x)*factor, dy = (b.y-a.y)*factor
@@ -134,7 +141,6 @@ extension GraphicsContext {
             shape.addLines(points)
             let weight = object.type == .highlight ? 12.0 : (object.type == .brush ? 3 : 1)
             stroke(shape,with:.color(color.opacity(object.type == .highlight ? 0.32 : 1)),style:StrokeStyle(lineWidth:w*weight,lineCap:.round,lineJoin:.round,dash:dash))
-        case .trendLine: line(a,b,color,w)
         }
         if selected && !object.isLocked {
             for p in points where !object.type.free || p == a || p == points.last {
