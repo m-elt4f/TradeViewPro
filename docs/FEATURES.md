@@ -1,5 +1,15 @@
 # Implementation report
 
+## Beta 5
+
+Continue is required on the first Beta 5 launch. Skip animation and Reduce Motion leave the final composition in place indefinitely. Replay in Settings returns to the authorized interface. [Access and privacy](ACCESS.md) describes server validation and pending production setup.
+
+Trade World AI appears over Charts. Tap to open, drag to dock and use Switch side with VoiceOver. Five idle seconds start a fade to 30 percent. The panel defaults to Dari. Try “Analyze Bitcoin”, “BTC-USD 1h” or “بیت کوین را تحلیل کن”. Calculations use source OHLCV, not synthetic chart transforms. The panel analyzes the primary symbol in a grid. At least 55 closed bars are required. It shows venue, interval, bar start, data status, gaps, EMA, RSI, MACD, selected indicator samples where aligned, volume relative to the prior 20 bars and conditional range scenarios. Old data, including old replay selections and some closed sessions, can suppress the report. No trading actions.
+
+Photos are read locally with Apple Vision, downsampled to 2100 pixels. The app looks for supported tickers, exact timeframe tokens and possible decimal labels at the right edge. It cannot infer full candles, authenticate a screenshot or reliably detect every venue. Compare the reported venue with the original. Market requests use existing providers and can fall back to an alternate venue with the same quote currency. No image or prompt goes to a hosted AI model. Automated tests exercise label parsing, not end-to-end Photos capture or OCR accuracy.
+
+Measurement boxes follow selection. Tap away to hide, tap the saved drawing to restore. Quote rows observe their own symbols. Paper equity observes position marks. The stream batches updates and the UI caches credential availability. See [measurement results](../PROGRESS.md) for what was actually profiled.
+
 ## Crypto data
 
 All listed crypto prices load automatically in the foreground. The overview and heatmap show 17 USD and nine USDT markets, each with its own token artwork. Open Symbols to search by name, ticker or exchange. The chart resolves to the venue shown in its header. See [provider coverage](API_KEYS_AND_LICENSING.md) for exact fallback behavior, pricing periods and limits.
