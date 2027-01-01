@@ -16,8 +16,10 @@ final class NavigationTests: XCTestCase {
         func location(_ x: CGFloat,_ y: CGFloat) -> XCUICoordinate {
             plot.coordinate(withNormalizedOffset:CGVector(dx:x,dy:y))
         }
+        plot.pinch(withScale:1.45,velocity:1.5)
         location(0.3,0.4).press(forDuration:0.05,thenDragTo:location(0.55,0.4))
         location(0.45,0.45).press(forDuration:0.6)
+        XCTAssertEqual(plot.value as? String,"Inspecting candle")
         capture("Crosshair")
         location(0.4,0.4).tap()
         trend.tap()

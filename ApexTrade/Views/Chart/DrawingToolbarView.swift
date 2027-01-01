@@ -16,6 +16,13 @@ enum DrawingGroup: String, CaseIterable {
     }
 }
 
+private struct QuickToolStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.45 : 1)
+    }
+}
+
 struct QuickDrawingBar: View {
     @Environment(AppEnvironment.self) private var env
     @AppStorage("drawing.favorites") var favorites = "Trend Line|Horizontal Line|Rectangle"
@@ -24,7 +31,7 @@ struct QuickDrawingBar: View {
 
     var body: some View {
         ScrollView(.horizontal,showsIndicators:false) {
-            HStack(spacing:14) {
+            HStack(spacing:0) {
                 if let id = env.selectedDrawingID, let item = env.drawings.first(where:{ $0.id == id }) {
                     Button("Edit",systemImage:"slider.horizontal.3",action:edit)
                     Button(item.isLocked ? "Unlock" : "Lock",systemImage:item.isLocked ? "lock.open" : "lock") {
@@ -65,7 +72,7 @@ struct QuickDrawingBar: View {
                     .foregroundStyle(magnet ? Color.orange : Color.secondary)
                 Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
                 Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
-            }.labelStyle(.iconOnly).font(.body.weight(.medium)).padding(.horizontal,16).frame(minHeight:40)
+            }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(.body.weight(.medium)).padding(.horizontal,6)
         }.liquidGlassPill()
     }
 }

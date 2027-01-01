@@ -41,7 +41,9 @@ final class ChartInteractionTests: XCTestCase {
     func testUpgradeAndPersistInk() async throws {
         let store = LocalStore(namespace:UUID().uuidString)
         let a = DrawingAnchor(time:30,price:99,normalizedX:0.25,normalizedY:0.4)
-        let old = DrawingObject(symbolID:"A",type:.horizontalLine,anchors:[a])
+        // Match the existing LocalStore ISO-8601 whole-second date representation.
+        let old = DrawingObject(symbolID:"A",type:.horizontalLine,anchors:[a],
+                                createdAt:Date(timeIntervalSince1970:60),updatedAt:Date(timeIntervalSince1970:90))
         var edited = try JSONDecoder().decode(DrawingObject.self,from:JSONEncoder().encode(old))
         XCTAssertNil(edited.inkStyle)
         edited.inkStyle = .dotted
@@ -49,6 +51,15 @@ final class ChartInteractionTests: XCTestCase {
         let saved = await store.load([DrawingObject].self,key:"drawings",isCache:true)
         XCTAssertEqual(saved,[edited])
         await store.clearCache()
+    }
+    func testReprojectionAcrossRotationAndInterval() {
+        let rows = sample(500)
+        let a = frame(rows,Viewport()).anchor(CGPoint(x:210,y:226),magnet:false)
+        let five = rows.enumerated().compactMap { $0.offset % 5 == 0 ? $0.element : nil }
+        let rotated = ChartFrame(five,Viewport(),CGSize(width:900,height:280),"Log",oscillator:true)
+        let b = rotated.anchor(rotated.point(a),magnet:false)
+        XCTAssertEqual(a.time,b.time,accuracy:1e-6)
+        XCTAssertEqual(a.price,b.price,accuracy:1e-6)
     }
     func testViewportMathCost() {
         let rows = sample(40_000)
