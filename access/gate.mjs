@@ -13,8 +13,17 @@ export async function handle(request,ip,config,sql,now=Date.now()) {
   if (!config || !config.key || config.key.length < 40) return reply(503)
   const path = new URL(request.url).pathname
   if (request.method !== 'POST' || !['/activate','/validate','/logout'].includes(path)) return reply(404)
-  if (!ip || Number(request.headers.get('content-length') ?? 9999)>512) return reply(400)
-  const body = await request.json().catch(()=>null)
+  if (!ip || !request.body || Number(request.headers.get('content-length'))>512) return reply(400)
+  const reader=request.body.getReader()
+  const bytes=new Uint8Array(512)
+  let offset=0,body
+  for (;;) {
+    const {done,value}=await reader.read()
+    if(done) break
+    if(offset+value.byteLength>bytes.length){ await reader.cancel(); return reply(400) }
+    bytes.set(value,offset); offset+=value.byteLength
+  }
+  try {body=JSON.parse(new TextDecoder().decode(bytes.subarray(0,offset)))} catch {return reply(400)}
   const activate = path === '/activate'
   const bucket = activate ? 'activate':'session'
   const expires = now + (activate ? 600000:60000)

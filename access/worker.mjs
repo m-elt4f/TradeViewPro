@@ -8,13 +8,17 @@ export class Gate extends DurableObject {
   }
   async fetch(req) {
     const config = this.env.INVITES ? JSON.parse(this.env.INVITES):null
-    return handle(req,req.headers.get('CF-Connecting-IP'),config,this.sql)
+    return handle(req,req.headers.get('X-Gate-Peer'),config,this.sql)
   }
 }
 export default {
   async fetch(request,env) {
     if(new URL(request.url).protocol!=='https:') return new Response(null,{status:403})
-    try { return await env.GATE.get(env.GATE.idFromName('production')).fetch(request) }
+    try {
+      const inner=new Request(request)
+      inner.headers.set('X-Gate-Peer',request.headers.get('CF-Connecting-IP') || 'shared')
+      return await env.GATE.get(env.GATE.idFromName('production')).fetch(inner)
+    }
     catch { return new Response(null,{status:503}) }
   }
 }
