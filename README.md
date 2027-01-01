@@ -10,11 +10,13 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 
 ## Verified beta
 
-[Download Trade World 1.0 Beta 3 for iPhone](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.3/TradeWorld-v1.0-Beta3.ipa) · [Checksum](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.3/SHA256SUMS.txt) · [Build and tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53104421376)
+[Download Trade World 1.0 Beta 4 for iPhone](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.4/TradeWorld-v1.0-Beta4.ipa) · [Checksum](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.4/SHA256SUMS.txt) · [Build and tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53138165837)
 
-The arm64 device build is unsigned. It requires [Apple signing and provisioning](docs/INSTALLATION.md) to install. Xcode 26.6 passed 35 unit tests and three UI tests on the iPhone 17 Pro Max simulator. The owner confirmed the Beta 1 installation on a physical iPhone. Physical device performance and in-place upgrade testing for Beta 3 remain open.
+The arm64 device build is unsigned. It requires [Apple signing and provisioning](docs/INSTALLATION.md) to install. Xcode 26.6 passed 40 unit/integration tests and five UI tests on the iPhone 17 Pro Max simulator. The owner confirmed the Beta 1 installation on a physical iPhone. Physical device performance and in-place upgrade testing for Beta 4 remain open.
 
 Crypto prices load automatically from Coinbase and Kraken. USD and USDT remain separate. The chart identifies the source and supports 13 intervals. Public feeds need no keys. Coverage and history depend on venue availability. See [market data and provenance](docs/API_KEYS_AND_LICENSING.md) for limits and the live test scripts.
+
+Beta 4 adds the layered welcome, chart news, exchange status, a US economic calendar, optional online Dari translation and twelve forecasting and measurement tools. Tap the bolt for symbol mentions and the clock for session coverage. See [sources, privacy and limits](docs/API_KEYS_AND_LICENSING.md).
 
 ## First session
 
