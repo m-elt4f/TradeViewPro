@@ -83,6 +83,7 @@ struct ChartScreenView: View {
                 }
                 .liquidGlassCard(cornerRadius: 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { ChartAssistant(replay:replay) }
                 .padding(.horizontal, isFullscreen ? 0 : 4)
                 if let replay, env.candles.count > 1 {
                     HStack {
