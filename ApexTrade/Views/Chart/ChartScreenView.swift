@@ -43,10 +43,16 @@ struct ChartScreenView: View {
                     QuickDrawingBar { showDrawingTools = true }.padding(.horizontal,12)
                 }
 
+                if isFullscreen {
+                    HStack { Text(env.selectedSymbol.ticker); SessionBadge(symbol:env.selectedSymbol); Spacer() }.padding(.horizontal)
+                }
                 // Main Chart Card with Drawing Overlay
                 ZStack {
                     if env.layoutMode == .single {
                         chartCanvas
+                            .overlay(alignment:.bottomLeading) {
+                                ChartNews(symbol:env.selectedSymbol).padding(.bottom,16)
+                            }
                     } else {
                         MultiChartLayoutView(mode: env.layoutMode)
                     }
@@ -180,7 +186,8 @@ struct ChartScreenView: View {
                 }
             }
 
-            Spacer()
+            SessionBadge(symbol:env.selectedSymbol)
+            Spacer(minLength:0)
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text(price.map { PriceFormatter.format($0,precision:env.selectedSymbol.pricePrecision) } ?? "—")

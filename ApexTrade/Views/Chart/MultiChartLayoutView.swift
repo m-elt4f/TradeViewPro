@@ -34,6 +34,7 @@ private struct GridPane: View {
         let resolved = index == 0 ? symbol : (source ?? symbol)
         let epoch = symbol.routes.map { String(env.feedGenerations[$0.provider] ?? 0) }.joined(separator:"-")
         VStack(spacing:1) {
+            HStack(spacing:0) {
             Menu {
                 ForEach(SymbolCatalog.searchable.filter { $0.supports(tf) }) { sym in
                     Button("\(sym.ticker) · \(sym.exchange)") {
@@ -45,8 +46,11 @@ private struct GridPane: View {
                 Text("\(resolved.ticker) \(tf.rawValue) \(index == 0 ? env.dataFreshness.badgeText : status)")
                     .font(.system(size:10,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6)
             }
+            SessionBadge(symbol:resolved,compact:true)
+            }
             NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:.candlestick,
                         precision:symbol.pricePrecision,view:env.isSynchronized ? $shared : $local)
+                .overlay(alignment:.bottomLeading) { ChartNews(symbol:resolved) }
         }
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         .background(.thinMaterial,in:RoundedRectangle(cornerRadius:8))

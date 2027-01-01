@@ -39,8 +39,8 @@ struct MarketsOverviewView: View {
                 case .overview: overviewList
                 case .heatmap: heatmapGrid
                 case .screener: TechnicalScan(onSelect:onSelectSymbol)
-                case .news: newsList
-                case .calendar: calendarList
+                case .news: NewsDesk(symbol:env.selectedSymbol,calendar:false)
+                case .calendar: NewsDesk(symbol:env.selectedSymbol,calendar:true)
                 }
             }
             .navigationTitle("Markets")
@@ -125,65 +125,4 @@ struct MarketsOverviewView: View {
         }
     }
 
-    private var newsList: some View {
-        Group {
-            if env.newsArticles.isEmpty {
-                ContentUnavailableView(
-                    "Market News Unavailable",
-                    systemImage: "newspaper",
-                    description: Text("Add a free Finnhub API key in Settings → API Keys to load live market headlines.")
-                )
-            } else {
-                List(env.newsArticles) { article in
-                    if let url = URL(string: article.url) {
-                        Link(destination: url) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(article.headline).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                                Text(article.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                HStack {
-                                    Text(article.source).font(.caption2.bold())
-                                    Spacer()
-                                    Text(PriceFormatter.shortDateTime(article.publishedAt)).font(.caption2).foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-            }
-        }
-    }
-
-    private var calendarList: some View {
-        Group {
-            if env.economicEvents.isEmpty {
-                ContentUnavailableView(
-                    "Economic Calendar Unavailable",
-                    systemImage: "calendar.badge.clock",
-                    description: Text("Add a free Finnhub API key in Settings → API Keys to load macro economic events.")
-                )
-            } else {
-                List(env.economicEvents) { evt in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("\(evt.country) • \(evt.event)").font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(evt.impact.uppercased())
-                                .font(.system(size: 9, weight: .bold))
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Color.orange.opacity(0.2), in: Capsule())
-                        }
-                        HStack(spacing: 12) {
-                            Text(PriceFormatter.shortDateTime(evt.time)).font(.caption2).foregroundStyle(.secondary)
-                            if let est = evt.estimate { Text("Est: \(est)").font(.caption2) }
-                            if let prev = evt.previous { Text("Prev: \(prev)").font(.caption2) }
-                            if let act = evt.actual { Text("Act: \(act)").font(.caption2.bold()) }
-                        }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-            }
-        }
-    }
 }
