@@ -1,11 +1,26 @@
 # ApexTrade development log
 
-## Resume here
+## Resume here · v1.0.0-beta.1 published
 
-- Current app snapshot 3554afd, Actions run 53075033739. GitHub m-elt4f/TradeViewPro main, public, standard free macOS runner. Check git status, git log -5, gh run list --limit 5 and gh run view RUN --log-failed. Windows has no local iOS SDK. No local signing credentials.
-- First verified device archive and local IPA at build/53074075014/ApexTrade-unsigned-ipa/ApexTrade-unsigned.ipa from dfc78a5. This earlier build lacks changes after checkpoint 4. Wait for 53075033739 (3554afd) or fix and retest it before publishing. The intermediate run 53074707670 is also active.
-- Next: inspect failing diagnostics or download artifacts into ignored build/ folders with gh run download RUN. Verify the release using scripts/verify-ipa.ps1 and compare hashes. Inspect simulator screenshots. Publish only an IPA whose exact source passed tests. Record run, link and any limitations here.
-- Original GitHub tip ef92565 preserved under Legacy/Expo. Source supplied locally was SwiftUI. Never force push or expose keys. No real transactions, fake prices, paid services or private runner charges. Keep updating this file and commit completed milestones.
+**The tested release is [v1.0.0-beta.1](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.1), built from 3554afd655bbdbf8951b2b1a9bfb4a21aec79ac8.** Main contains the same app, tests, project and workflow with later documentation and a PowerShell validator. Do not rebuild or republish just to resume.
+
+- [Public IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.1/ApexTrade-unsigned.ipa) · [SHA256SUMS](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.1/SHA256SUMS.txt) · [Successful CI](https://github.com/m-elt4f/TradeViewPro/actions/runs/53075033739)
+- Local deliverables are under build/release/ in the Windows workspace. IPA, SHA256SUMS.txt, release.md and screenshots/{Portrait,Landscape,Tools,Controls}.png are ignored by Git. If the workspace is replaced, the release IPA and digest remain on GitHub. CI attachments have limited retention.
+- No uncommitted app changes are required to reproduce the release. Review git status --short --branch, git log -5, git fetch origin main and gh run list --limit 5 before continuing. Never force push. The earlier Expo repository at ef92565 is preserved under Legacy/Expo. The original workspace supplied the SwiftUI baseline.
+- The budget is zero. The standard macOS runner is enabled for the public repo only. No paid API, account registration, device profile, signing secret or real trade was used. Windows lacks the iOS SDK. No test was performed on physical hardware.
+- [Feature matrix](docs/FEATURES.md) · [Sources](docs/API_KEYS_AND_LICENSING.md) · [Installation](docs/INSTALLATION.md) · [Architecture](docs/ARCHITECTURE.md)
+
+### Next engineering work, in order
+
+1. Expand UI automation beyond navigation and rotation. Test drawings after time/price scale changes, entry, exit and cancellation on the simulator, replay boundaries, offline restart and invalid library import. Exercise the latest hardware for 120 Hz frame time, thermal load, battery and memory only when authorized and available.
+2. Stress 16 simultaneous charts, 200 logical consumers and 1,000 price plus 1,000 technical rules. These are design goals, not certified throughput. Test reconnection and missed-trade recovery with transport fault injection. The current tests verify delay bounds, decoding and duplicate removal. They do not simulate network partitions.
+3. Improve tick continuity and gap reconciliation on reconnect. Primary OHLC data and secondary panels can be missing prints. Cached REST snapshots can lag live observations. Backfill is manual and conditional on exchange availability. Recheck aggregation at paging boundaries and long-running tape rollover. The 40,000-bar test is a fixture, not evidence that every venue supplied 40,000 rows.
+4. Extend per-pane styles, custom intervals and study panes. Improve approximation testing for price-derived chart types and pattern candidates. Review import validation, drawing template management, and optional API entitlements. No broker, external AI, server or premium asset feed should be added.
+5. For the next change, edit in small increments, update this log, commit and push. Follow the new run with gh run watch RUN --exit-status and gh run view RUN --log-failed. The simulator can take more than ten minutes to start and run. Avoid cancelling solely due to startup time. The workflow can publish a new prerelease via its explicit publish input when authorized. Use a new tag and keep prior releases intact.
+
+## Historical checkpoints
+
+Earlier next-step notes are chronological. The resume section and final release verification supersede them.
 
 ## Checkpoint 1 · integration
 - Configured iPhone target, Swift 5 language mode, adaptive refresh opt-in, stable Xcode on macOS 26, dependency resolution, iPhone 17 Pro Max simulator tests and release packaging. Suppress intermediate prereleases. Build and feature claims from the supplied README are unverified.
@@ -47,3 +62,12 @@
 - [Run 53074075014](https://github.com/m-elt4f/TradeViewPro/actions/runs/53074075014) succeeded on macOS 26, Xcode 26.6 build 17F113. Commit dfc78a5 passed 21 unit tests and one UI test on the iPhone 17 Pro Max simulator. The Release archive succeeded. Downloaded the IPA and four XCUI captures into build/53074075014. Portrait shows the Coinbase chart with live prints, EMA, volume and RSI.
 - Local validation passed. IPA bytes 1,318,568. Device arm64 executable bytes 1,652,608. SHA256 7800052CCB7B758ED2DC8F7CC2D43696E364BB080ACEBB5B235833D22EC4896D. No profile, unsigned. No hardware installation.
 - Public endpoint checks from Windows confirmed BTC-USD Coinbase and BTC/USD Kraken OHLC schemas, plus actual Coinbase match and Kraken trade messages with IDs and sizes. No account or paid calls. No direct Binance or optional key-provider integration test.
+
+## Checkpoint 10 · release verification
+
+- Application commit 3554afd, job 164351250095, workflow 53075033739. Xcode 26.6 build 17F113 on macOS 26. CI succeeded in 11m54s. The earlier intermediate job 53074707670 tests a superseded revision. Its status is independent of this release.
+- 24 unit tests passed with zero failures. Two alert, three chart transformation, nine integration, three simulated trading, two storage/model and five indicator tests. One XCUI test passed with zero failures. It launched the iPhone 17 Pro Max simulator, checked chart controls and orientation, visited Tools, returned to Charts and opened controls. Four screenshots exported. The landscape capture shows the Flow toolbar, volume and RSI.
+- Integration coverage includes venue parsing and invalid OHLC rejection, UTC tick rollover, offline storage round-trip, retry bounds, cost accounting, next-open signals, profiles and book updates, scan/rule checks, 50 study instances and a 40,000-row axis/EMA fixture with clock and memory metrics. These are targeted checks, not live-trading certification.
+- Device-targeted Release archive succeeded. CI checked the Payload structure, bundle metadata and executable permissions and tested the ZIP. Downloaded the Actions artifact. scripts/verify-ipa.ps1 confirmed a 64-bit arm64 Mach-O, iOS device platform, asset catalog and absence of an embedded provisioning profile. Executable size 1,891,184 bytes. IPA size 1,436,181 bytes.
+- Published the exact tested IPA and checksum as a prerelease. Downloaded the public URL independently to build/53075033739/public-download.ipa and verified the local artifact, GitHub asset digest and download agree. SHA-256 c4cdcbf6081591a59c201d0a4ef50a3dd0f8bcb9865b0227e145253d3aad1d39.
+- The IPA is unsigned. No phone installation, background-delivery guarantee or physical-device performance claim. No supplied credentials were needed. GitHub reported a runtime deprecation warning for checkout and upload-artifact v4 running under Node 24. Both completed successfully. Review action versions at next CI maintenance.

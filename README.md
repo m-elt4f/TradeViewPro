@@ -8,6 +8,12 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
+## Verified beta
+
+[Download ApexTrade 1.0 beta 1 for iPhone](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.1/ApexTrade-unsigned.ipa) · [Checksum](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.1/SHA256SUMS.txt) · [Build and tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53075033739)
+
+The arm64 device build is unsigned. It requires [Apple signing and provisioning](docs/INSTALLATION.md) to install. Xcode 26.6 passed 24 unit tests and one UI test on the iPhone 17 Pro Max simulator. Physical-device testing is outstanding.
+
 ## First session
 
 1. Open Charts. The initial instrument is Coinbase BTC-USD. Tap its name to change the venue or pair. Long press it to add the pair to Favorites.
