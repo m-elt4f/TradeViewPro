@@ -3,7 +3,8 @@ param(
  [Parameter(Mandatory)][ValidateSet('init','add','expire','revoke','list','publish','sign')][string]$Action,
  [string]$Label,
  [datetimeoffset]$Until = [datetimeoffset]::UtcNow.AddDays(90),
- [string]$Origin
+ [string]$Origin,
+ [securestring]$PrivateInput
 )
 $ErrorActionPreference='Stop'
 $root=Join-Path $env:LOCALAPPDATA 'TradeWorldOwner'
@@ -50,7 +51,7 @@ if($Label -notmatch '^[a-zA-Z0-9_-]{1,32}$'){throw 'Choose a short nonsecret lab
 $existing=@($state.invites.Keys | Where-Object {$state.invites[$_].label -eq $Label})
 if($Action -eq 'add'){
  if($existing.Count){throw 'Label already exists'}
- $inputCode=Read-Host -AsSecureString 'Invite (not echoed)'
+ $inputCode=if($PrivateInput){$PrivateInput.Copy()}else{Read-Host -AsSecureString 'Invite (not echoed)'}
  $plain=ConvertFrom-SecureString $inputCode -AsPlainText
  if($plain.Length -lt 8 -or $plain.Length -gt 128 -or $Until -le [datetimeoffset]::UtcNow){throw 'Invalid length or expiry'}
  $hmac=[Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($state.key))
