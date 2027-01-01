@@ -8,6 +8,8 @@ A successful run provides an unsigned IPA, a build log and simulator attachments
 
 An unsigned IPA is a build artifact. Stock iOS requires a valid signature and provisioning profile. To install for personal testing with a free Apple Account, build the same release source in Xcode on a Mac.
 
+Trade World retains the ApexTrade project and target names. For an upgrade, keep the same signing team and effective bundle identifier as the previous installation. Removing the earlier app can erase local data.
+
 1. Install stable Xcode 26 or later and the open-source [XcodeGen](https://github.com/yonaskolb/XcodeGen) utility. In the checkout, run `xcodegen generate --spec project.yml` and open ApexTrade.xcodeproj.
 2. Sign in to your own Apple Account in Xcode Settings. In the ApexTrade target, select automatic signing, your Personal Team and a unique bundle identifier.
 3. Connect and trust the iPhone. Enable Developer Mode if prompted, select the phone as the run destination and run ApexTrade. For a release-mode install, select Release for the scheme's Run action.

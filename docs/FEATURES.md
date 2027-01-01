@@ -6,11 +6,11 @@ All listed crypto prices load automatically in the foreground. The overview and 
 
 ## Charts
 
-Native SwiftUI Canvas, standard glass controls on supported systems, light/dark themes, fullscreen, pan, pinch, axis stretch, automatic bounds, log price and percentage labels. Layouts support 1, 2, 4, 9 and 16 panes. Secondary charts show candles on the selected interval. Sync shares bar count, offset and inspection time. Individual studies, drawings and alternate styles belong to the main single chart.
+Native SwiftUI Canvas, standard glass controls on supported systems, light/dark themes, fullscreen, momentum scrolling, finger-anchored pinch zoom, axis stretch, long-press inspection, automatic bounds, log price and percentage labels. Layouts support 1, 2, 4, 9 and 16 panes. Secondary charts show candles on the selected interval. Sync shares bar count, offset and inspection time. Individual studies, drawings and alternate styles belong to the main single chart.
 
 Candles, hollow candles, OHLC bars, line, area, baseline, volume-width candles, Heikin Ashi and close-derived Renko, range, Kagi and point-and-figure views are available. The latter views approximate price movement from sampled OHLC. They cannot recover intrabar paths. Spread uses same-currency closes with matching timestamps. Grouped intervals use an integer multiple of the selected fixed interval. Tick bars are a rolling sample. Replay scopes the chart only, hiding live indicators. Alerts, order fills and the strategy lab keep using the current source feed.
 
-Twenty drawing modes support persistent anchors, locking, visibility, annotation text, width, color presets, magnet, undo/redo for edits and one pen preset. There is no drawing count limit in the model. Large drawing libraries consume memory.
+Twenty drawing modes in seven groups support persistent time and price anchors. Drag a tool over the chart to preview, or tap individual anchors. Select a drawing to edit, duplicate, lock, hide or delete it. Drag a handle to adjust one point. Use the quick bar to toggle OHLC snapping, undo or redo. Draw offers favorites, object management, color, width, line style, opacity, annotation text and one pen preset. There is no drawing count limit in the model. Large drawing libraries consume memory.
 
 ## Local analysis
 
@@ -26,4 +26,4 @@ Paper trading covers long/short positions, orders, stop/target triggers, fees, m
 
 The private library merges watchlists, journal, templates, layouts, drawings, strategies, scans and rules by ID or text. Imported alerts start disabled. Paper state, trigger history, credentials, preferences and market caches stay local. Source bars also export as CSV or JSON.
 
-No reliable unrestricted source was configured for options chains, bonds, yield curves, or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity, calendar and news coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 2 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
+No reliable unrestricted source was configured for options chains, bonds, yield curves, or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity, calendar and news coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 3 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
