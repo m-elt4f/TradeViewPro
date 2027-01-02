@@ -1,6 +1,89 @@
 import XCTest
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testExpandableMenus() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-drawing.favorites","Trend Line|Horizontal Line|Rectangle"]
+        app.launchAuthorized()
+        let screen = app.windows.firstMatch
+        var reference:CGFloat = 0
+        var pitch:CGFloat = 0
+        for (id,title,shot) in [("chart.more","Chart tools","ToolsMenu"),("chart.draw","Drawings","DrawMenu"),("chart.indicators","Indicators","StudyMenu")] {
+            let button = app.buttons[id].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout:15))
+            button.tap()
+            let nav = app.navigationBars[title].firstMatch
+            XCTAssertTrue(nav.waitForExistence(timeout:12))
+            let top = nav.frame.minY
+            XCTAssertGreaterThan(top,screen.frame.height*0.16)
+            if reference == 0 { reference = top }
+            XCTAssertEqual(top,reference,accuracy:8)
+            let labels = title == "Chart tools" ? ["Chart controls","Replay practice"] : ["Trend Line","Horizontal Line"]
+            if title != "Indicators" {
+                let first = app.buttons[labels[0]].firstMatch
+                let second = app.buttons[labels[1]].firstMatch
+                XCTAssertTrue(second.waitForExistence(timeout:8))
+                let spacing = second.frame.midY-first.frame.midY
+                if pitch == 0 { pitch = spacing }
+                print("Menu pitch",title,spacing,"top",top)
+                XCTAssertEqual(spacing,pitch,accuracy:4)
+                XCTAssertGreaterThanOrEqual(spacing,44)
+            } else {
+                let width = app.buttons["param.Width.plus"].firstMatch
+                let period = app.buttons["param.Period.plus"].firstMatch
+                XCTAssertTrue(period.waitForExistence(timeout:8))
+                XCTAssertEqual(width.frame.midX,period.frame.midX,accuracy:2)
+                XCTAssertGreaterThanOrEqual(period.frame.minY,width.frame.maxY)
+                XCTAssertLessThanOrEqual(period.frame.midY-width.frame.midY,52)
+                print("Menu pitch",title,period.frame.midY-width.frame.midY,"top",top)
+            }
+            capture(shot)
+            let handle = nav.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.4))
+            handle.press(forDuration:0.1,thenDragTo:screen.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.035)))
+            XCTAssertLessThan(nav.frame.minY,top-60)
+            capture(shot+"Tall")
+            nav.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.4)).press(forDuration:0.1,thenDragTo:screen.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:(top+15)/screen.frame.height)),withVelocity:.slow,thenHoldForDuration:0.4)
+            XCTAssertEqual(nav.frame.minY,top,accuracy:8)
+            app.buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(nav.waitForNonExistence(timeout:10))
+        }
+    }
+
+    @MainActor func testFuturePosition() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-drawing.favorites","Long Position|Trend Line"]
+        app.launchAuthorized()
+        let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
+        XCTAssertTrue(plot.waitForExistence(timeout:25))
+        _ = app.staticTexts["LIVE"].waitForExistence(timeout:10)
+        func point(_ x:CGFloat,_ y:CGFloat) -> XCUICoordinate {
+            plot.coordinate(withNormalizedOffset:CGVector(dx:x,dy:y))
+        }
+        for _ in 0..<3 {
+            point(0.77,0.35).press(forDuration:0.05,thenDragTo:point(0.08,0.35),withVelocity:.slow,thenHoldForDuration:0.35)
+            if plot.value as? String == "Future space" { break }
+        }
+        XCTAssertEqual(plot.value as? String,"Future space")
+        app.more("Drawing favorites")
+        app.buttons["quick.Long Position"].firstMatch.tap()
+        point(0.15,0.36).tap()
+        point(0.63,0.51).tap()
+        point(0.63,0.16).tap()
+        XCTAssertTrue(app.buttons["drawing.ratio"].firstMatch.waitForExistence(timeout:10))
+        point(0.63,0.16).press(forDuration:0.5,thenDragTo:point(0.69,0.11))
+        capture("FuturePosition")
+        app.buttons["Delete"].firstMatch.tap()
+        let latest = app.buttons["chart.latest"].firstMatch
+        XCTAssertTrue(latest.waitForExistence(timeout:8))
+        latest.tap()
+        XCTAssertTrue(latest.waitForNonExistence(timeout:10))
+        XCTAssertNotEqual(plot.value as? String,"Future space")
+    }
+
     @MainActor func testStudyControlsAreIndependent() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

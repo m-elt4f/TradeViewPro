@@ -78,31 +78,28 @@ final class ChartLabels {
             for step in 0...8 {
                 let offset = step.isMultiple(of:2) ? step/2 : -(step+1)/2
                 let y = min(bounds.maxY-size.height,max(bounds.minY,p.y-size.height/2 + CGFloat(offset)*(size.height+4)))
-                for side in 0...1 {
-                    if side == 1 && x1 == x2 { break }
-                    let x = side == 0 ? x1:x2
-                    if Self.fits(x,y,size,boxes) {
-                        let r = CGRect(origin:CGPoint(x:x,y:y),size:size)
-                        return r
-                    }
+                // Both horizontal candidates share the vertical overlap test.
+                var primary = true,alternate = x1 != x2
+                let top = y-3, bottom = y+size.height+3
+                let end1 = x1+size.width+3, end2 = x2+size.width+3
+                var i = 0
+                while i < boxes.count {
+                    let b = boxes[i]
+                    i += 1
+                    if b.origin.y > bottom || b.origin.y+b.size.height < top { continue }
+                    let end = b.origin.x+b.size.width
+                    if b.origin.x <= end1 && end >= x1-3 { primary = false }
+                    if b.origin.x <= end2 && end >= x2-3 { alternate = false }
+                    if !primary && !alternate { break }
+                }
+                if primary || alternate {
+                    return CGRect(origin:CGPoint(x:primary ? x1:x2,y:y),size:size)
                 }
             }
             return nil
         }
         if let free { used.append(free) }
         return free
-    }
-    private static func fits(_ x:CGFloat,_ y:CGFloat,_ size:CGSize,_ boxes:UnsafeBufferPointer<CGRect>) -> Bool {
-        let maxX = x+size.width+3, maxY = y+size.height+3
-        // All occupied boxes have positive dimensions. Reject on the first separating axis.
-        var i = 0
-        while i < boxes.count {
-            let b = boxes[i]
-            if b.origin.y <= maxY && b.origin.y+b.size.height >= y-3 &&
-               b.origin.x <= maxX && b.origin.x+b.size.width >= x-3 { return false }
-            i += 1
-        }
-        return true
     }
     func paint(_ g:GraphicsContext,_ f:ChartFrame) {
         let bounds = CGRect(x:3,y:3,width:f.width-6,height:f.bottom-6)

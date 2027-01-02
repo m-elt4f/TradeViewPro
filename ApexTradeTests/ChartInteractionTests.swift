@@ -10,6 +10,60 @@ final class ChartInteractionTests: XCTestCase {
     private func frame(_ rows: [Candle],_ v: Viewport) -> ChartFrame {
         ChartFrame(rows,v,CGSize(width:470,height:600),"Linear",oscillator:false)
     }
+    func testFutureWindowAndEditing() throws {
+        let symbol = SymbolCatalog.usd[0]
+        for tf in [Timeframe.m5,.h4,.m15,.d1] {
+            let bars = (0..<520).map { i in
+                Candle(timestamp:Date(timeIntervalSince1970:Double(i)*tf.seconds),open:99,high:104,low:98,close:102,volume:10)
+            }
+            let rows = Array(bars.prefix(500))
+            var camera = Viewport()
+            let live = frame(rows,camera)
+            camera.pan(-100.25,data:rows)
+            camera.preserveScale(live,vertical:1)
+            var blank = frame(rows,camera)
+            blank.timeline = PlanningClock(rows.last!.timestamp,tf,symbol)
+            XCTAssertTrue(blank.rows.isEmpty)
+            XCTAssertEqual(blank.low,live.low,accuracy:1e-8)
+            let a = blank.anchor(CGPoint(x:95,y:200),magnet:true)
+            let b = blank.anchor(CGPoint(x:270,y:300),magnet:true)
+            let c = blank.anchor(CGPoint(x:270,y:80),magnet:true)
+            XCTAssertGreaterThan(a.time,rows.last!.timestamp.timeIntervalSince1970)
+            XCTAssertEqual(b.time-a.time,175/blank.dx*tf.seconds,accuracy:0.001)
+            var item = DrawingObject(symbolID:symbol.id,type:.longPosition,anchors:[a,b,c])
+            XCTAssertTrue(item.hit(CGPoint(x:180,y:190),frame:blank))
+            XCTAssertTrue(item.setHandle(2,to:blank.anchor(CGPoint(x:270,y:50),magnet:true),tick:0.01))
+            XCTAssertEqual(item.handles(in:blank)[2].y,50,accuracy:0.001)
+            let line = DrawingObject(symbolID:symbol.id,type:.trendLine,anchors:[a,b])
+            XCTAssertTrue(line.hit(CGPoint(x:182.5,y:250),frame:blank))
+            var later = frame(bars,camera)
+            later.timeline = PlanningClock(bars.last!.timestamp,tf,symbol)
+            XCTAssertTrue(later.rows.isEmpty)
+            XCTAssertEqual(later.point(a).x,95,accuracy:1e-5)
+            camera.zoom(1.5,from:95.0/400,to:0.5,data:bars)
+            var rotated = ChartFrame(bars,camera,CGSize(width:900,height:340),"Linear",oscillator:true)
+            rotated.timeline = later.timeline
+            XCTAssertEqual(rotated.point(a).x,rotated.width/2,accuracy:1e-5)
+            camera.pan(-1e9,data:bars)
+            XCTAssertTrue(frame(bars,camera).rows.isEmpty)
+            camera.pan(0,data:bars)
+            XCTAssertFalse(camera.detached)
+            XCTAssertNil(camera.pin)
+            XCTAssertEqual(frame(bars,camera).rows.last?.timestamp,bars.last?.timestamp)
+        }
+    }
+
+    func testFutureSessionAndMonth() throws {
+        let stock = try XCTUnwrap(SymbolCatalog.searchable.first { $0.exchange == "NASDAQ" })
+        let iso = ISO8601DateFormatter()
+        let start = try XCTUnwrap(iso.date(from:"2027-03-12T20:55:00Z"))
+        let cash = PlanningClock(start,.m5,stock)
+        XCTAssertEqual(iso.string(from:Date(timeIntervalSince1970:cash.time(1))),"2027-03-15T13:30:00Z")
+        XCTAssertEqual(cash.index(cash.time(2.75)),2.75,accuracy:1e-6)
+        let month = PlanningClock(try XCTUnwrap(iso.date(from:"2027-02-01T00:00:00Z")),.M1,SymbolCatalog.usd[0])
+        XCTAssertEqual(iso.string(from:Date(timeIntervalSince1970:month.time(1))),"2027-03-01T00:00:00Z")
+    }
+
     func testFingerAnchorAndLiveViewport() {
         let rows = sample(500)
         var v = Viewport()

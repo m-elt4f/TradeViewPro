@@ -1,5 +1,9 @@
 # Trade World development log
 
+## Beta 12
+
+Based on 8ba1fa2. Added independent planning time coordinates, bounded panning, scale pinning, ProMotion policy and a simulator cadence histogram. Beta 11 baseline run 53340439434. Adopted Chart tools detents, compact row insets and a shared charcoal background. Added future-space, menu geometry and detent interaction tests. Verification pending.
+
 ## Beta 11
 
 [Released v1.0.0-beta.11](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.11) from 8ba1fa2e4bebb78a0cb7f93cbcead5c8ddca52f9. [Final run 53340439434](https://github.com/m-elt4f/TradeViewPro/actions/runs/53340439434) passed 72 unit/integration and 13 UI tests on iPhone 17 Pro Max without skips, retries or failures. The separate local Node access regression passed. The first job lacked a runner. Preliminary run 53335539379 needed one retry on the lock switch. Isolated the native toggle and waited for its accessibility value. The final run also verifies Tools and Settings navigation bar heights.

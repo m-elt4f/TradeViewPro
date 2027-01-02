@@ -83,7 +83,7 @@ struct QuickDrawingBar: View {
                     .foregroundStyle(magnet ? Color.orange : Color.secondary)
                 Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
                 Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
-            }.sheet(item:$ratioItem) { PositionRatioSheet(item:$0) }.sheet(item:$sizing) { RiskPlanView(item:$0) }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(Desk.action).padding(.horizontal,6)
+            }.sheet(item:$ratioItem) { PositionRatioSheet(item:$0).deskMenu() }.sheet(item:$sizing) { RiskPlanView(item:$0).deskMenu() }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(Desk.action).padding(.horizontal,6)
         }.liquidGlassPill()
     }
 }
@@ -110,15 +110,16 @@ struct DrawingToolbarView: View {
                 env.activeDrawingTool = tool
                 dismiss()
             } label: {
-                Label(tool.rawValue,systemImage:tool.iconName).frame(maxWidth:.infinity,alignment:.leading)
+                Label(tool.rawValue,systemImage:tool.iconName).frame(maxWidth:.infinity,minHeight:Desk.target,alignment:.leading)
                     .contentShape(Rectangle())
             }.buttonStyle(.borderless)
             Button {
                 favorites = (saved ? names.filter { $0 != tool.rawValue } : names + [tool.rawValue]).joined(separator:"|")
             } label: {
                 Image(systemName:saved ? "star.fill" : "star").foregroundStyle(saved ? Color.orange : .secondary)
+                    .frame(width:Desk.target,height:Desk.target).contentShape(Rectangle())
             }.frame(minWidth:Desk.target,minHeight:Desk.target).buttonStyle(.borderless).accessibilityLabel("Favorite " + tool.rawValue)
-        }
+        }.menuRow()
     }
 
     var body: some View {
@@ -129,14 +130,14 @@ struct DrawingToolbarView: View {
                     Text("Tools").tag(0)
                     Text("Style").tag(1)
                     Text("Objects").tag(2)
-                }.pickerStyle(.segmented)
+                }.pickerStyle(.segmented).listRowBackground(Desk.menuCard)
                 if tab == 0 {
                     Section("Favorites") {
                         ForEach(favorites.split(separator:"|").compactMap { DrawingToolType(rawValue:String($0)) }) { tool in row(tool,names) }
                         Text("Star a tool for quick access. Tap each anchor or drag to place a line. For positions place entry, stop and target. Patterns and ghost feeds copy a range to a third anchor. Sector uses center, radius and end angle. Forecasts are manual scenarios. VWAP and profiles use loaded bars.").font(Desk.caption).foregroundStyle(.secondary)
-                    }
+                    }.listRowBackground(Desk.menuCard)
                     ForEach(DrawingGroup.allCases,id:\.rawValue) { group in
-                        Section(group.rawValue) { ForEach(group.tools) { tool in row(tool,names) } }
+                        Section(group.rawValue) { ForEach(group.tools) { tool in row(tool,names) } }.listRowBackground(Desk.menuCard)
                     }
                 } else if tab == 1 {
                 Section("Pen & selection") {
@@ -187,7 +188,7 @@ struct DrawingToolbarView: View {
                         }.disabled(env.drawings.first(where:{ $0.id == id })?.isLocked != false)
                     }
                     Button("Pan chart") { env.activeDrawingTool = nil; env.selectedDrawingID = nil; dismiss() }
-                }
+                }.listRowBackground(Desk.menuCard)
                 } else if symbolDrawings.isEmpty {
                     ContentUnavailableView("No drawings",systemImage:"pencil.and.ruler")
                 } else {
@@ -223,7 +224,7 @@ struct DrawingToolbarView: View {
                             let id = env.selectedSymbol.id
                             env.editDrawings { $0.removeAll { $0.symbolID == id && !$0.isLocked } }
                         }
-                    }
+                    }.listRowBackground(Desk.menuCard)
                 }
             }.deskList()
             .deskTitle("Drawings")

@@ -132,18 +132,15 @@ struct SessionBadge: View {
             }
         }
         .sheet(isPresented:$showing) {
+            NavigationStack {
             TimelineView(.periodic(from:.now,by:1)) { tick in
                 let s = MarketDay.session(symbol,tick.date,status)
                 let local = tick.date.formatted(Date.FormatStyle(date:.abbreviated,time:.standard,timeZone:s.zone))
                 let parts = Calendar.current.dateComponents(in:s.zone,from:tick.date)
                 let h = Double(parts.hour ?? 0)+Double(parts.minute ?? 0)/60
                 ScrollView {
-                    VStack(alignment:.leading,spacing:18) {
-                        HStack {
-                            Text(symbol.ticker+" · "+symbol.exchange).font(Desk.heading)
-                            Spacer()
-                            Button("Done") { showing = false }
-                        }
+                    VStack(alignment:.leading,spacing:Desk.inset) {
+
                         Text(symbol.source+" · "+symbol.quoteCurrency).font(Desk.caption)
                         Text(s.title).font(Desk.title).foregroundStyle(s.open == true ? LiquidGlassTheme.bullish:Color.primary)
                         Text(s.zone.identifier+" · "+local).font(Desk.secondary.monospacedDigit())
@@ -169,9 +166,11 @@ struct SessionBadge: View {
                             Text(String(format:"%02d",n))
                         }}.font(Desk.caption.monospacedDigit())
                         Text(symbol.sampled ? "Prices observed while the app runs. No exchange volume, historical backfill or verified market hours. Timestamps indicate provider updates." : symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(Desk.detail).foregroundStyle(.secondary)
-                    }.padding(24)
+                    }.padding(Desk.inset)
                 }
-            }.lineLimit(nil).deskSurface().deskInfoSheet()
+            }.lineLimit(nil).deskSurface().deskTitle(symbol.ticker+" · "+symbol.exchange)
+                .toolbar { Button("Done") { showing = false } }
+            }.deskMenu()
         }
     }
 }

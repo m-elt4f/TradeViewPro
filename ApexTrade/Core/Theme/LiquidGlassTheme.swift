@@ -103,6 +103,9 @@ struct LiquidGlassPillModifier: ViewModifier {
 }
 
 enum Desk {
+    static let menuCard = Color(uiColor:UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red:21/255,green:24/255,blue:27/255,alpha:1) : .secondarySystemGroupedBackground
+    })
     static let target:CGFloat = 44, row:CGFloat = 48, inset:CGFloat = 16
     static let gap:CGFloat = 8, card:CGFloat = 20, sheet:CGFloat = 26
     static let title = Font.system(.title3,design:.rounded,weight:.semibold)
@@ -122,9 +125,18 @@ extension View {
             .font(Desk.body)
             .presentationCornerRadius(Desk.sheet)
     }
+    // The native Chart tools presentation. Keep detent state local to each sheet.
+    func deskMenu() -> some View {
+        presentationDetents([.fraction(0.79),.large])
+            .presentationContentInteraction(.resizes)
+            .presentationCornerRadius(Desk.sheet)
+            .presentationDragIndicator(.visible)
+    }
+    func menuRow() -> some View {
+        listRowInsets(EdgeInsets(top:2,leading:Desk.inset,bottom:2,trailing:Desk.inset))
+    }
     func deskInfoSheet() -> some View {
-        presentationDetents([.medium,.large]).presentationCornerRadius(Desk.sheet)
-            .presentationDragIndicator(.visible).presentationBackground(.ultraThinMaterial)
+        deskMenu()
     }
 }
 

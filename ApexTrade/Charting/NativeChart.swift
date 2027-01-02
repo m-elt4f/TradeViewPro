@@ -6,9 +6,26 @@ struct Viewport: Equatable {
     var right: Date?
     var projection = false
     var cursorPrice: Double?
+    struct ScalePin:Equatable {
+        let middle,unscaledSpan,base:Double
+        let mode:String
+    }
+    var pin:ScalePin?
+    var detached:Bool { right != nil }
+    mutating func preserveScale(_ frame:ChartFrame,vertical:Double) {
+        guard offset < 0 else { pin = nil; return }
+        if pin == nil || pin?.mode != frame.scale {
+            pin = ScalePin(middle:frame.low+frame.span/2,unscaledSpan:frame.span*vertical,base:frame.base,mode:frame.scale)
+        }
+    }
 
     func position(_ data: [Candle]) -> Double {
-        guard let right, offset > 0, !data.isEmpty else { return offset }
+        guard let right, !data.isEmpty else { return offset }
+        if offset < 0 {
+            if data.last?.timestamp == right { return offset }
+            let i = ChartFrame.lowerBound(data,right.timeIntervalSince1970)
+            return offset + Double(data.count-1-min(i,data.count-1))
+        }
         let hint = data.count-1-Int(offset)
         if hint >= 0 && data[hint].timestamp == right { return offset }
         let i = ChartFrame.lowerBound(data,right.timeIntervalSince1970)
@@ -16,8 +33,10 @@ struct Viewport: Equatable {
     }
 
     mutating func pan(_ proposed: Double, data: [Candle]) {
-        offset = min(max(0,Double(data.count)-bars),max(0,proposed))
-        right = offset > 0 && !data.isEmpty ? data[data.count-1-Int(offset)].timestamp : nil
+        guard proposed.isFinite else { return }
+        offset = min(max(0,Double(data.count)-bars),max(-max(320,4*bars),proposed))
+        right = offset > 0 && !data.isEmpty ? data[data.count-1-Int(offset)].timestamp : (offset < 0 ? data.last?.timestamp:nil)
+        if offset >= 0 { pin = nil }
         cursor = nil
     }
 
@@ -31,6 +50,78 @@ struct Viewport: Equatable {
     var cursor: Date?
 }
 
+// Maps an empty slot to time only. No OHLC or indicator values enter this cache.
+final class PlanningClock {
+    let start,step:Double
+    let tf:Timeframe
+    let market:MarketSymbol
+    let group:Int
+    private let cash:Bool
+    private let calendar:Calendar
+    private let lock = NSLock()
+    private var stamps:[Double]
+    private var close = 0.0
+    init(_ date:Date,_ tf:Timeframe,_ market:MarketSymbol,_ group:Int = 1) {
+        self.market = market
+        self.tf = tf
+        self.group = max(1,group)
+        step = tf.seconds*Double(max(1,group))
+        start = date.timeIntervalSince1970
+        stamps = [date.timeIntervalSince1970]
+        let regular = ["NASDAQ","NYSE","INDEX"].contains(market.exchange) && !market.streams && !market.daily
+        cash = regular && tf.seconds <= 86400
+        var cal = Calendar(identifier:.gregorian)
+        cal.timeZone = regular && tf != .d1 ? TimeZone(identifier:"America/New_York")! : TimeZone(secondsFromGMT:0)!
+        calendar = cal
+    }
+    private func append() {
+        let previous = stamps.last!
+        var next = previous+step
+        if tf == .M1 {
+            next = calendar.date(byAdding:.month,value:group*stamps.count,to:Date(timeIntervalSince1970:start))?.timeIntervalSince1970 ?? next
+        } else if tf == .d1 {
+            var day = Date(timeIntervalSince1970:previous)
+            for _ in 0..<group {
+                repeat {
+                    day.addTimeInterval(86400)
+                    let c = calendar.dateComponents([.year,.month,.day],from:day)
+                    let key = (c.year ?? 0)*10000+(c.month ?? 0)*100+(c.day ?? 0)
+                    if !calendar.isDateInWeekend(day) && !MarketDay.holidays.contains(key) { break }
+                } while true
+            }
+            next = day.timeIntervalSince1970
+        } else if next >= close {
+            let session = MarketDay.session(market,Date(timeIntervalSince1970:previous))
+            if session.open == true,let end = session.next {
+                close = end.timeIntervalSince1970
+                if next >= close {
+                    next = MarketDay.session(market,end).next?.timeIntervalSince1970 ?? next
+                }
+            } else if let open = session.next { next = open.timeIntervalSince1970 }
+        }
+        stamps.append(max(previous+1,next))
+    }
+    func time(_ slot:Double) -> Double {
+        guard cash || tf == .M1 else { return start+slot*step }
+        lock.lock(); defer { lock.unlock() }
+        let i = Int(min(10000,max(0,floor(slot))))
+        while stamps.count <= i+1 { append() }
+        return stamps[i]+(slot-Double(i))*(stamps[i+1]-stamps[i])
+    }
+    func index(_ seconds:Double) -> Double {
+        guard cash || tf == .M1 else { return (seconds-start)/step }
+        lock.lock(); defer { lock.unlock() }
+        while stamps.last! < seconds && stamps.count < 10002 { append() }
+        if stamps.count == 1 { append() }
+        var lo = 0, hi = stamps.count-1
+        while hi-lo > 1 {
+            let m = (lo+hi)/2
+            if stamps[m] < seconds { lo = m } else { hi = m }
+        }
+        return Double(lo)+(seconds-stamps[lo])/(stamps[hi]-stamps[lo])
+    }
+}
+
 struct ChartFrame {
     let data: [Candle]
     let origin: Double
@@ -39,6 +130,7 @@ struct ChartFrame {
     let low, span, base: Double
     let scale: String
     var interval:Timeframe?
+    var timeline:PlanningClock?
     var volumeScale:Double?
     var axisPrecision:Int?
     var labels: ChartLabels?
@@ -55,14 +147,15 @@ struct ChartFrame {
         let visible = min(Double(data.count),max(1,view.bars))
         let edge = Double(data.count) - min(max(0,Double(data.count)-visible),view.position(data))
         origin = max(0,edge-visible)
-        let slice = data[Int(origin)..<min(data.count,Int(ceil(edge)))]
+        let slice = data[min(data.count,Int(origin))..<min(data.count,Int(ceil(edge)))]
         rows = slice
         width = max(1, size.width - (size.width > 240 ? 70 : 6))
         height = max(1, size.height - 22)
         bottom = max(4, height * (oscillator ? 0.74 : 1))
         dx = width * (view.projection ? 0.74 : 1) / max(1,visible)
-        var minP = slice.first?.low ?? 0, maxP = slice.first?.high ?? 1
-        slice.withUnsafeBufferPointer { buffer in
+        let reference = slice.isEmpty && view.pin == nil ? data.suffix(Int(ceil(visible))) : slice
+        var minP = reference.first?.low ?? 0, maxP = reference.first?.high ?? 1
+        reference.withUnsafeBufferPointer { buffer in
             var index = 1
             while index < buffer.count {
                 let candle = buffer[index]
@@ -72,11 +165,17 @@ struct ChartFrame {
             }
         }
         for level in levels where level.isFinite { minP = min(minP,level); maxP = max(maxP,level) }
-        let useLog = mode == "Log" && minP > 0
+        let useLog = mode == "Log" && (minP > 0 || (slice.isEmpty && view.pin?.mode == "Log"))
         scale = useLog ? "Log" : (mode == "Log" ? "Linear" : mode)
         let a = useLog ? log(minP) : minP
         let b = useLog ? log(maxP) : maxP
-        base = slice.first?.open ?? 1
+        if let pin = view.pin, pin.mode == scale,edge >= Double(data.count) {
+            base = pin.base
+            span = pin.unscaledSpan/view.vertical
+            low = pin.middle-span/2
+            return
+        }
+        base = reference.first?.open ?? 1
         let range = max(b-a, abs(a)*0.0001, 0.00000001) * 1.22 / view.vertical
         span = range
         low = (a+b-range)/2
@@ -101,6 +200,7 @@ struct ChartFrame {
     }
     func index(_ time: Double) -> Int { Self.lowerBound(data,time) }
     func coordinate(_ time: Double) -> Double {
+        if let timeline,time > timeline.start { return Double(data.count-1)+timeline.index(time) }
         guard data.count >= 2 else { return 0 }
         let b = max(1,min(data.count-1,index(time)))
         let left = data[b-1].timestamp.timeIntervalSince1970
@@ -108,18 +208,23 @@ struct ChartFrame {
         return Double(b-1)+(time-left)/seconds
     }
     func timestamp(_ coordinate: Double) -> Double {
+        if let timeline,coordinate > Double(data.count-1) { return timeline.time(coordinate-Double(data.count-1)) }
         guard data.count >= 2 else { return data.first?.timestamp.timeIntervalSince1970 ?? 0 }
         let i = min(data.count-2,max(0,Int(floor(coordinate))))
         let a = data[i].timestamp
         return a.timeIntervalSince1970 + data[i+1].timestamp.timeIntervalSince(a)*(coordinate-Double(i))
     }
     func anchor(_ p: CGPoint, magnet: Bool) -> DrawingAnchor {
-        let i = min(rows.endIndex-1,max(rows.startIndex,Int(origin + p.x/dx)))
-        let c = rows[i]
-        let amount = price(min(bottom,max(0,p.y)))
-        let snapped = [c.open,c.close,c.low,c.high].min { abs($0-amount) < abs($1-amount) }
-        return DrawingAnchor(time:magnet ? c.timestamp.timeIntervalSince1970 : timestamp(origin+p.x/dx-0.5), price:magnet ? snapped ?? amount : amount,
-                             normalizedX:p.x/width,normalizedY:p.y/bottom)
+        let coordinate = origin+p.x/dx-0.5
+        let i = Int(floor(coordinate+0.5))
+        var time = timestamp(coordinate)
+        var amount = price(min(bottom,max(0,p.y)))
+        if magnet,rows.indices.contains(i) {
+            let c = data[i]
+            time = c.timestamp.timeIntervalSince1970
+            amount = [c.open,c.close,c.low,c.high].min { abs($0-amount) < abs($1-amount) } ?? amount
+        }
+        return DrawingAnchor(time:time,price:amount,normalizedX:p.x/width,normalizedY:p.y/bottom)
     }
     func point(_ a: DrawingAnchor) -> CGPoint { CGPoint(x:(coordinate(a.time)-origin+0.5)*dx,y:y(a.price)) }
 }
@@ -138,6 +243,13 @@ extension GraphicsContext {
 
 // Keep one array snapshot alive. Swift array copy-on-write invalidates the identity on a tick.
 private final class ChartGeometry {
+    private var clock:PlanningClock?
+    func timeline(_ last:Date,_ tf:Timeframe,_ market:MarketSymbol,_ group:Int) -> PlanningClock {
+        if let clock,clock.start == last.timeIntervalSince1970,clock.tf == tf,clock.market.id == market.id,clock.group == group { return clock }
+        let next = PlanningClock(last,tf,market,group)
+        clock = next
+        return next
+    }
     private var cached:ChartFrame?
     private var viewport = Viewport()
     private var extent = CGSize.zero
@@ -178,6 +290,10 @@ struct NativeChart: View {
     var snapSource = true
     var levels:[Double] = []
     var findings: [Finding] = []
+    var paneInterval:Timeframe?
+    var paneSymbol:MarketSymbol?
+    var group = 1
+    private var planning:Bool { editable || paneInterval != nil }
     @State private var geometry = ChartGeometry()
     @State private var analysis = StudyCache()
     @State private var start: Viewport?
@@ -206,7 +322,7 @@ struct NativeChart: View {
             ZStack {
                 if positionAxis {
                     Canvas { g,_ in
-                        guard !frame.rows.isEmpty else { return }
+                        guard !frame.data.isEmpty else { return }
                         g.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
                         for item in drawings where item.isPosition {
                             g.positionWash(working?.id == item.id ? working ?? item:item,in:frame)
@@ -217,7 +333,7 @@ struct NativeChart: View {
                     .equatable()
                 Canvas { context, _ in
                 var frame = frame
-                guard !frame.rows.isEmpty else { return }
+                guard !frame.data.isEmpty else { return }
                 frame.labels = ChartLabels()
                 var pending: DrawingObject?
                 var dot: CGPoint?
@@ -292,13 +408,25 @@ struct NativeChart: View {
                         .font(.caption2).buttonStyle(.bordered).padding(4)
                 }
             }
+            .overlay(alignment:.bottomTrailing) {
+                if planning && view.detached && view.cursor == nil && !data.isEmpty {
+                    Button {
+                        view.pan(0,data:data)
+                    } label: {
+                        Image(systemName:"forward.end.fill").font(Desk.action)
+                            .padding(7).background(.background.opacity(0.9),in:Circle())
+                            .frame(width:44,height:44).contentShape(Rectangle())
+                    }.padding(.trailing,68).padding(.bottom,18)
+                        .accessibilityLabel("Jump to latest candle").accessibilityIdentifier("chart.latest")
+                }
+            }
             .onChange(of: env.activeDrawingTool) { draft = []; clearGesture() }
             .onChange(of: geo.size) { clearGesture() }
             .sensoryFeedback(.selection, trigger: view.cursor)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("chart.plot")
             .accessibilityLabel("Price chart")
-            .accessibilityValue(view.cursor != nil ? "Inspecting candle" : (frame.rows.last.map { PriceFormatter.format($0.close,precision:precision) } ?? "No data"))
+            .accessibilityValue(view.cursor != nil ? "Inspecting candle" : (frame.rows.last.map { PriceFormatter.format($0.close,precision:precision) } ?? (data.isEmpty ? "No data":"Future space")))
         }
         .clipped()
     }
@@ -308,6 +436,9 @@ struct NativeChart: View {
         if editable {
             frame.interval = snapSource ? env.timeframe:nil
             frame.axisPrecision = positionAxis ? precision:nil
+        }
+        if planning,let last = data.last,group > 0 {
+            frame.timeline = geometry.timeline(last.timestamp,paneInterval ?? env.timeframe,paneSymbol ?? env.selectedSymbol,group)
         }
         if type == .volume { frame.volumeScale = frame.rows.reduce(0.0) { max($0,$1.volume) } }
         frame.light = appearance == .light
@@ -365,7 +496,7 @@ struct NativeChart: View {
     }
 
     private func handle(_ action: ChartInput,_ f: ChartFrame) -> Bool {
-        guard !f.rows.isEmpty else { clearGesture(); return false }
+        guard !f.data.isEmpty else { clearGesture(); return false }
         let tool = editable ? env.activeDrawingTool : nil
         switch action {
         case .cancel: clearGesture()
@@ -383,8 +514,8 @@ struct NativeChart: View {
             return true
         case .inspect(let p):
             if tool == nil {
-                let i = min(f.rows.endIndex-1,max(f.rows.startIndex,Int(f.origin+p.x/f.dx)))
-                view.cursor = data[i].timestamp
+                let i = min(planning ? Int.max:data.count-1,max(0,Int(f.origin+min(p.x,f.width-0.01)/f.dx)))
+                view.cursor = Date(timeIntervalSince1970:f.timestamp(Double(i)))
                 view.cursorPrice = f.price(min(f.bottom,max(0,p.y)))
             }
         case .tap(let p):
@@ -406,11 +537,13 @@ struct NativeChart: View {
             if start == nil { start = view; touch = p }
             if var v = start {
                 v.zoom(factor,from:min(1,max(0,touch.x/(f.width*(v.projection ? 0.74:1)))),to:min(1,max(0,p.x/(f.width*(v.projection ? 0.74:1)))),data:data)
+                if !planning && v.offset < 0 { v.pan(0,data:data) }
+                v.preserveScale(f,vertical:view.vertical)
                 view = v
             }
         case .coast(let delta):
             let old = view.position(data)
-            view.pan(old+delta/f.dx,data:data)
+            scroll(old+delta/f.dx,f)
             return abs(view.offset-old) > 0.00001
         case .start(let p):
             touch = p; start = view; axis = p.x > f.width
@@ -485,16 +618,33 @@ struct NativeChart: View {
                     }
                 } else { working = item }
             } else {
-                view.pan(initial.position(data)+(p.x-touch.x)/f.dx,data:data)
+                scroll(initial.position(data)+(p.x-touch.x)/f.dx,f)
             }
         }
         return false
+    }
+
+    private func scroll(_ value:Double,_ f:ChartFrame) {
+        var next = view
+        next.pan(planning ? value:max(0,value),data:data)
+        next.preserveScale(f,vertical:view.vertical)
+        if next != view { view = next }
     }
 
     private func distance(_ p: CGPoint, _ q: CGPoint) -> Double { hypot(p.x-q.x,p.y-q.y) }
 
     private func drawCursor(_ g: inout GraphicsContext,_ f: ChartFrame) {
         if let date = view.cursor {
+            if let last = f.data.last,date > last.timestamp,let value = view.cursorPrice {
+                let x = (f.coordinate(date.timeIntervalSince1970)-f.origin+0.5)*f.dx
+                let y = f.y(value)
+                guard x >= 0,x <= f.width else { return }
+                g.line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.height),.secondary,1,dash:[3,3])
+                g.line(CGPoint(x:0,y:y),CGPoint(x:f.width,y:y),.secondary,1,dash:[3,3])
+                let stamp = date.formatted(date:.abbreviated,time:.standard)
+                f.labels?.add(stamp+" · "+PriceFormatter.format(value,precision:precision),CGPoint(x:x,y:y),.cyan,3)
+                return
+            }
             let i = f.index(date.timeIntervalSince1970)
             if f.rows.indices.contains(i) {
                 let c = f.rows[i], x = f.x(i), y = f.y(view.cursorPrice ?? c.close)
@@ -534,7 +684,7 @@ struct PriceLayer: View, Equatable {
         let x = a.f, y = b.f
         return x.origin == y.origin && x.dx == y.dx && x.bottom == y.bottom &&
             x.width == y.width && x.height == y.height && x.low == y.low && x.span == y.span &&
-            x.scale == y.scale && x.axisPrecision == y.axisPrecision && x.light == y.light && a.up == b.up && a.down == b.down && a.type == b.type &&
+            x.timeline === y.timeline && x.scale == y.scale && x.axisPrecision == y.axisPrecision && x.light == y.light && a.up == b.up && a.down == b.down && a.type == b.type &&
             a.precision == b.precision && sameBuffer(x.data,y.data) &&
             sameBuffer(a.outputs,b.outputs) && sameBuffer(a.findings,b.findings)
     }
@@ -572,7 +722,7 @@ struct PriceLayer: View, Equatable {
     }
 
     func render(_ g: inout GraphicsContext, _ f: ChartFrame,lensX:CGFloat? = nil,half:CGFloat = 0) {
-        guard let first = f.rows.first, let last = f.rows.last else { return }
+        guard !f.data.isEmpty else { return }
         let green = Color(hex:up), red = Color(hex:down)
         let grid = Color.secondary.opacity(0.16)
         if lensX == nil && f.axisPrecision == nil { ChartLabels.gridNotes(g,f,precision:precision,occupied:[]) }
@@ -581,6 +731,23 @@ struct PriceLayer: View, Equatable {
             let y = max(8,min(f.bottom-8,f.bottom * Double(i)/Double(divisions)))
             g.line(CGPoint(x:0,y:y), CGPoint(x:f.width,y:y), grid)
         }
+        let future = f.x(f.data.count) < f.width
+        if future && lensX == nil {
+            let left = max(0,Int(ceil(f.origin-0.5)))
+            let right = max(left,Int(floor(f.origin+f.width/f.dx-0.5)))
+            let segments = max(1,Int(f.width/74))
+            for j in 0...segments {
+                let i = left+(right-left)*j/segments
+                let x = f.x(i)
+                g.line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.height),grid)
+                if j == 0 || (j == segments && f.width > 294) {
+                    let date = Date(timeIntervalSince1970:f.timestamp(Double(i)))
+                    let stamp = date.formatted(date:.abbreviated,time:f.timeline?.tf == .s1 ? .standard:.shortened)
+                    g.note(stamp,x:j == 0 ? 4:f.width,y:f.height+11,anchor:j == 0 ? .leading:.trailing)
+                }
+            }
+        }
+        guard let first = f.rows.first,let last = f.rows.last else { return }
         let maxVolume = f.volumeScale ?? f.rows.reduce(0.0) { max($0,$1.volume) }
         var plot = g
         plot.clip(to:Path(CGRect(x:0,y:0,width:f.width,height:f.bottom)))
@@ -649,13 +816,14 @@ struct PriceLayer: View, Equatable {
             let layer = out.isOverlay ? plot : g
             for level in out.horizontalLevels {
                 let y = f.y(level.price)
-                layer.line(CGPoint(x:0,y:y),CGPoint(x:f.width,y:y),Color(hex:level.colorHex),1,dash:[4,4])
+                layer.line(CGPoint(x:0,y:y),CGPoint(x:min(f.width,f.x(f.rows.endIndex)-f.dx/2),y:y),Color(hex:level.colorHex),1,dash:[4,4])
 
             }
             let peak = out.volumeBins.reduce(0.0) { max($0,$1.totalVolume) }
             for bin in out.volumeBins where peak > 0 {
                 let y = f.y(bin.priceLevel)
-                layer.line(CGPoint(x:f.width,y:y),CGPoint(x:f.width*(1-0.3*bin.totalVolume/peak),y:y),.indigo.opacity(0.45),5)
+                let edge = min(f.width,f.x(f.rows.endIndex)-f.dx/2)
+                layer.line(CGPoint(x:edge,y:y),CGPoint(x:edge*(1-0.3*bin.totalVolume/peak),y:y),.indigo.opacity(0.45),5)
             }
             // Bound both ends without scanning the entire viewport twice.
             let lower = first.timestamp.timeIntervalSince1970
@@ -705,7 +873,7 @@ struct PriceLayer: View, Equatable {
             let limit = max(4,Int(f.width/6.5))
             g.note(names.count > limit ? String(names.prefix(limit-1))+"…":names,x:6,y:f.bottom+7,color:.primary)
         }
-        guard lensX == nil else { return }
+        guard lensX == nil,!future else { return }
         g.note(first.timestamp.formatted(date:.abbreviated,time:.shortened),x:4,y:f.height+11)
         if f.width > 294 { g.note(last.timestamp.formatted(date:.abbreviated,time:.shortened),x:f.width,y:f.height+11,anchor:.trailing) }
     }

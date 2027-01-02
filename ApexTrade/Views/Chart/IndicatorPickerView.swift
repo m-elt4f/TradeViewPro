@@ -23,7 +23,7 @@ struct IndicatorPickerView: View {
                     new.overlay = true
                     editor = new
                 } label: { Label("Custom Indicator",systemImage:"chevron.left.forwardslash.chevron.right") }
-                .accessibilityIdentifier("indicator.custom")
+                .accessibilityIdentifier("indicator.custom").listRowBackground(Desk.menuCard)
                 if !env.activeIndicators.isEmpty {
                     Section("Active Indicators") {
                         ForEach(env.activeIndicators) { indicator in
@@ -39,14 +39,14 @@ struct IndicatorPickerView: View {
                                     env.recomputeIndicators()
                                 }
                             ))
-                            }
+                            }.menuRow()
                         }
                         .onMove { env.activeIndicators.move(fromOffsets:$0,toOffset:$1); env.recomputeIndicators() }
                         .onDelete { offsets in
                             env.activeIndicators.remove(atOffsets: offsets)
                             env.recomputeIndicators()
                         }
-                    }
+                    }.listRowBackground(Desk.menuCard)
                 }
 
                 if !env.indicatorTemplates.isEmpty {
@@ -66,7 +66,7 @@ struct IndicatorPickerView: View {
                                 }
                             }
                         }
-                    }
+                    }.listRowBackground(Desk.menuCard)
                 }
 
                 Section("Add indicator") {
@@ -91,7 +91,7 @@ struct IndicatorPickerView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                }
+                }.listRowBackground(Desk.menuCard)
             }.deskList()
             .searchable(text: $searchText, prompt: "Search indicators…")
             .deskTitle("Indicators")
@@ -123,7 +123,7 @@ private struct ActiveIndicatorRow: View {
     @Binding var config: IndicatorConfig
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Toggle(config.displayLabel, isOn: $config.isEnabled)
                     .font(Desk.action)
@@ -160,7 +160,7 @@ private struct ActiveIndicatorRow: View {
                 }
             }
         }
-        .padding(.vertical, 8).accessibilityElement(children:.contain)
+        .padding(.vertical, 4).accessibilityElement(children:.contain)
     }
 }
 
@@ -175,7 +175,7 @@ struct ParameterControl: View {
             value = min(range.upperBound,max(range.lowerBound,next.rounded()/100))
         } label: {
             Image(systemName:up ? "plus":"minus").font(Desk.action)
-                .frame(width:46,height:46).contentShape(Rectangle())
+                .frame(width:Desk.target,height:Desk.target).contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .disabled(up ? value >= range.upperBound:value <= range.lowerBound)
@@ -186,16 +186,16 @@ struct ParameterControl: View {
         ViewThatFits(in:.horizontal) {
             HStack { title.fixedSize(); Spacer(); controls.fixedSize() }
             VStack(alignment:.leading,spacing:6) { title; controls }
-        }.padding(.vertical,3).accessibilityElement(children:.contain)
+        }.accessibilityElement(children:.contain)
     }
     private var title:some View { Text(name).font(Desk.action) }
     private var controls:some View {
         HStack(spacing:0) {
             adjust(false)
             Text(value.formatted(.number.precision(.fractionLength(0...2))))
-                 .font(Desk.body.monospacedDigit().weight(.semibold)).frame(minWidth:58)
+                 .font(Desk.body.monospacedDigit().weight(.semibold)).frame(minWidth:54)
                 .accessibilityIdentifier("param."+name+".value")
             adjust(true)
-        }.background(Color.primary.opacity(0.06),in:Capsule())
+        }.background { Capsule().fill(Color.primary.opacity(0.07)).padding(.vertical,5) }
     }
 }

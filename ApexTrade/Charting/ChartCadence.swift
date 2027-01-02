@@ -8,6 +8,7 @@ struct ChartCadence: UIViewRepresentable {
     final class Probe: UIView {
         var link: CADisplayLink?
         var previous = 0.0, reported = 0.0, longest = 0.0
+        var histogram = [Int](repeating:0,count:501)
         var count = 0, gaps = 0
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -25,10 +26,19 @@ struct ChartCadence: UIViewRepresentable {
             guard previous > 0 else { return }
             count += 1
             let gap = now - previous
+            histogram[min(500,max(0,Int((gap*1000).rounded())))] += 1
             if gap > 0.050 { gaps += 1 }
             longest = max(longest,gap)
             if now - reported > 0.5 {
-                accessibilityValue = "\(count) intervals, \(gaps) over 50 ms, \(Int(longest*1000)) ms longest"
+                func quantile(_ percent:Int) -> Int {
+                    var sum = 0
+                    for (ms,n) in histogram.enumerated() {
+                        sum += n
+                        if sum*100 >= count*percent { return ms }
+                    }
+                    return 500
+                }
+                accessibilityValue = "\(count) intervals, \(gaps) over 50 ms, \(Int(longest*1000)) ms longest, median \(quantile(50)) ms, p95 \(quantile(95)) ms, p99 \(quantile(99)) ms"
                 reported = now
             }
         }

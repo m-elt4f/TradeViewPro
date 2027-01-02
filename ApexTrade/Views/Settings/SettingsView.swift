@@ -23,7 +23,7 @@ struct SettingsView: View {
                     Text("Liquid Light").tag("light")
                 }
                 .pickerStyle(.segmented)
-            }
+            }.listRowBackground(Desk.menuCard)
 
             Section("API Keys (Stored in iOS Keychain)") {
                 SecureField("Twelve Data API Key (Stocks/FX/ETFs)", text: $twelveDataKey)
@@ -40,7 +40,7 @@ struct SettingsView: View {
                 Text("Coinbase and Kraken public crypto feeds need no keys. Use only permitted free data. Other coverage varies by entitlement.")
                      .font(Desk.caption)
                     .foregroundStyle(.secondary)
-            }
+            }.listRowBackground(Desk.menuCard)
 
             LibraryTransfer()
             Section("Local Storage & Cache") {
@@ -59,13 +59,13 @@ struct SettingsView: View {
                         Task { await env.persistPaperState() }
                     }
                 }
-            }
+            }.listRowBackground(Desk.menuCard)
 
             Section("About Trade World") {
-                LabeledContent("Version", value: "1.0 Beta 11")
+                LabeledContent("Version", value: "1.0 Beta 12")
                 LabeledContent("Privacy", value: "Local storage • Optional online translation")
                 LabeledContent("Real-money execution", value: "Disabled (Paper Only)")
-            }
+            }.listRowBackground(Desk.menuCard)
         }.deskList()
         .deskTitle("Settings")
         .task {

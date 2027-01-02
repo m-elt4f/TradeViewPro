@@ -97,16 +97,16 @@ struct ChartScreenView: View {
                 let frame = ChartFrame(data,viewport.value,CGSize(width:400,height:600),scale,oscillator:false)
                 FlowView(visible:Array(frame.rows))
             }
-            .sheet(isPresented:$showOptions,onDismiss:openPractice) { options }
+            .sheet(isPresented:$showOptions,onDismiss:openPractice) { options.deskMenu() }
             .onChange(of:env.selectedSymbol.id + env.timeframe.rawValue) { reset() }
-            .sheet(isPresented: $showIndicators) { IndicatorPickerView() }
-            .sheet(isPresented: $showDrawingTools) { DrawingToolbarView() }
-            .sheet(isPresented: $showSymbolPicker) { symbolSearchSheet }
+            .sheet(isPresented: $showIndicators) { IndicatorPickerView().deskMenu() }
+            .sheet(isPresented: $showDrawingTools) { DrawingToolbarView().deskMenu() }
+            .sheet(isPresented: $showSymbolPicker) { symbolSearchSheet.deskMenu() }
             .sheet(isPresented: $showAnalysisSheet) {
-                technicalSummarySheet.onAppear { env.showingSignals = true; env.recomputeIndicators() }
+                technicalSummarySheet.deskMenu().onAppear { env.showingSignals = true; env.recomputeIndicators() }
                     .onDisappear { env.showingSignals = false }
             }
-            .sheet(isPresented:$smart) { SmartAnalysis(levels:$levels) }
+            .sheet(isPresented:$smart) { SmartAnalysis(levels:$levels).deskMenu() }
             .alert("Save Chart Layout", isPresented: $showSaveLayoutAlert) {
                 TextField("Layout name", text: $layoutNameInput)
                 Button("Save") {
@@ -208,7 +208,7 @@ struct ChartScreenView: View {
             }
             .deskTitle("Timeframe")
             .toolbar { Button("Done") { intervals = false } }
-        }.deskSurface().presentationDetents([.height(344),.large]).presentationDragIndicator(.visible)
+        }.deskSurface().deskMenu()
     }
 
     private func badge(at date: Date) -> String {
@@ -252,7 +252,7 @@ struct ChartScreenView: View {
         let rows = ChartTransformations.display(source,type:kind,box:box)
         let studies = ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
         return NativeChart(data:rows,outputs:studies,type:kind,precision:env.selectedSymbol.pricePrecision,
-                           view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,snapSource:multiple == 1 && ticks == 0 && !env.selectedSymbol.sampled && !env.selectedSymbol.daily,levels:levels,findings:showPatterns && ticks == 0 && multiple == 1 ? env.findings : [])
+                           view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,snapSource:multiple == 1 && ticks == 0 && !env.selectedSymbol.sampled && !env.selectedSymbol.daily,levels:levels,findings:showPatterns && ticks == 0 && multiple == 1 ? env.findings : [],group:ticks == 0 ? multiple:0)
             .overlay {
                 if env.selectedSymbol.sampled && !rows.isEmpty {
                       Text("Gold API · Sampled while open · No volume or backfill").font(Desk.caption).padding(4).background(.thinMaterial,in:Capsule()).frame(maxHeight:.infinity,alignment:.top).allowsHitTesting(false)
@@ -285,7 +285,7 @@ struct ChartScreenView: View {
                     Picker("Falling",selection:$down) {
                         ForEach(["#F43F5E","#F59E0B","#C084FC","#818CF8"],id:\.self) { Text($0).foregroundStyle(Color(hex:$0)) }
                     }
-                }
+                }.listRowBackground(Desk.menuCard)
                 Section("History") {
                     if env.selectedSymbol.provider == .coinbase && env.timeframe != .s1 {
                         Button(env.loadingHistory ? "Cancel download" : "Load up to 40,000 bars") { env.toggleHistory() }
@@ -295,7 +295,7 @@ struct ChartScreenView: View {
                     if let message = env.lastErrorMessage { Text(message).font(Desk.caption) }
                     Button("Replay practice") { queuedPractice = snapshot(); showOptions = false }.disabled(!canPractice)
                     Text("Choose a starting point before trading. The independent practice ledger ends when you leave. Live alerts and demo orders continue in the background.").font(Desk.caption)
-                }
+                }.listRowBackground(Desk.menuCard)
                 Section("Export source candles") {
                     Button("Prepare CSV") { prepareExport(json:false) }
                     Button("Prepare JSON") { prepareExport(json:true) }
@@ -372,7 +372,7 @@ struct ChartScreenView: View {
                     Button("Drawing favorites",systemImage:"star") { choose { env.layoutMode = .single; quick = true } }
                     Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false); more = false }.disabled(env.undoStack.isEmpty)
                     Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true); more = false }.disabled(env.redoStack.isEmpty)
-                }
+                }.listRowBackground(Desk.menuCard)
                 Section("Display") {
                     NavigationLink {
                         List(ChartType.allCases) { type in
@@ -394,16 +394,16 @@ struct ChartScreenView: View {
                         }.deskList().deskTitle("Layout")
                     } label: { Label("Layout",systemImage:"rectangle.split.2x2") }
                     Button("Fullscreen",systemImage:"arrow.up.left.and.arrow.down.right") { choose { isFullscreen = true } }
-                }
+                }.listRowBackground(Desk.menuCard)
                 Section("Analysis") {
                     Button("Smart analysis",systemImage:"waveform.path.ecg") { choose { smart = true } }
                     Button("Spread…",systemImage:"chart.line.uptrend.xyaxis") { choose { spread = true } }
                     Button("Flow",systemImage:"chart.bar.xaxis") { choose { showFlow = true } }
                     Button("Signals",systemImage:"gauge.with.needle") { choose { showAnalysisSheet = true } }
-                }
+                }.listRowBackground(Desk.menuCard)
             }.deskList().deskTitle("Chart tools")
              .toolbar { Button("Done") { more = false } }
-        }.presentationDetents([.fraction(0.79),.large]).presentationDragIndicator(.visible)
+        }.deskMenu()
     }
 
     private var symbolSearchSheet: some View {
@@ -430,7 +430,7 @@ struct ChartScreenView: View {
                     DisclosureGroup("Reading the indicators") {
                         Text("RSI compares smoothed gains and losses on a 0–100 scale. MACD measures separation between two exponential averages. ATR measures recent ranges including gaps, without implying direction. A moving average lags turning points. The ratings below summarize rules on the latest sample, including the open bar.").font(Desk.body)
                     }
-                }
+                }.listRowBackground(Desk.menuCard)
                 if let summary = env.technicalSummary {
                     Section("Composite Rating (\(summary.timeframe.rawValue))") {
                         HStack {
@@ -451,7 +451,7 @@ struct ChartScreenView: View {
                             Spacer()
                             Text(summary.oscillatorRating.rawValue).bold()
                         }
-                    }
+                    }.listRowBackground(Desk.menuCard)
                     Section("Indicator Breakdown") {
                         ForEach(summary.signals) { sig in
                             HStack {
@@ -469,7 +469,7 @@ struct ChartScreenView: View {
                                     .foregroundStyle(signalColor(sig.action))
                             }
                         }
-                    }
+                    }.listRowBackground(Desk.menuCard)
                 } else {
                     ContentUnavailableView(
                         "Insufficient Candles",

@@ -30,7 +30,7 @@ struct RiskPlanView:View {
                             TextField("1",text:$percent).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                         }
                         if futures { Stepper("Leverage \(Int(leverage))×",value:$leverage,in:1...20) }
-                    }
+                    }.listRowBackground(Desk.menuCard)
                     Section("Example · capped by cash and margin") {
                         if !env.paperReady || !["USD","USDT"].contains(env.selectedSymbol.quoteCurrency) || env.selectedSymbol.daily {
                             Text("Needs a loaded demo balance and a USD or USDT price per unit.")
@@ -44,7 +44,7 @@ struct RiskPlanView:View {
                             LabeledContent("Fees at stop",value:PriceFormatter.currency(result.fees))
                             Text("Drawing prices, independent of live quotes. Includes both fill fees. Excludes gaps, slippage and funding. Assumes one unit per contract.").font(Desk.detail)
                         } else { Text("Check balance and risk (0–100%). Reduce leverage if liquidation precedes the stop.") }
-                    }
+                    }.listRowBackground(Desk.menuCard)
                 } else { Text("Use positive prices. Place the stop below entry for long or above for short. Put the target on the opposite side.") }
             }.deskList().deskTitle("Demo risk")
                 .toolbar { Button("Done") { dismiss() } }

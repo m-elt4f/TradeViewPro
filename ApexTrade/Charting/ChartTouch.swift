@@ -88,20 +88,25 @@ struct ChartTouch: UIViewRepresentable {
             case .ended:
                 _ = send?(.finish(p))
                 velocity = g.velocity(in:self).x
-                guard canCoast, abs(velocity) > 100 else { return }
+                guard canCoast, !UIAccessibility.isReduceMotionEnabled,abs(velocity) > 100 else { return }
                 previous = CACurrentMediaTime()
                 let timer = CADisplayLink(target:self,selector:#selector(step(_:)))
-                timer.preferredFrameRateRange = CAFrameRateRange(minimum:30,maximum:120,preferred:120)
+                let info = ProcessInfo.processInfo
+                let conserve = info.isLowPowerModeEnabled || info.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+                let peak = Float(min(conserve ? 60:120,window?.windowScene?.screen.maximumFramesPerSecond ?? 60))
+                timer.preferredFrameRateRange = CAFrameRateRange(minimum:min(30,peak),maximum:peak,preferred:peak)
                 link = timer
                 timer.add(to:.main,forMode:.common)
             default: _ = send?(.cancel)
             }
         }
         @objc private func step(_ timer: CADisplayLink) {
+            guard window?.windowScene?.activationState == .foregroundActive, !UIAccessibility.isReduceMotionEnabled else { stop(); return }
             let dt = min(0.05,max(0,timer.targetTimestamp-previous))
             previous = timer.targetTimestamp
-            let delta = velocity * dt
-            velocity *= exp(-5.5*dt)
+            let decay = exp(-5.5*dt)
+            let delta = velocity * (1-decay)/5.5
+            velocity *= decay
             if abs(velocity) < 8 || send?(.coast(delta)) != true { stop() }
         }
         func stop() { link?.invalidate(); link = nil }
