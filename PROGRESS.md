@@ -2,7 +2,7 @@
 
 ## Beta 11
 
-Restored minimum position span and separated zone fills from foreground marks. Versioned Full Candle preference. Baseline from run 53306513741. Verification pending.
+Restored minimum position span and separated zone fills from foreground marks. Versioned Full Candle preference. Baseline from run 53306513741. Run 53335539379 completed with one UI retry on the lock toggle. Inspected dark and light wick fixtures and selected and resting positions. Isolated the native switch touch target and added a state wait. Added a second binary search for the end of visible indicator series. Awaiting clean regression evidence.
 
 ## Beta 10
 

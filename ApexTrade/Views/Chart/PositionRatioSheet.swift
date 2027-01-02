@@ -53,13 +53,19 @@ struct PositionRatioSheet:View {
                                 let parts = pair.components(separatedBy:":")
                                 risk = parts[0]; reward = parts[1]; changed = true
                             } label: {
-                                Text(pair).monospacedDigit().frame(maxWidth:.infinity,minHeight:44)
+                                Text(pair).monospacedDigit().frame(maxWidth:.infinity,minHeight:Desk.target)
                                     .background(risk+":"+reward == pair ? LiquidGlassTheme.actionInk.opacity(0.19):Color.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
                             }.buttonStyle(.borderless).accessibilityIdentifier("ratio."+pair)
                         }
                     }
                     HStack { field("Risk",$risk); Text(":").padding(.top,18); field("Reward",$reward) }
-                    Toggle("Lock ratio while dragging",isOn:$lock).accessibilityIdentifier("ratio.lock")
+                    HStack {
+                        Text("Lock ratio while dragging").fixedSize(horizontal:false,vertical:true)
+                        Spacer()
+                        Toggle("Lock ratio while dragging",isOn:$lock)
+                            .labelsHidden().fixedSize().frame(minHeight:Desk.target)
+                            .accessibilityIdentifier("ratio.lock")
+                    }
                 } footer: {
                     Text("Drag either level to move the opposite level when locked. Entry only changes if you move it or the whole drawing.")
                 }

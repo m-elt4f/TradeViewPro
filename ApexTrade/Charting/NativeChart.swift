@@ -657,16 +657,25 @@ struct PriceLayer: View, Equatable {
                 let y = f.y(bin.priceLevel)
                 layer.line(CGPoint(x:f.width,y:y),CGPoint(x:f.width*(1-0.3*bin.totalVolume/peak),y:y),.indigo.opacity(0.45),5)
             }
+            // Bound both ends without scanning the entire viewport twice.
+            let lower = first.timestamp.timeIntervalSince1970
+            let upper = last.timestamp.timeIntervalSince1970
             var visible: [ArraySlice<IndicatorSeriesPoint>] = []
-            for name in out.series.keys.sorted() {
+            visible.reserveCapacity(out.series.count)
+            for name in out.series.keys.sorted() where name != "BUY" && name != "SELL" {
                 guard let points = out.series[name] else { continue }
                 var a = 0, b = points.count
                 while a < b {
                     let m = (a+b)/2
-                    if points[m].time < first.timestamp.timeIntervalSince1970 { a = m+1 } else { b = m }
+                    if points[m].time < lower { a = m+1 } else { b = m }
                 }
-                if name == "BUY" || name == "SELL" { continue }
-                visible.append(points[a...].prefix { $0.time <= last.timestamp.timeIntervalSince1970 })
+                let start = a
+                b = points.count
+                while a < b {
+                    let m = (a+b)/2
+                    if points[m].time <= upper { a = m+1 } else { b = m }
+                }
+                visible.append(points[start..<a])
             }
             var minV = Double.infinity, maxV = -Double.infinity
             if !out.isOverlay {

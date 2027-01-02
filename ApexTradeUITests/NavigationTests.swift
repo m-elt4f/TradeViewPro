@@ -319,10 +319,12 @@ final class NavigationTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         tools.tap()
         XCTAssertTrue(app.navigationBars["Tools"].waitForExistence(timeout:8))
+        let titleHeight = app.navigationBars["Tools"].frame.height
         capture("Tools")
         XCTAssertFalse(app.descendants(matching:.any)["chart.assistant"].firstMatch.exists)
         app.descendants(matching:.any)["Settings & API Keys"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:10))
+        XCTAssertEqual(app.navigationBars["Settings"].frame.height,titleHeight,accuracy:2)
         capture("Settings")
         XCTAssertFalse(app.buttons["Replay welcome"].exists)
         app.tabBars.buttons["Charts"].tap()
@@ -392,6 +394,7 @@ final class NavigationTests: XCTestCase {
         capture("Intervals")
         app.buttons["Done"].firstMatch.tap()
         app.openMore()
+        capture("More")
         let replay = app.buttons["Replay practice"].firstMatch
         XCTAssertTrue(replay.waitForExistence(timeout:10))
         if !replay.isEnabled { throw XCTSkip("History unavailable") }
@@ -426,8 +429,11 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(preset.waitForExistence(timeout:8))
         preset.tap()
         let lock = app.switches["ratio.lock"].firstMatch
-        lock.coordinate(withNormalizedOffset:CGVector(dx:0.93,dy:0.5)).tap()
-        XCTAssertEqual(lock.value as? String,"1")
+        XCTAssertTrue(lock.waitForExistence(timeout:8))
+        XCTAssertEqual(lock.value as? String,"0")
+        lock.tap()
+        let enabled = XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == '1'"),object:lock)
+        XCTAssertEqual(XCTWaiter.wait(for:[enabled],timeout:5),.completed)
         capture("Ratio")
         let apply = app.buttons["ratio.apply"].firstMatch
         XCTAssertTrue(apply.isEnabled)
