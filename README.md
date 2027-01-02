@@ -1,6 +1,6 @@
 # Trade World
 
-Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 5 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
+Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 6 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
 
 - [Build and signing](docs/INSTALLATION.md)
 - [Provider coverage and sample boundaries](docs/API_KEYS_AND_LICENSING.md)
@@ -8,11 +8,11 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
-## Beta 5 · invite service live
+## Trade World 1.0 Beta 6
 
-[Unsigned Beta 5 IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.5/TradeWorld-v1.0-Beta5.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.5/SHA256SUMS.txt) · [51 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53213482575)
+[Unsigned Beta 6 IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.6/TradeWorld-v1.0-Beta6.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.6/SHA256SUMS.txt) · [57 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53239955635)
 
-The welcome waits for Continue. The [access service](docs/ACCESS.md) is deployed. Activation requires a valid invitation and an internet connection. Production activation and session validation have been verified over HTTPS. Trade World AI runs bilingual chart analysis on device. Tap the globe on Charts to analyze the current market, enter a symbol or read labels from Photos. Drag the globe to either edge. Tap a range to show its measurements and tap empty space to hide them.
+New users tap Continue and activate online. Returning users see a neutral screen while the existing [access service](docs/ACCESS.md) verifies their session. Charts remembers the last market and interval. Drag the AI button anywhere within Charts or tap it for bilingual analysis, follow-ups and local screenshot recognition. See [release verification and device limitations](PROGRESS.md).
 
 ## Verified Beta 4
 
@@ -27,8 +27,8 @@ Beta 4 adds the layered welcome, chart news, exchange status, a US economic cale
 ## First session
 
 1. Open Charts. The initial instrument is Coinbase BTC-USD. Tap its name to change the venue or pair. Long press it to add the pair to Favorites.
-2. Drag to scroll, pinch to zoom, drag the right axis to change price scale, hold to inspect OHLC, time and price, then tap to dismiss. Double tap resets the viewport. Swipe the bottom toolbar horizontally for more tools.
-3. Chart controls group intervals, load history, replay bars and export source OHLCV. Tap Draw, pick a tool and tap each anchor. For positions, use entry, stop, then target. Tap an object on the chart to edit its handles or drag the object to move it. Star frequently used tools in Draw for quick access in portrait.
+2. Drag to scroll, pinch to zoom, drag the right axis to change price scale, hold to inspect OHLC, time and price, then tap to dismiss. Double tap resets the viewport. Tap the interval for the timeframe grid or More for grouped tools.
+3. Chart controls load history, replay bars and export source OHLCV. Tap Draw, pick a tool and tap each anchor. For positions, use entry, stop, then target. Tap an object on the chart to edit its handles or drag the object to move it. Star frequently used tools in Draw for quick access in portrait.
 4. Signals explains pattern criteria. Flow shows candle estimates separately from observed trades and depth. Markets → Screener runs a scan. Tools → Strategy lab tests a long/cash rule against the loaded market. Trade uses virtual funds only.
 5. Tools → Settings exports or imports a private library. Keep shared JSON private. Optional provider keys remain on the device.
 

@@ -1,8 +1,20 @@
 # Trade World development log
 
-## Resume here · Beta 6 development
+## Resume here · Beta 6 published
 
-Restored the existing remote history at 1168fc3 after finding the original folder absent. No changes to Worker, pinned public key, signed origin, Keychain service or bundle ID. Restore state stays neutral until validation, retaining the parked application environment. Introduced permanent onboarding state from builds 4/5, removed skip and settings replay. Store interval and market before fetching candles. The supplied square JPEG SHA-256 8e23a2c4f85ada1992d969b2aaef0b0e164250d70f3b1b2ab69f2f2fa0a9bbf2 is the sole source of the opaque 1024 universal app icon. Compact single-row Charts, contextual drawing controls, chart-wide free drag, English/Dari conversational follow-ups and bounded local thumbnails added. Updated unit and UI coverage. First simulator run 53236748314 compiled, passed all 49 unit tests, uncovered unreliable hit testing in native popup menus. Switched More to a grouped sheet and timeframe selection to a sheet grid. Verified signed production discovery, unchanged backend and denial of empty sessions. Next inspect new simulator results, check IPA and publish.
+[Release](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.6) at 5587e62fbf4623c1cca48a328dd03005660ed41c. [Final CI](https://github.com/m-elt4f/TradeViewPro/actions/runs/53239955635) passed 49 unit/integration and 8 UI tests on iPhone 17 Pro Max simulator without retries or skips. Reviewed portrait and landscape captures and compiled icon. Tests include 5m tab/resume and 15m cold relaunch, all 13 interval round trips, local invite integration and session restoration. Production discovery signature verified and empty session denied with HTTP 401. No production invite used for these tests.
+
+Public IPA downloaded to Windows Downloads. All 9 archive entries passed length and CRC checks. Unsigned arm64 iOS device build 6, com.apextrade.personal.app, 2,903,527 bytes. Actions artifact, public download, release digest and checksum agree on SHA-256 c38f238083a01ec6f584d7ac3afedb3ec6c9cb1609572e6ac3d67a0b25984189.
+
+### Simulator measurements and remaining checks
+
+Viewport calculation benchmark averaged 0.005 s. Three Markets swipe pairs measured 2.478 s scrolling/deceleration and 6.330 s wall time versus Beta 5 at 2.511 s and 6.073 s respectively. Results are mixed. XCTest logs measured a median of 3.724 s from More to accessible sheet across five samples, 9.003 s for the pinch, pan and held crosshair sequence and 2.106 s from chat submission to accessible result. These include automation waits and simulator overhead. They cannot establish touch latency, frame rate or a general speedup.
+
+Next device checks after signing with the previous identity and entitlements include an in-place upgrade with existing data and Keychain, Photos OCR accuracy, live frame pacing, energy and thermal behavior. No physical-device performance claim.
+
+### Implementation history
+
+Restored the existing remote history at 1168fc3 after finding the original folder absent. No changes to Worker, pinned public key, signed origin, Keychain service or bundle ID. Restore state stays neutral until validation, retaining the parked application environment. Introduced permanent onboarding state from builds 4/5, removed skip and settings replay. Store interval and market before fetching candles. The supplied square JPEG SHA-256 8e23a2c4f85ada1992d969b2aaef0b0e164250d70f3b1b2ab69f2f2fa0a9bbf2 is the sole source of the opaque 1024 universal app icon. Compact single-row Charts, contextual drawing controls, chart-wide free drag, English/Dari conversational follow-ups and bounded local thumbnails added. Updated unit and UI coverage. First simulator run 53236748314 compiled, passed all 49 unit tests, uncovered unreliable hit testing in native popup menus. Switched More to a grouped sheet and timeframe selection to a sheet grid. Verified signed production discovery, unchanged backend and denial of empty sessions.
 
 ## Previous · Beta 5 published and production activation verified
 
