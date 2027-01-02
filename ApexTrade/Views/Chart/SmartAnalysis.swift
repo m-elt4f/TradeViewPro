@@ -89,72 +89,92 @@ struct SmartAnalysis:View {
             } else { ProgressView() }
         }
     }
+    private var context:String {
+        let venue = symbol.exchange == symbol.source ? symbol.source : symbol.exchange+" · "+symbol.source
+        return symbol.ticker+" · "+venue
+    }
+    private var header:some View {
+        Section {
+            Picker("Analysis",selection:$compare) {
+                Text("Current").tag(false)
+                Text("Compare").tag(true)
+            }.pickerStyle(.segmented)
+            Text(context).font(.subheadline.bold())
+            if let updated { Text("Snapshot \(updated.formatted(date:.omitted,time:.standard))").font(.caption) }
+            if !levels.isEmpty { Button("Clear highlights") { pin([]) } }
+        }
+    }
+    private var labels:some View {
+        let values:[HorizontalLevel] = env.indicatorOutputs.flatMap { $0.horizontalLevels }
+        let visible = env.drawings.filter { $0.symbolID == symbol.id && $0.hidden != true }
+        return DisclosureGroup("Chart labels") {
+            ForEach(env.findings) { finding in
+                Button("\(finding.title) · \(Study.price(finding.price))") { pin([finding.price]) }
+            }
+            ForEach(values.indices,id:\.self) { i in
+                let level = values[i]
+                Button("\(level.label) · \(Study.price(level.price))") { pin([level.price]) }
+            }
+            ForEach(visible) { item in
+                Button(item.type == .textAnnotation ? item.text:item.type.rawValue) {
+                    env.selectDrawing(item)
+                    dismiss()
+                }
+            }
+        }
+    }
+    @ViewBuilder private var detail:some View {
+        if compare {
+            let compared:[ChartReading] = periods.compactMap { readings[$0] }
+            Text(IntervalDesk.agreement(compared)).font(.headline)
+            ForEach(0..<periods.count,id:\.self) { i in interval(i) }
+        } else if let row = current {
+            Section(row.stamp) {
+                if !row.levels.isEmpty {
+                    levelsRow(row)
+                    Button("Highlight both levels") { pin(row.levels) }
+                }
+                Text(row.text).font(.callout).lineSpacing(3).textSelection(.enabled)
+            }
+            labels
+        } else { ProgressView("Checking closed candles") }
+    }
+    private var selection:String { "\(symbol.id)-\(tf.rawValue)-\(env.isLoadingChart)" }
+    private var comparison:String { "\(symbol.id)-\(periods.map(\.rawValue).joined())-\(compare)" }
+    private func refresh() async {
+        current = nil
+        guard !env.isLoadingChart else { return }
+        let rows = Array(env.candles.suffix(301))
+        let market = symbol
+        let period = tf
+        let fresh = env.dataFreshness
+        let study = await Task.detached {
+            ChartResearch.reading(symbol:market,tf:period,rows:rows,english:true)
+        }.value
+        guard !Task.isCancelled else { return }
+        var result = study
+        result.stamp = fresh == .realTime ? "Exchange candles":fresh.badgeText
+        current = result
+        updated = Date()
+    }
+    private func compareIntervals() async {
+        readings = [:]
+        guard compare else { return }
+        for period in periods {
+            let value = await IntervalDesk.shared.read(symbol,period)
+            guard !Task.isCancelled else { return }
+            readings[period] = value
+        }
+    }
     var body:some View {
         NavigationStack {
             List {
-                Section {
-                    Picker("Analysis",selection:$compare) {
-                        Text("Current").tag(false)
-                        Text("Compare").tag(true)
-                    }.pickerStyle(.segmented)
-                    Text(symbol.ticker+" · "+symbol.exchange+" · "+symbol.source).font(.subheadline.bold())
-                    if let updated { Text("Snapshot "+updated.formatted(date:.omitted,time:.standard)).font(.caption) }
-                    if !levels.isEmpty { Button("Clear highlights") { pin([]) } }
-                }
-                if compare {
-                    Text(IntervalDesk.agreement(periods.compactMap { readings[$0] })).font(.headline)
-                    ForEach(periods.indices,id:\.self) { i in interval(i) }
-                } else if let current {
-                    Section(current.stamp) {
-                        if !current.levels.isEmpty {
-                            levelsRow(current)
-                            Button("Highlight both levels") { pin(current.levels) }
-                        }
-                        Text(current.text).font(.callout).lineSpacing(3).textSelection(.enabled)
-                    }
-                    DisclosureGroup("Chart labels") {
-                        ForEach(env.findings) { finding in
-                            Button(finding.title+" · "+Study.price(finding.price)) { pin([finding.price]) }
-                        }
-                        let values = env.indicatorOutputs.flatMap { $0.horizontalLevels }
-                        ForEach(values.indices,id:\.self) { i in
-                            if values.indices.contains(i) {
-                                Button(values[i].label+" · "+Study.price(values[i].price)) { pin([values[i].price]) }
-                            }
-                        }
-                        ForEach(env.drawings.filter { $0.symbolID == symbol.id && $0.hidden != true }) { item in
-                            Button(item.type == .textAnnotation ? item.text:item.type.rawValue) {
-                                env.selectDrawing(item)
-                                dismiss()
-                            }
-                        }
-                    }
-                } else { ProgressView("Checking closed candles") }
+                header
+                detail
             }.deskList().navigationTitle("Smart analysis").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Done") { dismiss() } }
-                .task(id:symbol.id+tf.rawValue+String(env.isLoadingChart)) {
-                    current = nil
-                    guard !env.isLoadingChart else { return }
-                    let rows = Array(env.candles.suffix(301)),market = symbol,period = tf
-                    let fresh = env.dataFreshness
-                    let study = await Task.detached {
-                        ChartResearch.reading(symbol:market,tf:period,rows:rows,english:true)
-                    }.value
-                    guard !Task.isCancelled else { return }
-                    var result = study
-                    result.stamp = fresh == .realTime ? "Exchange candles":fresh.badgeText
-                    current = result
-                    updated = Date()
-                }
-                .task(id:symbol.id+periods.map(\.rawValue).joined()+String(compare)) {
-                    readings = [:]
-                    guard compare else { return }
-                    for period in periods {
-                        let value = await IntervalDesk.shared.read(symbol,period)
-                        guard !Task.isCancelled else { return }
-                        readings[period] = value
-                    }
-                }
+                .task(id:selection) { await refresh() }
+                .task(id:comparison) { await compareIntervals() }
         }
     }
 }

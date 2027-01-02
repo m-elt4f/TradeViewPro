@@ -2,6 +2,8 @@
 
 ## Beta 9
 
+Run 53268199113 stopped during compilation in SmartAnalysis. Split SwiftUI expressions and async loaders. No tests or archive from that run.
+
 Added seven focused core tests and a combined UI journey for analysis, comparison, replay, ledger and dense position editing. Improved light-mode contrast, adaptive quote typography and chart label access. Local Node access test passed. Awaiting GitHub Actions and screenshot review.
 
 Added current and strict-venue interval analysis, temporary highlights, bilingual explanations, follow-ups, isolated historical practice and incremental same-bar EMA. The full Signals engine now runs when its panel is open. Build version 9. Next validate with focused tests and screenshot review.
