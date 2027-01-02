@@ -22,7 +22,7 @@ struct DemoHeader: View {
     private var newOrder: some View {
         Button(action:order) {
             HStack(spacing:6) { Image(systemName:"plus"); Text("New Order") }.font(.subheadline.bold())
-                .padding(.horizontal,14).frame(height:46).liquidGlassPill(isActive:true)
+                .padding(.horizontal,14).frame(minHeight:46).liquidGlassPill(isActive:true)
         }.buttonStyle(.plain).accessibilityLabel("New Order").accessibilityIdentifier("demo.order")
     }
     private func metric(_ label:String,_ value:String,_ pnl:Double? = nil) -> some View {
@@ -70,7 +70,7 @@ struct DemoEmpty: View {
     var body: some View {
         VStack(spacing:10) {
             Image(systemName:["chart.bar.xaxis","tray","clock.arrow.circlepath"][page])
-                .font(.title).foregroundStyle(LiquidGlassTheme.accent)
+                .font(.title).foregroundStyle(LiquidGlassTheme.actionInk)
             Text([spot ? "No Holdings":"No Open Positions","No Pending Orders","No History"][page]).font(.headline)
             Text([spot ? "Select a USD or USDT pair in Charts and place a demo buy.":"Place a demo order to track margin, stops and P&L.","Resting limit orders will appear here.",spot ? "Completed spot orders will appear here.":"Closed positions will appear here."][page])
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)

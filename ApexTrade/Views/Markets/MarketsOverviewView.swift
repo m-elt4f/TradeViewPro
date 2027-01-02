@@ -24,7 +24,7 @@ struct MarketsOverviewView: View {
                                 selectedSection = sec
                             } label: {
                                 Text(sec.rawValue)
-                                    .font(.caption.weight(.semibold))
+                                    .font(.subheadline.weight(.medium))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
                                     .filterPill(selectedSection == sec)
@@ -60,7 +60,7 @@ struct MarketsOverviewView: View {
                     }
                 }
             }
-        }.scrollContentBackground(.hidden).fontDesign(.rounded)
+        }.scrollContentBackground(.hidden).fontDesign(.rounded).listSectionSpacing(18)
     }
 
     private var heatmapGrid: some View {

@@ -136,6 +136,36 @@ extension GraphicsContext {
     }
 }
 
+// Keep one array snapshot alive. Swift array copy-on-write invalidates the identity on a tick.
+private final class ChartGeometry {
+    private var cached:ChartFrame?
+    private var viewport = Viewport()
+    private var extent = CGSize.zero
+    private var mode = ""
+    private var oscillator = false
+    private var pins:[Double] = []
+    func frame(_ data:[Candle],_ view:Viewport,_ size:CGSize,_ scale:String,oscillator:Bool,levels:[Double]) -> ChartFrame {
+        var v = view
+        v.cursor = nil
+        v.cursorPrice = nil
+        if let existing = cached,v == viewport,extent == size,mode == scale,self.oscillator == oscillator,
+           levels == pins,existing.data.count == data.count {
+            let same = existing.data.withUnsafeBufferPointer { stored in
+                data.withUnsafeBufferPointer { current in current.baseAddress == stored.baseAddress }
+            }
+            if same { return existing }
+        }
+        let result = ChartFrame(data,v,size,scale,oscillator:oscillator,levels:levels)
+        cached = result
+        viewport = v
+        extent = size
+        mode = scale
+        self.oscillator = oscillator
+        pins = levels
+        return result
+    }
+}
+
 struct NativeChart: View {
     @Environment(AppEnvironment.self) var env
     @Environment(\.colorScheme) private var appearance
@@ -148,6 +178,7 @@ struct NativeChart: View {
     var snapSource = true
     var levels:[Double] = []
     var findings: [Finding] = []
+    @State private var geometry = ChartGeometry()
     @State private var analysis = StudyCache()
     @State private var start: Viewport?
     @State private var moving: Int?
@@ -264,7 +295,7 @@ struct NativeChart: View {
     }
 
     private func chartFrame(_ size: CGSize,positionAxis:Bool) -> ChartFrame {
-        var frame = ChartFrame(data,view,size,scale,oscillator:outputs.contains { !$0.isOverlay },levels:levels)
+        var frame = geometry.frame(data,view,size,scale,oscillator:outputs.contains { !$0.isOverlay },levels:levels)
         if editable {
             frame.interval = snapSource ? env.timeframe:nil
             frame.axisPrecision = positionAxis ? precision:nil
@@ -295,6 +326,8 @@ struct NativeChart: View {
 
     private func hit(_ p: CGPoint,_ f: ChartFrame) -> DrawingObject? {
         guard editable else { return nil }
+        if let selected = env.selectedDrawingID,let current = env.drawings.first(where:{ $0.id == selected }),
+           current.symbolID == env.selectedSymbol.id,current.hidden != true,current.hit(p,frame:f) { return current }
         return env.drawings.reversed().first {
             $0.symbolID == env.selectedSymbol.id && $0.hidden != true && $0.hit(p,frame:f)
         }
@@ -409,7 +442,13 @@ struct NativeChart: View {
                 if hypot(p.x-touch.x,p.y-touch.y) < 0.5 { working = nil; return false }
                 item.releaseCandle(in:f)
                 if let moving {
-                    let next = f.anchor(p,magnet:magnet)
+                    let base = f.point(item.anchors[moving])
+                    let position = CGPoint(x:base.x+p.x-touch.x,y:base.y+p.y-touch.y)
+                    var next = f.anchor(position,magnet:magnet)
+                    if item.isPosition && !magnet {
+                        let unit = pow(10.0,Double(precision))
+                        next.price = (next.price*unit).rounded()/unit
+                    }
                     guard item.setHandle(moving,to:next,tick:pow(10.0,-Double(precision))) else {
                         if end,let valid = working {
                             env.editDrawings { items in

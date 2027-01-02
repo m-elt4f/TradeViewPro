@@ -29,7 +29,7 @@ struct IndicatorPickerView: View {
                         ForEach(env.activeIndicators) { indicator in
                             VStack(alignment:.leading) {
                             if indicator.script != nil {
-                                Button("Edit "+indicator.displayLabel) { editor = indicator }.buttonStyle(.borderless)
+                                Button("Edit "+indicator.displayLabel) { editor = indicator }.buttonStyle(.borderless).frame(minHeight:44).foregroundStyle(LiquidGlassTheme.actionInk)
                             }
                             ActiveIndicatorRow(config: Binding(
                                 get: { env.activeIndicators.first { $0.id == indicator.id } ?? indicator },

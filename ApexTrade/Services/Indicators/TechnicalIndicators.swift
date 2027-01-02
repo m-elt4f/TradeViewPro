@@ -16,6 +16,17 @@ enum TechnicalIndicators {
         return IndicatorOutput(config:config,series:["main":line])
     }
 
+    static func reviseRSI(_ config:IndicatorConfig,rows:[Candle],prior:IndicatorOutput) -> IndicatorOutput? {
+        guard config.type == .rsi,prior.configID == config.id,let current = rows.last,
+              let seed = prior.closedRSI,seed.period == max(2,Int(config.parameters["period"] ?? 14)),
+              rows.count >= 2,rows[rows.count-2].close == seed.close,
+              var line = prior.series["main"],line.last?.time == current.timestamp.timeIntervalSince1970 else { return nil }
+        line[line.count-1] = IndicatorSeriesPoint(time:current.timestamp.timeIntervalSince1970,value:seed.revising(current.close))
+        var result = IndicatorOutput(config:config,series:["main":line])
+        result.closedRSI = seed
+        return result
+    }
+
     static func compute(config: IndicatorConfig, candles: [Candle]) -> IndicatorOutput {
         if config.type == .custom,config.script != nil {
             return (try? ChartScript.run(config,on:candles).output) ?? IndicatorOutput(config:config)
@@ -107,8 +118,11 @@ enum TechnicalIndicators {
 
         case .rsi:
             let period = max(2, Int(p["period"] ?? 14))
-            let values = rsi(closes, period: period)
-            return IndicatorOutput(config: config, series: ["main": zipSeries(times, values)])
+            var seed:RSICloseState?
+            let values = rsi(closes, period:period) { seed = $0 }
+            var output = IndicatorOutput(config:config,series:["main":zipSeries(times,values)])
+            output.closedRSI = seed
+            return output
 
         case .macd:
             let fast = max(1, Int(p["fast"] ?? 12))
@@ -193,17 +207,23 @@ enum TechnicalIndicators {
         guard period > 0, values.count >= period else {
             return Array(repeating: nil, count: values.count)
         }
-        var out = Array<Double?>(repeating: nil, count: values.count)
         let k = 2.0 / Double(period + 1)
-        let initial = values.prefix(period).reduce(0, +) / Double(period)
-        out[period - 1] = initial
-        var prev = initial
-        for i in period..<values.count {
-            let current = (values[i] - prev) * k + prev
-            out[i] = current
-            prev = current
+        return values.withUnsafeBufferPointer { source in
+            var out = Array<Double?>(repeating:nil,count:source.count)
+            var previous = 0.0
+            var i = 0
+            while i < period { previous += source[i]; i += 1 }
+            previous /= Double(period)
+            out.withUnsafeMutableBufferPointer { result in
+                result[period-1] = previous
+                while i < source.count {
+                    previous = (source[i]-previous)*k+previous
+                    result[i] = previous
+                    i += 1
+                }
+            }
+            return out
         }
-        return out
     }
 
     // MARK: - 3. WMA
@@ -242,7 +262,7 @@ enum TechnicalIndicators {
     }
 
     // MARK: - 5. RSI (Wilder's Smoothing)
-    static func rsi(_ values: [Double], period: Int = 14) -> [Double?] {
+    static func rsi(_ values: [Double], period: Int = 14, closed:(RSICloseState)->Void = { _ in }) -> [Double?] {
         guard values.count > period else {
             return Array(repeating: nil, count: values.count)
         }
@@ -258,6 +278,9 @@ enum TechnicalIndicators {
         out[period] = avgLoss == 0 ? 100.0 : 100.0 - (100.0 / (1.0 + avgGain / avgLoss))
 
         for i in (period + 1)..<values.count {
+            if i == values.count-1 {
+                closed(RSICloseState(period:period,gain:avgGain,loss:avgLoss,close:values[i-1]))
+            }
             let delta = values[i] - values[i - 1]
             let gain = max(delta, 0)
             let loss = max(-delta, 0)

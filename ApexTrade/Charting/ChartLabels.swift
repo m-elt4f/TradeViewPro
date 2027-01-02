@@ -20,18 +20,19 @@ final class ChartLabels {
     static func slots(_ badges:[Badge],height:CGFloat) -> [(Badge,CGFloat)] {
         guard height >= 30 else { return [] }
         var result = [(Badge,CGFloat)]()
-        for selected in [true,false] {
-            for b in badges where b.selected == selected && b.y >= 0 && b.y <= height {
-                let ideal = min(height-14,max(14,b.y))
-                if !selected && result.contains(where:{ abs($0.1-ideal) < 29 }) { continue }
-                for offset in [0,-1,1,-2,2] {
-                    let y = ideal+CGFloat(offset*29)
-                    if y >= 14 && y <= height-14 && !result.contains(where:{ abs($0.1-y) < 28.99 }) {
-                        result.append((b,y))
-                        break
-                    }
-                }
-            }
+        let capacity = Int((height-28)/29)+1
+        let selected = badges.filter { $0.selected && $0.y >= 0 && $0.y <= height }
+            .prefix(capacity).sorted { $0.y < $1.y }
+        var next:CGFloat = 14
+        for (i,b) in selected.enumerated() {
+            let limit = height-14-CGFloat(selected.count-1-i)*29
+            let y = min(limit,max(next,b.y))
+            result.append((b,y))
+            next = y+29
+        }
+        for b in badges where !b.selected && b.y >= 0 && b.y <= height {
+            let y = min(height-14,max(14,b.y))
+            if !result.contains(where:{ abs($0.1-y) < 29 }) { result.append((b,y)) }
         }
         return result
     }

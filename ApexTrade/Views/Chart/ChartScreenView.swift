@@ -37,11 +37,11 @@ struct ChartScreenView: View {
             VStack(spacing: 2) {
                 if env.layoutMode == .single && (quick || env.selectedDrawingID != nil || env.activeDrawingTool != nil) {
                     HStack(spacing:2) {
-                        Button { showDrawingTools = true } label: { Image(systemName:"pencil.and.ruler").frame(width:38,height:44) }.accessibilityLabel("Drawing tools")
+                        Button { showDrawingTools = true } label: { Image(systemName:"pencil.and.ruler").frame(width:44,height:44) }.accessibilityLabel("Drawing tools")
                         QuickDrawingBar { showDrawingTools = true }
                         Button {
                             env.selectedDrawingID = nil; env.activeDrawingTool = nil; quick = false
-                        } label: { Image(systemName:"xmark").frame(width:38,height:44) }.accessibilityLabel("Close drawing controls")
+                        } label: { Image(systemName:"xmark").frame(width:44,height:44) }.accessibilityLabel("Close drawing controls")
                     }.frame(height:44)
                 } else {
                     headerCard
@@ -139,6 +139,11 @@ struct ChartScreenView: View {
                 }.frame(minWidth:66,idealWidth:90,minHeight:44,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("chart.symbol")
             .contextMenu {
+                Button("Jump to latest candle",systemImage:"forward.end") {
+                    var next = viewport.value
+                    next.pan(0,data:env.candles)
+                    viewport.value = next
+                }
                 Button("Add to Favorites") {
                     let id = env.selectedSymbol.id
                     if let i = env.watchlists.firstIndex(where:{ $0.name == "Favorites" }) {
@@ -203,7 +208,7 @@ struct ChartScreenView: View {
             }
             .navigationTitle("Timeframe").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { intervals = false } }
-        }.presentationDetents([.height(344),.large]).presentationDragIndicator(.visible)
+        }.deskSurface().presentationDetents([.height(344),.large]).presentationDragIndicator(.visible)
     }
 
     private func badge(at date: Date) -> String {

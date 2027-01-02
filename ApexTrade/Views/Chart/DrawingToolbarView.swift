@@ -36,7 +36,10 @@ struct QuickDrawingBar: View {
                 if let id = env.selectedDrawingID, let item = env.drawings.first(where:{ $0.id == id }) {
                     if [.longPosition,.shortPosition].contains(item.type) {
                         Button { ratioItem = item } label: {
-                            Text(item.lockedRewardPerRisk == nil ? "R:R":"R:R 🔒").font(.subheadline.weight(.semibold))
+                            HStack(spacing:2) {
+                                Text("R:R").font(.subheadline.weight(.semibold))
+                                if item.lockedRewardPerRisk != nil { Image(systemName:"lock.fill").font(.caption2) }
+                            }.foregroundStyle(LiquidGlassTheme.actionInk)
                         }.accessibilityLabel("Risk and reward ratio").accessibilityIdentifier("drawing.ratio")
                             .disabled(item.isLocked)
                         Button("Demo risk",systemImage:"percent") { sizing = item }.accessibilityIdentifier("drawing.risk")
@@ -114,7 +117,7 @@ struct DrawingToolbarView: View {
                 favorites = (saved ? names.filter { $0 != tool.rawValue } : names + [tool.rawValue]).joined(separator:"|")
             } label: {
                 Image(systemName:saved ? "star.fill" : "star").foregroundStyle(saved ? Color.orange : .secondary)
-            }.buttonStyle(.borderless).accessibilityLabel("Favorite " + tool.rawValue)
+            }.frame(minWidth:44,minHeight:44).buttonStyle(.borderless).accessibilityLabel("Favorite " + tool.rawValue)
         }
     }
 

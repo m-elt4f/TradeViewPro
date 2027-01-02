@@ -40,7 +40,7 @@ struct ToolsHubView: View {
                         Label("Settings & API Keys", systemImage: "gearshape.fill")
                     }
                 }
-            }.deskList().symbolRenderingMode(.hierarchical)
+            }.deskList().symbolRenderingMode(.hierarchical).imageScale(.medium).tint(LiquidGlassTheme.actionInk)
             .navigationTitle("Tools")
         }
     }

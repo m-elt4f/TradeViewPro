@@ -4,6 +4,7 @@ import SwiftUI
 enum LiquidGlassTheme {
     // MARK: - Brand & Semantic Colors
     static let accent = Color(hex: "#5ED9F2")
+    static let actionInk = Color(uiColor:UIColor { $0.userInterfaceStyle == .light ? UIColor(red:0,green:0.38,blue:0.48,alpha:1):UIColor(red:0.37,green:0.85,blue:0.95,alpha:1) })
     static let accentSecondary = Color(hex: "#818CF8")
     static let bullish = Color(uiColor:UIColor { $0.userInterfaceStyle == .light ? UIColor(red:0.0,green:0.43,blue:0.28,alpha:1):UIColor(red:0.22,green:0.86,blue:0.67,alpha:1) })
     static let bearish = Color(uiColor:UIColor { $0.userInterfaceStyle == .light ? UIColor(red:0.76,green:0.09,blue:0.2,alpha:1):UIColor(red:1,green:0.39,blue:0.47,alpha:1) })
@@ -115,6 +116,7 @@ extension View {
     func deskList() -> some View {
         self.scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight,52)
+            .scrollDismissesKeyboard(.interactively)
             .listSectionSpacing(18)
             .fontDesign(.rounded)
             .deskSurface()
@@ -131,7 +133,7 @@ extension View {
     func filterPill(_ selected:Bool = false) -> some View {
         self.foregroundStyle(selected ? Color.black:Color.primary)
             .background(selected ? LiquidGlassTheme.accent:Color.primary.opacity(0.08),in:Capsule())
-            .frame(minHeight:44).contentShape(Rectangle())
+            .frame(minHeight:44).contentShape(Capsule())
             .accessibilityAddTraits(selected ? .isSelected:[])
     }
 
@@ -152,6 +154,11 @@ extension View {
 
 extension Color {
     init(hex: String) {
+        // The chart palette is predominantly #RRGGBB. Avoid a Scanner for each stroke.
+        if hex.utf8.count == 7,hex.first == "#",let rgb = UInt32(hex.dropFirst(),radix:16) {
+            self.init(.sRGB,red:Double(rgb >> 16)/255,green:Double((rgb >> 8)&255)/255,blue:Double(rgb&255)/255,opacity:1)
+            return
+        }
         let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var int: UInt64 = 0
         Scanner(string: cleaned).scanHexInt64(&int)

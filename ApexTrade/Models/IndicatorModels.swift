@@ -170,7 +170,19 @@ struct IndicatorSeriesPoint: Codable, Sendable {
     let value: Double
 }
 
+struct RSICloseState:Codable,Sendable {
+    let period:Int
+    let gain,loss,close:Double
+    func revising(_ value:Double) -> Double {
+        let delta = value-close
+        let g = (gain*Double(period-1)+max(delta,0))/Double(period)
+        let l = (loss*Double(period-1)+max(-delta,0))/Double(period)
+        return l == 0 ? 100:100-100/(1+g/l)
+    }
+}
+
 struct IndicatorOutput: Codable, Sendable {
+    var closedRSI:RSICloseState?
     let configID: UUID
     let type: IndicatorType
     let label: String

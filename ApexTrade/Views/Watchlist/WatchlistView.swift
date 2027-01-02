@@ -23,7 +23,7 @@ struct WatchlistView: View {
                                 env.activeWatchlistIndex = idx
                             } label: {
                                 Text(env.watchlists[idx].name)
-                                    .font(.caption.weight(.semibold))
+                                    .font(.subheadline.weight(.medium))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
                                     .filterPill(env.activeWatchlistIndex == idx)
@@ -33,8 +33,9 @@ struct WatchlistView: View {
                         Button { showNewWatchlist = true } label: {
                             Image(systemName: "plus")
                                 .font(.caption.weight(.bold))
-                                .padding(8)
-                                .liquidGlassPill()
+                                .frame(width:44,height:44)
+                                .background(Color.primary.opacity(0.06),in:Circle())
+                                .accessibilityLabel("New watchlist")
                         }
                         .buttonStyle(.plain)
                     }

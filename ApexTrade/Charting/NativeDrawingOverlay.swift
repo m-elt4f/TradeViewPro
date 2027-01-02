@@ -10,6 +10,10 @@ extension DrawingObject {
         guard let a = points.first, points.count >= type.requiredAnchorCount else { return false }
         let b = points.count > 1 ? points[1] : a
         let c = points.count > 2 ? points[2] : b
+        if candleInterval != nil {
+            return CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(b.x-a.x),height:abs(b.y-a.y))
+                .insetBy(dx:-9,dy:-9).contains(p)
+        }
         func near(_ x: CGPoint,_ y: CGPoint, ray: Bool = false, extended: Bool = false) -> Bool {
             let dx = y.x-x.x, dy = y.y-x.y
             var t = ((p.x-x.x)*dx+(p.y-x.y)*dy)/max(0.001,dx*dx+dy*dy)
@@ -90,7 +94,7 @@ extension GraphicsContext {
         let b = points.count >= 2 ? points[1] : a
         let c = points.count >= 3 ? points[2] : b
         let ink = Color(hex:object.colorHex)
-        let color = (f.light ? ink.mixOnPaper:ink).opacity(object.opacity)
+        let color = (f.light ? ink.mixOnPaper:ink).opacity(object.isPosition ? max(0.55,object.opacity):object.opacity)
         let w = max(1,object.lineWidth)
         let dash = object.inkStyle?.dash ?? []
         func line(_ p: CGPoint,_ q: CGPoint,_ tint: Color,_ width: CGFloat) {

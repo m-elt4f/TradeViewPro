@@ -387,7 +387,7 @@ final class AppEnvironment {
                 tape.append(contentsOf:prints)
                 if tape.count > 2000 { tape.removeFirst(tape.count-2000) }
                 apply(prints,to:&candles,timeframe:timeframe)
-                dataFreshness = .realTime
+                if dataFreshness != .realTime { dataFreshness = .realTime }
                 if now >= nextAnalysis {
                     recomputeIndicators(tick:true)
                     nextAnalysis = now.addingTimeInterval(candles.count > 5000 ? 5 : 1)
@@ -541,6 +541,7 @@ final class AppEnvironment {
             let worker = Task.detached(priority: .userInitiated) {
                 let outputs = configs.compactMap { config -> IndicatorOutput? in
                     guard !Task.isCancelled else { return nil }
+                    if config.type == .rsi,let old = previous.first(where:{ $0.configID == config.id }),let updated = TechnicalIndicators.reviseRSI(config,rows:series,prior:old) { return updated }
                     if config.type == .ema,let old = previous.first(where:{ $0.configID == config.id }),let updated = TechnicalIndicators.reviseEMA(config,rows:series,prior:old) { return updated }
                     return TechnicalIndicators.compute(config: config, candles: series)
                 }

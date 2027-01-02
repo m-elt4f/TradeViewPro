@@ -167,10 +167,21 @@ final class NavigationTests: XCTestCase {
         capture("Composer")
         app.buttons["research.send"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == '15m'")).firstMatch.waitForExistence(timeout:15))
-        let followup = app.staticTexts.matching(NSPredicate(format:"identifier == 'research.result' AND label CONTAINS 'Baymax · Let' OR label CONTAINS 'Image or market data unavailable' OR label CONTAINS 'Chart commands only'")).firstMatch
+        let followup = app.staticTexts.matching(NSPredicate(format:"identifier == 'research.result' AND (label CONTAINS '15m' OR label CONTAINS 'Image or market data unavailable' OR label CONTAINS 'Chart commands only')")).firstMatch
         XCTAssertTrue(followup.waitForExistence(timeout:30))
         capture("Followup")
-        app.buttons["research.language"].firstMatch.tap()
+        let volume = app.buttons["Volume"].firstMatch
+        XCTAssertTrue(volume.waitForExistence(timeout:10))
+        volume.tap()
+        let toggle = app.buttons["research.language"].firstMatch
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:toggle)],timeout:30),.completed)
+        capture("VolumeEN")
+        toggle.tap()
+        let why = app.buttons["چرا؟"].firstMatch
+        XCTAssertTrue(why.waitForExistence(timeout:10))
+        why.tap()
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:toggle)],timeout:30),.completed)
+        capture("WhyFA")
     }
 
     @MainActor func testAccessWelcomeAndSession() throws {
@@ -408,12 +419,61 @@ final class NavigationTests: XCTestCase {
         }
         let risk = app.buttons["drawing.risk"].firstMatch
         XCTAssertTrue(risk.waitForExistence(timeout:10))
+        let ratio = app.buttons["drawing.ratio"].firstMatch
+        XCTAssertTrue(ratio.waitForExistence(timeout:8))
+        ratio.tap()
+        let preset = app.buttons["ratio.1:2"].firstMatch
+        XCTAssertTrue(preset.waitForExistence(timeout:8))
+        preset.tap()
+        app.switches["ratio.lock"].firstMatch.tap()
+        capture("Ratio")
+        let apply = app.buttons["ratio.apply"].firstMatch
+        XCTAssertTrue(apply.isEnabled)
+        apply.tap()
+        XCTAssertTrue(ratio.waitForExistence(timeout:8))
+        capture("Position")
         app.buttons["Duplicate"].firstMatch.tap()
         capture("Dense")
         risk.tap()
         XCTAssertTrue(app.navigationBars["Demo risk"].waitForExistence(timeout:10))
         capture("Sizing")
         app.buttons["Done"].firstMatch.tap()
+    }
+
+    @MainActor func testLightShortAndRotate() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["-drawing.favorites","Short Position|Date and Price Range"]
+        app.launchAuthorized()
+        app.tabBars.buttons["Tools"].tap()
+        app.descendants(matching:.any)["Settings & API Keys"].firstMatch.tap()
+        let light = app.buttons["Liquid Light"].firstMatch
+        XCTAssertTrue(light.waitForExistence(timeout:10))
+        light.tap()
+        app.tabBars.buttons["Charts"].tap()
+        _ = app.staticTexts["LIVE"].waitForExistence(timeout:10)
+        app.more("Drawing favorites")
+        let short = app.buttons["quick.Short Position"].firstMatch
+        XCTAssertTrue(short.waitForExistence(timeout:10))
+        short.tap()
+        let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
+        for p in [CGVector(dx:0.20,dy:0.32),CGVector(dx:0.55,dy:0.18),CGVector(dx:0.55,dy:0.59)] {
+            plot.coordinate(withNormalizedOffset:p).tap()
+        }
+        XCTAssertTrue(app.buttons["drawing.ratio"].firstMatch.waitForExistence(timeout:10))
+        capture("ShortLight")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(plot.waitForExistence(timeout:8))
+        capture("ShortWide")
+        XCUIDevice.shared.orientation = .portrait
+        app.buttons["Close drawing controls"].firstMatch.tap()
+        app.tabBars.buttons["Tools"].tap()
+        if !app.buttons["Liquid Dark"].firstMatch.waitForExistence(timeout:3) {
+            app.descendants(matching:.any)["Settings & API Keys"].firstMatch.tap()
+        }
+        app.buttons["Liquid Dark"].firstMatch.tap()
     }
 
     @MainActor private func capture(_ name: String) {

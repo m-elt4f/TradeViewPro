@@ -2,6 +2,8 @@
 
 ## Beta 10
 
+Added structured bilingual responses and direct topics, selected controls and contrast updates, adaptive axis slots, a single-frame cache, same-bar RSI updates and tests. Access Node suite passed locally. Beta 9 baseline run 53300240331 and first build 10 simulator pass pending.
+
 Implemented Body and Full Candle modes using real interval anchors and chart-space handle projection. Added shared TP/SL geometry, axis collision slots and a per-drawing ratio editor with optional lock. Pending unit/UI checks, responses and benchmark comparison.
 
 Baseline uses released code, 96 anchors, four EMA overlays and 20 viewport steps. Running the full existing workflow with one additional benchmark.

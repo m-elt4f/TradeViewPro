@@ -137,25 +137,41 @@ struct ChartMessage: Identifiable {
         let raw = text.trimmingCharacters(in:.whitespacesAndNewlines)
         if let prior = previous {
             if let interval = Timeframe(rawValue:raw) { return ChartRequest(symbol:prior.symbol,interval:interval) }
-            if ["again","refresh","update","دوباره","تازهکن","why","چرا","trend","روند","حمایت","مقاومت","support","resistance","levels","volume","حجم","rsi","bullish","bearish","صعودی","نزولی"].contains(ChartRequest.key(raw)) { return prior }
+            if ["again","refresh","update","دوباره","تازهکن"].contains(ChartRequest.key(raw)) { return prior }
         }
+        if ChartTopic.parse(raw) != nil { return previous ?? ChartRequest(symbol:symbol,interval:tf) }
         return ChartRequest.command(raw,selected:symbol,tf:tf)
     }
 }
 
-private struct MessageBubble: View {
+struct MessageBubble: View {
     let item: ChartMessage
+    private var styled:AttributedString {
+        var content = AttributedString(item.text)
+        guard !item.user else { return content }
+        for heading in ["Uptrend","Downtrend","Mixed trend","Support and resistance","Momentum and volume","Scenarios","Conclusion","روند:","حمایت و مقاومت:","شتاب و حجم:","سناریوها:","نتیجه:"] {
+            if let range = content.range(of:heading) {
+                content[range].inlinePresentationIntent = .stronglyEmphasized
+                content[range].foregroundColor = LiquidGlassTheme.accent
+            }
+        }
+        return content
+    }
     var body: some View {
         VStack(alignment:item.rtl ? .trailing:.leading,spacing:8) {
             if let picture = item.thumbnail {
                 Image(decorative:picture,scale:1).resizable().scaledToFit()
                     .frame(maxWidth:170,maxHeight:150).clipShape(RoundedRectangle(cornerRadius:12))
             }
-            Text(item.text).font(.callout).lineSpacing(4).textSelection(.enabled)
+            Text(styled).font(item.rtl ? .body:.callout).lineSpacing(item.rtl ? 6:4).textSelection(.enabled)
+                .multilineTextAlignment(.leading).fixedSize(horizontal:false,vertical:true)
+                .contextMenu {
+                    Button(item.rtl ? "کاپی متن":"Copy message",systemImage:"doc.on.doc") { UIPasteboard.general.string = item.text }
+                }
                 .environment(\.layoutDirection,item.rtl ? .rightToLeft:.leftToRight)
                 .accessibilityIdentifier(item.user ? "research.user":"research.result")
         }
-        .padding(14)
+        .padding(.vertical,13).padding(.horizontal,16)
         .background(item.user ? Color(hex:"#104A61"):Color(hex:"#17191D"),in:UnevenRoundedRectangle(topLeadingRadius:21,bottomLeadingRadius:item.user ? 21:6,bottomTrailingRadius:item.user ? 6:21,topTrailingRadius:21))
         .padding(item.user ? .leading:.trailing,26)
         .frame(maxWidth:.infinity,alignment:item.user ? .trailing:.leading)
@@ -189,6 +205,7 @@ private struct ResearchPanel: View {
         let selected = env.selectedSymbol,tf = env.timeframe,language = english
         let bars = Array(env.candles.suffix(301)),outputs = env.indicatorOutputs
         let loading = env.isLoadingChart, freshness = env.dataFreshness
+        let feedActive = env.connected.contains(selected.provider) && (env.livePriceTick.map { abs($0.time.timeIntervalSinceNow) <= 60 } ?? false)
         work = Task {
             defer { if !Task.isCancelled { work = nil } }
             do {
@@ -221,26 +238,21 @@ private struct ResearchPanel: View {
                 if current && (bars.count >= 56 || replay != nil) {
                     data = Array(bars.prefix(replay ?? bars.count).suffix(301)); actual = selected; source = freshness
                 } else {
-                    let history = try await MarketDataManager.shared.fetchCandles(symbol:req.symbol,timeframe:req.interval)
+                    let history = try await MarketDataManager.shared.fetchCandles(symbol:req.symbol,timeframe:req.interval,fallback:false)
                     data = history.candles; actual = history.symbol; source = history.freshness
                 }
                 try Task.checkCancellation()
                 let active = current && replay == nil && actual.id == selected.id ? outputs:[]
+                let topic = image == nil ? ChartTopic.parse(text):nil
                 let analysis = Task.detached(priority:.userInitiated) {
-                    ChartResearch.report(symbol:actual,tf:req.interval,rows:data,outputs:active,english:language)
+                    ChartResearch.report(symbol:actual,tf:req.interval,rows:data,outputs:active,english:language,topic:topic)
                 }
                 let report = await withTaskCancellationHandler { await analysis.value } onCancel: { analysis.cancel() }
                 try Task.checkCancellation()
-                let key = ChartRequest.key(text)
-                let sections = report.components(separatedBy:"\n\n")
-                let topics = [["trend","روند","why","چرا"],["حمایت","مقاومت","support","resistance","levels"],["volume","حجم","rsi"],["bullish","صعودی"],["bearish","نزولی"]]
-                var answer = report
-                if image == nil,sections.count >= 7,let topic = topics.firstIndex(where:{ $0.contains(key) }) {
-                    answer = (Array(sections.dropLast(6))+[sections[sections.count-6+topic],sections.last!]).joined(separator:"\n\n")
-                }
-                let introduction = t("Baymax · Let’s check the evidence first.\n","بیمکس · نخست شواهد چارت را ببینیم.\n")
-                let badge = current && replay != nil ? "REPLAY":(source == .realTime && !current ? "REST":source.badgeText)
-                reply("\(introduction)\(prefix)\(badge) · \(answer)")
+                let live = current && feedActive && source == .realTime
+                let badge = current && replay != nil ? "REPLAY":(source == .realTime && !live ? "REST":source.badgeText)
+                let label = language ? badge:"\u{2066}"+badge+"\u{2069}"
+                reply("\(prefix)\(label) · \(report)")
             } catch {
                 if !Task.isCancelled { reply(t("Image or market data unavailable. Check the source and retry.","تصویر یا دادهٔ بازار در دسترس نیست. دوباره تلاش کنید.")) }
             }
@@ -248,6 +260,17 @@ private struct ResearchPanel: View {
     }
     private var composer: some View {
         VStack(spacing:8) {
+            if !focused,work == nil,thread.previous != nil {
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack(spacing:6) {
+                        ForEach([t("Why?","چرا؟"),t("Levels","سطوح مهم"),t("Volume","حجم"),t("Invalidation","ابطال")],id:\.self) { topic in
+                            Button(topic) { analyze(topic) }
+                                .font(.subheadline).padding(.horizontal,12).frame(minHeight:34)
+                                .background(.white.opacity(0.08),in:Capsule()).frame(minHeight:44)
+                        }
+                    }
+                }.environment(\.layoutDirection,english ? .leftToRight:.rightToLeft)
+            }
             HStack {
                 Button { analyze(t("Analyze this chart","این چارت را تحلیل کن")) } label: {
                     Label(t("Analyze Current Chart","تحلیل چارت فعلی"),systemImage:"chart.xyaxis.line")
@@ -262,7 +285,8 @@ private struct ResearchPanel: View {
                 }.disabled(work != nil).accessibilityLabel(t("Import chart","افزودن عکس چارت"))
                     .accessibilityIdentifier("research.photo")
                 TextField(t("Analyze Bitcoin","بیت کوین را تحلیل کن"),text:$prompt,axis:.vertical)
-                    .lineLimit(1...4).focused($focused).submitLabel(.send)
+                    .lineLimit(1...4).focused($focused).submitLabel(.send).autocorrectionDisabled()
+                    .onSubmit { if work == nil && !prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { analyze(prompt) } }
                     .environment(\.layoutDirection,english ? .leftToRight:.rightToLeft)
                     .accessibilityIdentifier("research.prompt")
                 if work != nil {
@@ -300,7 +324,7 @@ private struct ResearchPanel: View {
                 }.padding(6).floatingSurface(28).padding(10)
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(spacing:12) {
+                        LazyVStack(spacing:16) {
                             if thread.messages.isEmpty {
                                 VStack(spacing:10) {
                                     Image(systemName:"chart.xyaxis.line").font(.title).foregroundStyle(LiquidGlassTheme.accent)
@@ -314,6 +338,7 @@ private struct ResearchPanel: View {
                         }.padding(14)
                     }
                     .scrollDismissesKeyboard(.interactively)
+                    .onChange(of:focused) { if focused,let last = thread.messages.last { proxy.scrollTo(last.id,anchor:.bottom) } }
                     .onChange(of:thread.messages.last?.id,initial:true) {
                         let messages = thread.messages
                         let first = messages.last?.user == false ? messages.dropLast().last:messages.last

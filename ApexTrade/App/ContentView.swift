@@ -41,7 +41,7 @@ struct ContentView: View {
                     .tabItem { Label("Tools", systemImage: "slider.horizontal.3") }
                     .tag(Tab.tools)
             }
-            .tint(LiquidGlassTheme.accent)
+            .tint(LiquidGlassTheme.actionInk)
         }
     }
 }

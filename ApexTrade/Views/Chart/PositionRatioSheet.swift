@@ -13,7 +13,8 @@ struct PositionRatioSheet:View {
 
     private var ratio:Double? {
         func read(_ text:String) -> Double? {
-            Double(text.replacingOccurrences(of:",",with:".").replacingOccurrences(of:"٫",with:"."))
+            let localized = text.map { ch in ch.wholeNumberValue.map { String($0) } ?? String(ch) }.joined()
+            return Double(localized.replacingOccurrences(of:",",with:".").replacingOccurrences(of:"٫",with:"."))
         }
         guard let r = read(risk),let w = read(reward),r.isFinite,w.isFinite,r > 0,w > 0 else { return nil }
         return w/r
@@ -89,7 +90,7 @@ struct PositionRatioSheet:View {
             .onAppear {
                 targetFixed = item.keepTarget == true
                 lock = item.lockedRewardPerRisk != nil
-                if let r = item.lockedRewardPerRisk ?? PositionPlan(item)?.ratio { reward = String(r) }
+                if let r = item.lockedRewardPerRisk ?? PositionPlan(item)?.ratio { reward = String(format:"%.6g",r) }
             }
         }
     }
