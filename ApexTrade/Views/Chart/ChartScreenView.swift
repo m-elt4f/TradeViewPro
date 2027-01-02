@@ -22,7 +22,6 @@ struct ChartScreenView: View {
     @AppStorage("chart.scale") private var scale = "Linear"
     @AppStorage("chart.up") private var up = "#13BB94"
     @AppStorage("chart.down") private var down = "#F43F5E"
-    @Environment(\.verticalSizeClass) private var vertical
     @State private var showAnalysisSheet = false
     @State private var showSaveLayoutAlert = false
     @State private var layoutNameInput = ""
@@ -187,7 +186,7 @@ struct ChartScreenView: View {
             }
         } label: {
             Text(env.timeframe.rawValue).font(.subheadline.bold()).frame(minWidth:40,minHeight:40).liquidGlassPill()
-        }.accessibilityIdentifier("chart.interval").accessibilityValue(env.timeframe.rawValue)
+        }.accessibilityIdentifier("chart.interval").accessibilityLabel(env.timeframe.rawValue).accessibilityValue(env.timeframe.rawValue)
     }
 
     private func badge(at date: Date) -> String {

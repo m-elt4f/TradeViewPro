@@ -28,7 +28,7 @@ struct ApexTradeApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if !access.seen {
+                if access.page == .welcome {
                     Welcome { access.proceed() }
                 } else if let model = access.model {
                     ContentView()
@@ -44,7 +44,7 @@ struct ApexTradeApp: App {
                             }
                             _ = await feeds
                         }
-                } else if access.restoring { SessionCheckView(access:access) }
+                } else if access.page == .checking { SessionCheckView(access:access) }
                 else { InviteView(access:access) }
             }
             .overlay { if phase == .background { Color.black.ignoresSafeArea() } }

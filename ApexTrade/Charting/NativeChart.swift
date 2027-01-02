@@ -178,14 +178,6 @@ struct NativeChart: View {
                         .font(.caption2).buttonStyle(.bordered).padding(4)
                 }
             }
-            .overlay(alignment:.topTrailing) {
-                if editable && (env.activeDrawingTool != nil || selected != nil) {
-                    Button {
-                        env.activeDrawingTool = nil; env.selectedDrawingID = nil; draft = []; clearGesture()
-                    } label: { Image(systemName:"xmark.circle.fill").padding(10).background(.regularMaterial,in:Circle()) }
-                    .accessibilityLabel("Cancel drawing").padding(5)
-                }
-            }
             .onChange(of: env.activeDrawingTool) { draft = []; clearGesture() }
             .onChange(of: geo.size) { clearGesture() }
             .sensoryFeedback(.selection, trigger: view.cursor)

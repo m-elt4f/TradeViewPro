@@ -39,6 +39,7 @@ final class AppEnvironment {
     var selectedSymbol: MarketSymbol = SymbolCatalog.usd[0]
     var timeframe: Timeframe = .h1
     let viewport = ChartViewport()
+    let chartThread = ChartThread()
     var chartType: ChartType = .candlestick {
         didSet { UserDefaults.standard.set(chartType.rawValue,forKey:"chart.kind") }
     }

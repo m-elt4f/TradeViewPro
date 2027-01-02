@@ -2,7 +2,7 @@
 
 ## Resume here · Beta 6 development
 
-Restored the existing remote history at 1168fc3 after finding the original folder absent. No changes to Worker, pinned public key, signed origin, Keychain service or bundle ID. Restore state stays neutral until validation, retaining the parked application environment. Introduced permanent onboarding state from builds 4/5, removed skip and settings replay. Store interval and market before fetching candles. The supplied square JPEG SHA-256 8e23a2c4f85ada1992d969b2aaef0b0e164250d70f3b1b2ab69f2f2fa0a9bbf2 is the sole source of the opaque 1024 universal app icon. Next compact Charts, chat and regression coverage.
+Restored the existing remote history at 1168fc3 after finding the original folder absent. No changes to Worker, pinned public key, signed origin, Keychain service or bundle ID. Restore state stays neutral until validation, retaining the parked application environment. Introduced permanent onboarding state from builds 4/5, removed skip and settings replay. Store interval and market before fetching candles. The supplied square JPEG SHA-256 8e23a2c4f85ada1992d969b2aaef0b0e164250d70f3b1b2ab69f2f2fa0a9bbf2 is the sole source of the opaque 1024 universal app icon. Compact single-row Charts, contextual drawing controls, chart-wide free drag, English/Dari conversational follow-ups and bounded local thumbnails added. Updated unit and UI coverage. Next inspect simulator results, verify live configuration, check IPA and publish.
 
 ## Previous · Beta 5 published and production activation verified
 

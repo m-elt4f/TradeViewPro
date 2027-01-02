@@ -7,11 +7,13 @@ final class NavigationTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-drawing.favorites","Date and Price Range|Trend Line"]
         app.launchAuthorized()
+        _ = app.staticTexts["LIVE"].waitForExistence(timeout:8)
+        app.more("Drawing favorites")
         let range = app.buttons["quick.Date and Price Range"]
         XCTAssertTrue(range.waitForExistence(timeout:20))
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
         XCTAssertTrue(plot.waitForExistence(timeout:10))
-        if !app.staticTexts["LIVE"].waitForExistence(timeout:10) && app.buttons["Retry"].exists {
+        if app.staticTexts["No data"].exists && app.buttons["Retry"].exists {
             throw XCTSkip("Public history unavailable")
         }
         range.tap()
@@ -20,13 +22,13 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout:6))
         capture("Measurement")
         plot.coordinate(withNormalizedOffset:CGVector(dx:0.72,dy:0.17)).tap()
-        XCTAssertTrue(range.waitForExistence(timeout:6))
+        XCTAssertTrue(app.buttons["chart.draw"].waitForExistence(timeout:8))
         capture("Deselected")
         plot.coordinate(withNormalizedOffset:CGVector(dx:0.38,dy:0.46)).tap()
         XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout:6))
         app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(range.waitForExistence(timeout:5))
-        app.buttons["Redo"].firstMatch.tap()
+        app.more("Redo")
+        app.openMore()
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
     }
 
@@ -39,16 +41,29 @@ final class NavigationTests: XCTestCase {
         let start = button.frame.midX
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
         XCTAssertTrue(plot.waitForExistence(timeout:20))
-        let target = plot.coordinate(withNormalizedOffset:CGVector(dx:start > 150 ? 0.08:0.73,dy:0.45))
+        let target = plot.coordinate(withNormalizedOffset:CGVector(dx:start > 200 ? 0.32:0.76,dy:0.82))
         button.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.35,thenDragTo:target,withVelocity:.slow,thenHoldForDuration:0.2)
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == 'Idle'"),object:button)],timeout:12) == .completed)
-        XCTAssertGreaterThan(abs(button.frame.midX-start),100)
+        XCTAssertGreaterThan(abs(button.frame.midX-start),70)
+        XCTAssertEqual(button.frame.midX,target.screenPoint.x,accuracy:26)
+        XCTAssertEqual(button.frame.midY,target.screenPoint.y,accuracy:26)
         button.tap()
         let analyze = app.buttons["research.current"].firstMatch
         XCTAssertTrue(analyze.waitForExistence(timeout:10))
         analyze.tap()
         XCTAssertTrue(app.staticTexts["research.result"].firstMatch.waitForExistence(timeout:25))
         capture("Research")
+        XCTAssertTrue(app.buttons["research.photo"].firstMatch.exists)
+        app.buttons["research.close"].firstMatch.tap()
+        XCTAssertTrue(button.waitForExistence(timeout:12))
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == 'Idle'"),object:button)],timeout:14) == .completed)
+        button.tap()
+        XCTAssertTrue(app.staticTexts["research.result"].firstMatch.waitForExistence(timeout:15))
+        let input = app.descendants(matching:.any)["research.prompt"].firstMatch
+        input.tap()
+        input.typeText("15m")
+        app.buttons["research.send"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == '15m'")).firstMatch.waitForExistence(timeout:15))
     }
 
     @MainActor func testAccessWelcomeAndSession() throws {
@@ -65,6 +80,7 @@ final class NavigationTests: XCTestCase {
         automatic.isInverted = true
         wait(for:[automatic],timeout:5)
         XCTAssertTrue(finish.exists)
+        XCTAssertFalse(app.buttons["Skip animation"].exists)
         capture("Welcome")
         XCTAssertFalse(app.tabBars.buttons["Markets"].exists)
         finish.tap()
@@ -94,6 +110,7 @@ final class NavigationTests: XCTestCase {
         app.launch()
         XCTAssertTrue(session.waitForExistence(timeout:15))
         XCTAssertFalse(finish.exists)
+        XCTAssertFalse(app.secureTextFields["access.code"].exists)
     }
 
     @MainActor func testPanInspectDrawAndDuplicate() throws {
@@ -102,7 +119,7 @@ final class NavigationTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchAuthorized()
         let trend = app.buttons["quick.Trend Line"]
-        XCTAssertTrue(trend.waitForExistence(timeout:25))
+        XCTAssertTrue(app.buttons["chart.draw"].waitForExistence(timeout:25))
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
         XCTAssertTrue(plot.waitForExistence(timeout:10))
         if !app.staticTexts["LIVE"].waitForExistence(timeout:10) && app.buttons["Retry"].exists {
@@ -117,6 +134,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(plot.value as? String,"Inspecting candle")
         capture("Crosshair")
         location(0.4,0.4).tap()
+        app.more("Drawing favorites")
         trend.tap()
         location(0.25,0.45).tap()
         location(0.64,0.28).tap()
@@ -126,7 +144,7 @@ final class NavigationTests: XCTestCase {
         duplicate.tap()
         capture("Drawing")
         app.buttons["Delete"].tap()
-        XCTAssertTrue(trend.waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons["chart.draw"].waitForExistence(timeout:10))
     }
 
     @MainActor func testMarketNavigation() throws {
@@ -162,7 +180,7 @@ final class NavigationTests: XCTestCase {
         app.launchAuthorized()
         let tools = app.tabBars.buttons["Tools"]
         XCTAssertTrue(tools.waitForExistence(timeout:25))
-        let controls = app.buttons["Chart controls"]
+        let controls = app.descendants(matching:.any)["chart.more"].firstMatch
         XCTAssertTrue(controls.waitForExistence(timeout:10))
         _ = app.staticTexts["LIVE"].waitForExistence(timeout:8)
         capture("Portrait")
@@ -174,10 +192,51 @@ final class NavigationTests: XCTestCase {
         tools.tap()
         XCTAssertTrue(app.navigationBars["Tools"].waitForExistence(timeout:8))
         capture("Tools")
+        XCTAssertFalse(app.descendants(matching:.any)["chart.assistant"].firstMatch.exists)
+        app.descendants(matching:.any)["Settings & API Keys"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Replay welcome"].exists)
         app.tabBars.buttons["Charts"].tap()
-        controls.tap()
+        app.more("Chart controls")
         XCTAssertTrue(app.navigationBars["Chart controls"].waitForExistence(timeout:8))
         capture("Controls")
+    }
+
+    @MainActor func testTimeframeResumeAndRelaunch() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchAuthorized()
+        let menu = app.descendants(matching:.any)["chart.interval"].firstMatch
+        func verify(_ period: String) {
+            XCTAssertTrue(menu.waitForExistence(timeout:25))
+            XCTAssertTrue(menu.label.contains(period) || (menu.value as? String) == period)
+            XCTAssertFalse(app.buttons["intro.finish"].exists)
+            XCTAssertFalse(app.secureTextFields["access.code"].exists)
+        }
+        func select(_ period: String) {
+            menu.tap()
+            let entry = app.descendants(matching:.any)["interval."+period].firstMatch
+            if entry.waitForExistence(timeout:3) { entry.tap() } else { app.buttons[period].firstMatch.tap() }
+            verify(period)
+        }
+        select("5m")
+        app.tabBars.buttons["Watchlist"].tap()
+        app.tabBars.buttons["Charts"].tap()
+        verify("5m")
+        app.backgroundForRelaunch()
+        app.activate()
+        verify("5m")
+        select("15m")
+        app.backgroundForRelaunch()
+        app.terminate()
+        app.launch()
+        verify("15m")
+        app.buttons["chart.draw"].tap()
+        XCTAssertTrue(app.navigationBars["Drawings"].waitForExistence(timeout:10))
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["chart.indicators"].tap()
+        XCTAssertTrue(app.navigationBars["Indicators"].waitForExistence(timeout:10))
+        app.buttons["Done"].firstMatch.tap()
+        select("1h")
     }
 
     @MainActor private func capture(_ name: String) {
@@ -188,6 +247,17 @@ final class NavigationTests: XCTestCase {
     }
 }
 extension XCUIApplication {
+    @MainActor func openMore() {
+        let menu = descendants(matching:.any)["chart.more"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout:15))
+        menu.tap()
+    }
+    @MainActor func more(_ label: String) {
+        openMore()
+        let entry = buttons[label].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout:12))
+        entry.tap()
+    }
     @MainActor func submitInvite(_ code: String) {
         let field = secureTextFields["access.code"]
         XCTAssertTrue(field.waitForExistence(timeout:10))
@@ -207,7 +277,7 @@ extension XCUIApplication {
         backgroundForRelaunch()
         launch()
         if buttons["intro.finish"].waitForExistence(timeout:3) { buttons["intro.finish"].tap() }
-        if !tabBars.buttons["Markets"].waitForExistence(timeout:3) {
+        if !tabBars.buttons["Markets"].waitForExistence(timeout:4) && secureTextFields["access.code"].waitForExistence(timeout:3) {
             submitInvite("Simulator Access")
         }
         XCTAssertTrue(tabBars.buttons["Markets"].waitForExistence(timeout:20))

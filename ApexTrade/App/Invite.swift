@@ -96,6 +96,12 @@ enum AccessAPI {
 @MainActor @Observable final class AccessModel {
     private(set) var model: AppEnvironment?
     private(set) var seen: Bool
+    enum Page { case welcome, checking, invitation, app }
+    var page: Page {
+        if !seen { return .welcome }
+        if model != nil { return .app }
+        return restoring ? .checking:.invitation
+    }
     private(set) var restoring = true
     @ObservationIgnored private var parked: AppEnvironment?
     static func onboarded(_ defaults: UserDefaults) -> Bool {
@@ -137,7 +143,7 @@ enum AccessAPI {
         busy = true; message = ""
         defer { if generation == epoch { busy = false } }
         do {
-            guard let value = try code ?? SessionVault.load() else {
+            guard let value = try (code ?? SessionVault.load()) else {
                 model?.stopWork(); parked?.stopWork(); parked = nil; model = nil
                 restoring = false
                 return

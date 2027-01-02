@@ -43,10 +43,13 @@ final class Beta5Tests: XCTestCase {
         XCTAssertTrue(report(candles,now.addingTimeInterval(7200)).contains("Stale"))
         XCTAssertTrue(report([],now).contains("Insufficient"))
     }
-    func testSafeDock() {
+    func testFreePlacement() {
         let p = AssistantPlacement(size:CGSize(width:424,height:510))
-        XCTAssertTrue(p.dock(CGPoint(x:400,y:300)).0)
-        XCTAssertEqual(p.dock(CGPoint(x:0,y:900)).1,1)
-        XCTAssertEqual(p.clamp(CGPoint(x:429,y:0)).x,328)
+        let point = CGPoint(x:197,y:331)
+        let ratio = p.fraction(point)
+        XCTAssertEqual(p.point(Double(ratio.x),Double(ratio.y)).x,197,accuracy:0.001)
+        XCTAssertEqual(p.point(Double(ratio.x),Double(ratio.y)).y,331,accuracy:0.001)
+        XCTAssertEqual(p.clamp(CGPoint(x:429,y:0)),CGPoint(x:400,y:24))
+        XCTAssertEqual(p.clamp(CGPoint(x:1,y:900)),CGPoint(x:24,y:486))
     }
 }
