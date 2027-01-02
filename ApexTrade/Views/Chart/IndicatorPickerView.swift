@@ -29,7 +29,7 @@ struct IndicatorPickerView: View {
                         ForEach(env.activeIndicators) { indicator in
                             VStack(alignment:.leading) {
                             if indicator.script != nil {
-                                Button("Edit "+indicator.displayLabel) { editor = indicator }
+                                Button("Edit "+indicator.displayLabel) { editor = indicator }.buttonStyle(.borderless)
                             }
                             ActiveIndicatorRow(config: Binding(
                                 get: { env.activeIndicators.first { $0.id == indicator.id } ?? indicator },
@@ -92,7 +92,7 @@ struct IndicatorPickerView: View {
                         .buttonStyle(.plain)
                     }
                 }
-            }
+            }.deskList()
             .searchable(text: $searchText, prompt: "Search indicators…")
             .navigationTitle("Indicators")
             .sheet(item:$editor) { item in ScriptEditor(config:item) }
@@ -123,7 +123,7 @@ private struct ActiveIndicatorRow: View {
     @Binding var config: IndicatorConfig
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Toggle(config.displayLabel, isOn: $config.isEnabled)
                     .font(.subheadline.weight(.semibold))
@@ -140,7 +140,7 @@ private struct ActiveIndicatorRow: View {
                     }
                 }
             }
-            Stepper("Width "+config.lineWidth.formatted(),value:$config.lineWidth,in:0.5...6,step:0.25).font(.caption)
+            ParameterControl(name:"Width",value:$config.lineWidth,range:0.5...6,step:0.25)
             if config.type == .custom && config.script == nil {
                 TextField("Formula",text:Binding(get:{config.formula ?? "C RSI14 EMA5"},set:{ config.formula = $0 }))
                     .autocorrectionDisabled().textInputAutocapitalization(.characters)
@@ -152,22 +152,50 @@ private struct ActiveIndicatorRow: View {
             if !config.parameters.isEmpty {
                 ForEach(config.parameters.keys.sorted(), id: \.self) { key in
                     let value = config.parameters[key] ?? 1
-                    HStack {
-                        Text(key.capitalized).font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Stepper(
-                            String(format: value.rounded() == value ? "%.0f" : "%.2f", value),
-                            value: Binding(
-                                get: { config.parameters[key] ?? 1 },
-                                set: { config.parameters[key] = min(500,max(["step","maxStep","multiplier","stdDev","percent"].contains(key) ? 0.01 : 1, $0)) }
-                            ),
-                            step: value < 1 ? 0.01 : 1
-                        )
-                        .font(.caption.monospacedDigit())
-                    }
+                    let fractional = ["step","maxStep","multiplier","stdDev","percent"].contains(key)
+                    ParameterControl(name:key.capitalized,value:Binding(
+                        get:{ config.parameters[key] ?? 1 },
+                        set:{ config.parameters[key] = $0 }
+                    ),range:(fractional ? 0.01:1)...500,step:fractional && value <= 1 ? 0.01:1)
                 }
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 8).accessibilityElement(children:.contain)
+    }
+}
+
+struct ParameterControl: View {
+    let name:String
+    @Binding var value:Double
+    var range:ClosedRange<Double> = 1...500
+    var step:Double = 1
+    private func adjust(_ up:Bool) -> some View {
+        Button {
+            let next = (value + (up ? step : -step)) * 100
+            value = min(range.upperBound,max(range.lowerBound,next.rounded()/100))
+        } label: {
+            Image(systemName:up ? "plus":"minus").font(.body.weight(.medium))
+                .frame(width:46,height:46).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(up ? value >= range.upperBound:value <= range.lowerBound)
+        .accessibilityLabel((up ? "Increase ":"Decrease ")+name)
+        .accessibilityIdentifier("param."+name+(up ? ".plus":".minus"))
+    }
+    var body: some View {
+        ViewThatFits(in:.horizontal) {
+            HStack { title.fixedSize(); Spacer(); controls.fixedSize() }
+            VStack(alignment:.leading,spacing:6) { title; controls }
+        }.padding(.vertical,3).accessibilityElement(children:.contain)
+    }
+    private var title:some View { Text(name).font(.subheadline.weight(.medium)) }
+    private var controls:some View {
+        HStack(spacing:0) {
+            adjust(false)
+            Text(value.formatted(.number.precision(.fractionLength(0...2))))
+                .font(.body.monospacedDigit().weight(.semibold)).frame(minWidth:58)
+                .accessibilityIdentifier("param."+name+".value")
+            adjust(true)
+        }.background(Color.primary.opacity(0.06),in:Capsule())
     }
 }

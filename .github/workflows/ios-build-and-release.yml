@@ -27,7 +27,7 @@ env:
   PROJECT: ApexTrade.xcodeproj
   CONFIGURATION: Release
   ARCHIVE_PATH: ${{ github.workspace }}/build/ApexTrade.xcarchive
-  IPA_PATH: ${{ github.workspace }}/build/TradeWorld-v1.0-Beta7.ipa
+  IPA_PATH: ${{ github.workspace }}/build/TradeWorld-v1.0-Beta8.ipa
   BUILD_LOG: ${{ github.workspace }}/build/xcodebuild.log
 
 jobs:

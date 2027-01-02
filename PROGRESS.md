@@ -1,5 +1,9 @@
 # Trade World development log
 
+## Beta 8
+
+Build 8 UI checkpoint. Shared surfaces, tokens, adaptive trade header, confirmation dialogs, adjustable indicator rows, sleeping robot, chat and first-install choreography are in place. Pending simulator tests, screenshot review and archive verification. No session, data schema or icon changes.
+
 ## Beta 7 · published and downloaded
 
 [Release](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.7) points to eaba88fa3b6c31100dd553fe3941b48ae1f64c06. [CI](https://github.com/m-elt4f/TradeViewPro/actions/runs/53251970103) completed the iPhone 17 Pro Max simulator run with 56 unit/integration and 9 UI passes, no failures, skips or retries. The local Node gate test passed separately. Reviewed captures of the main chart, measurement, editor preview over 350 bars with crossover labels, both demo modes, Markets, Watchlist and Dari chat. The UI test drags a range handle and checks release dismissal. The live lens appearance during contact still needs hands-on verification.

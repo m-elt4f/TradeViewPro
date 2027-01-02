@@ -26,7 +26,7 @@ struct WatchlistView: View {
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .liquidGlassPill(isActive: env.activeWatchlistIndex == idx)
+                                    .filterPill(env.activeWatchlistIndex == idx)
                             }
                             .buttonStyle(.plain)
                         }
@@ -79,11 +79,10 @@ struct WatchlistView: View {
                             }
                         }
                     }
-                }
-                .scrollContentBackground(.hidden)
+                }.deskList()
                 .refreshable { await env.refreshWatchlistQuotes() }
             }
-            .navigationTitle("Watchlist")
+            .deskSurface().navigationTitle("Watchlist")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
                 ToolbarItem(placement: .topBarTrailing) {

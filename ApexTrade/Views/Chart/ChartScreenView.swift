@@ -183,7 +183,7 @@ struct ChartScreenView: View {
 
     private var timeframeBar: some View {
         Button { intervals = true } label: {
-            Text(env.timeframe.rawValue).font(.subheadline.bold()).frame(minWidth:40,minHeight:40).liquidGlassPill()
+            Text(env.timeframe.rawValue).font(.subheadline.bold()).frame(minWidth:44,minHeight:44).liquidGlassPill()
         }.accessibilityIdentifier("chart.interval").accessibilityLabel(env.timeframe.rawValue).accessibilityValue(env.timeframe.rawValue)
     }
 
@@ -307,7 +307,7 @@ struct ChartScreenView: View {
                     if let export { ShareLink(item:export) }
                     if !exportError.isEmpty { Text(exportError) }
                 }.disabled(env.candles.isEmpty)
-            }
+            }.deskList()
             .navigationTitle("Chart controls")
             .toolbar { Button("Done") { showOptions = false } }
         }
@@ -372,7 +372,7 @@ struct ChartScreenView: View {
                             Button(type.rawValue,systemImage:type.iconName) {
                                 env.layoutMode = .single; env.chartType = type; more = false
                             }
-                        }.navigationTitle("Chart type")
+                        }.deskList().navigationTitle("Chart type")
                     } label: { Label(env.chartType.rawValue,systemImage:env.chartType.iconName) }
                     NavigationLink {
                         List {
@@ -384,7 +384,7 @@ struct ChartScreenView: View {
                                 Button(layout.name) { reset(); more = false; Task { await env.restore(layout) } }
                             }
                             Button("Save Layout…") { choose { showSaveLayoutAlert = true } }
-                        }.navigationTitle("Layout")
+                        }.deskList().navigationTitle("Layout")
                     } label: { Label("Layout",systemImage:"rectangle.split.2x2") }
                     Button("Fullscreen",systemImage:"arrow.up.left.and.arrow.down.right") { choose { isFullscreen = true } }
                 }
@@ -393,7 +393,7 @@ struct ChartScreenView: View {
                     Button("Flow",systemImage:"chart.bar.xaxis") { choose { showFlow = true } }
                     Button("Signals",systemImage:"gauge.with.needle") { choose { showAnalysisSheet = true } }
                 }
-            }.navigationTitle("Chart tools").navigationBarTitleDisplayMode(.inline)
+            }.deskList().navigationTitle("Chart tools").navigationBarTitleDisplayMode(.inline)
              .toolbar { Button("Done") { more = false } }
         }.presentationDetents([.fraction(0.79),.large]).presentationDragIndicator(.visible)
     }
@@ -469,7 +469,7 @@ struct ChartScreenView: View {
                         description: Text("At least 55 candles are required to compute the composite technical summary.")
                     )
                 }
-            }
+            }.deskList()
             .navigationTitle("Technical Analysis")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -542,7 +542,7 @@ struct SymbolSearchSheetContent: View {
                 }
             }
             .buttonStyle(.plain)
-        }
+        }.deskList()
         .searchable(text: $query, prompt: "Search ticker or asset…")
         .navigationTitle("Symbols")
         .toolbar {

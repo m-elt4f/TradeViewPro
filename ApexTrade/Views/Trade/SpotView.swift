@@ -14,25 +14,16 @@ struct SpotView: View {
         return sum
     }
     var body: some View {
-        VStack(spacing:10) {
-            VStack(alignment:.leading,spacing:8) {
-                HStack {
-                    VStack(alignment:.leading) {
-                        Text("SPOT · VIRTUAL PORTFOLIO").font(.caption2.bold())
-                        Text(value.map { PriceFormatter.currency($0) } ?? "Awaiting trades").font(.title2.bold())
-                    }
-                    Spacer()
-                    Button("New Order") { ticket = true }.buttonStyle(.borderedProminent)
-                }
-                Text("Cash \(PriceFormatter.currency(book.cash)) · Fees \(PriceFormatter.currency(book.fees))")
-                Text("Realized \(PriceFormatter.currency(book.realized)) · Open \(openPnL)")
-            }.font(.caption.monospacedDigit()).padding().liquidGlassCard(cornerRadius:18).padding(.horizontal)
-            Picker("Activity",selection:$page) {
-                Text("Holdings").tag(0); Text("Orders").tag(1); Text("History").tag(2)
-            }.pickerStyle(.segmented).padding(.horizontal)
-            List {
+        List {
+            Section {
+                DemoHeader(title:"SPOT · VIRTUAL PORTFOLIO",balance:value,cash:book.cash,open:openPnL,
+                           realized:book.realized,extra:"Fees",detail:PriceFormatter.currency(book.fees),
+                           first:"Holdings",counts:[book.lots.count,book.orders.count,book.history.count],
+                           page:$page) { ticket = true }
+            }
+            Section {
+                if [book.lots.count,book.orders.count,book.history.count][page] == 0 { DemoEmpty(page:page,spot:true) }
                 if page == 0 {
-                    if book.lots.isEmpty { Text("Choose a USD or USDT pair on Charts to begin your demo.").foregroundStyle(.secondary) }
                     ForEach(book.lots.values.sorted { $0.id < $1.id }) { lot in
                         VStack(alignment:.leading,spacing:5) {
                             Text(lot.ticker+" · "+lot.units.formatted(.number.precision(.fractionLength(0...9)))).bold()
@@ -46,8 +37,8 @@ struct SpotView: View {
                     ForEach(page == 1 ? book.orders:book.history) { order in
                         HStack {
                             VStack(alignment:.leading) {
-                                Text(order.side.rawValue+" "+order.ticker+" · "+order.status.rawValue).bold()
-                                Text("\(String(order.quantity)) @ \(PriceFormatter.format(order.filledPrice ?? order.limitPrice ?? 0))")
+                                Text(order.side.rawValue+" "+order.ticker+" · "+order.status.rawValue).font(.subheadline.bold())
+                                Text("\(String(order.quantity)) @ \(PriceFormatter.format(order.filledPrice ?? order.limitPrice ?? 0))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 Text((order.filledAt ?? order.createdAt).formatted()).font(.caption)
                             }
                             if page == 1 {
@@ -60,13 +51,13 @@ struct SpotView: View {
                         }
                     }
                 }
-            }.scrollContentBackground(.hidden)
-        }.sheet(isPresented:$ticket) { SpotTicket() }
+            }
+        }.deskList().sheet(isPresented:$ticket) { SpotTicket() }
     }
 
-    private var openPnL: String {
-        guard let value else { return "—" }
-        return PriceFormatter.currency(value-book.cash-book.lots.values.reduce(0) { $0+$1.cost })
+    private var openPnL: Double? {
+        guard let value else { return nil }
+        return value-book.cash-book.lots.values.reduce(0) { $0+$1.cost }
     }
 }
 
@@ -95,7 +86,7 @@ private struct SpotTicket: View {
                 Text("10 bp per fill · 2 bp market slippage. Full quantities only. Resting limits reserve cash or units. USD and USDT are equal demo units. No borrowing.")
                     .font(.footnote)
                 if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
-                Button("Submit demo "+side.rawValue) {
+                DemoSubmit(title:"Submit demo "+side.rawValue,summary:s.ticker+" · "+amount+" · "+(kind == .limit ? limit:"Market")) {
                     do {
                         let quote = env.quotes[s.id]
                         try env.paperEngine.spot.submit(s,side:side,units:Double(amount) ?? 0,limit:kind == .limit ? (Double(limit) ?? 0):nil,quote:quote)
@@ -103,8 +94,8 @@ private struct SpotTicket: View {
                         dismiss()
                     } catch { issue = error.localizedDescription }
                 }.disabled(env.freshPrice(s.id) == nil)
-            }.navigationTitle("DEMO · Spot").navigationBarTitleDisplayMode(.inline)
-             .toolbar { Button("Cancel") { dismiss() } }
+            }.deskList().navigationTitle("DEMO · Spot").navigationBarTitleDisplayMode(.inline)
+             .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }

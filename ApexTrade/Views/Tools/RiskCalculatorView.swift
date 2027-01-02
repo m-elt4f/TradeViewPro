@@ -66,7 +66,7 @@ struct RiskCalculatorView: View {
                 LabeledContent("Notional Value", value: PriceFormatter.currency(sizing.notional))
                 LabeledContent("Risk / Reward Ratio", value: "1 : \(String(format: "%.2f", riskReward))")
             }
-        }
+        }.deskList()
         .navigationTitle("Risk Calculator")
     }
 }

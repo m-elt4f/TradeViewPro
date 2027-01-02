@@ -53,7 +53,7 @@ struct TradingJournalView: View {
                     env.persistJournal()
                 }
             }
-        }
+        }.deskList()
         .navigationTitle("Trading Journal")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -80,7 +80,7 @@ struct TradingJournalView: View {
                     TextField("Quantity", text: $qtyText).keyboardType(.decimalPad)
                     TextField("Trade Thesis", text: $thesis, axis: .vertical)
                     TextField("Lessons Learned", text: $lessons, axis: .vertical)
-                }
+                }.deskList()
                 .navigationTitle("New Entry")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showAdd = false } }

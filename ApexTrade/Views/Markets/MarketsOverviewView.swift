@@ -27,7 +27,7 @@ struct MarketsOverviewView: View {
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .liquidGlassPill(isActive: selectedSection == sec)
+                                    .filterPill(selectedSection == sec)
                             }
                             .buttonStyle(.plain)
                         }
@@ -43,7 +43,7 @@ struct MarketsOverviewView: View {
                 case .calendar: NewsDesk(symbol:env.selectedSymbol,calendar:true)
                 }
             }
-            .navigationTitle("Markets")
+            .deskSurface().navigationTitle("Markets")
         }
     }
 
@@ -60,8 +60,7 @@ struct MarketsOverviewView: View {
                     }
                 }
             }
-        }
-        .scrollContentBackground(.hidden)
+        }.deskList()
     }
 
     private var heatmapGrid: some View {
@@ -75,11 +74,11 @@ struct MarketsOverviewView: View {
                 )
                 .padding(.top, 40)
             } else {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum:116))], spacing: 10) {
                     ForEach(items) { sym in
                         if let q = env.rowQuote(sym) {
                             let isPos = q.isPositive
-                            let intensity = min(0.85, max(0.22, abs(q.changePercent) / 8.0))
+                            let intensity = min(0.50, max(0.14, abs(q.changePercent) / 8.0))
                             Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
                                 VStack(spacing: 4) {
                                     MarketIcon(symbol:sym,size:20)
@@ -90,7 +89,9 @@ struct MarketsOverviewView: View {
                                 }
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity, minHeight: 94)
-                                .background((isPos ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish).opacity(intensity), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius:16).strokeBorder((isPos ? LiquidGlassTheme.bullish:LiquidGlassTheme.bearish).opacity(intensity)))
+                                .background((isPos ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish).opacity(intensity), in: RoundedRectangle(cornerRadius: 16))
+                                .background(Color(hex:"#10151D"),in:RoundedRectangle(cornerRadius:16))
                             }
                             .buttonStyle(.plain)
                         }
@@ -113,13 +114,13 @@ private struct MarketLine: View {
             HStack {
                 MarketIcon(symbol:sym)
                 VStack(alignment: .leading) {
-                    Text(sym.ticker).font(.subheadline.weight(.semibold))
+                    Text(sym.ticker).font(.body.weight(.semibold))
                     Text(q?.sourceLabel ?? sym.displayName).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let q {
                     VStack(alignment: .trailing) {
-                        Text(PriceFormatter.format(q.price, precision: sym.pricePrecision)).font(.caption.monospacedDigit().bold())
+                        Text(PriceFormatter.format(q.price, precision: sym.pricePrecision)).font(.subheadline.monospacedDigit().bold())
                         Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
                             .font(.caption2.monospacedDigit().bold())
                             .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)

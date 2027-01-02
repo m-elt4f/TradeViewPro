@@ -145,7 +145,7 @@ struct SessionBadge: View {
                             Button("Done") { showing = false }
                         }
                         Text(symbol.source+" · "+symbol.quoteCurrency).font(.caption)
-                        Text(s.title).font(.title2.bold())
+                        Text(s.title).font(.title2.bold()).foregroundStyle(s.open == true ? LiquidGlassTheme.bullish:Color.primary)
                         Text(s.zone.identifier+" · "+local).font(.subheadline.monospacedDigit())
                         if !symbol.streams,let status {
                             Text("Twelve Data quote · "+status).font(.subheadline.bold())
@@ -171,7 +171,7 @@ struct SessionBadge: View {
                         Text(symbol.sampled ? "Prices observed while the app runs. No exchange volume, historical backfill or verified market hours. Timestamps indicate provider updates." : symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
                     }.padding(24)
                 }
-            }.presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)
+            }.deskSurface().presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)
         }
     }
 }

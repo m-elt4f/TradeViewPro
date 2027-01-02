@@ -75,7 +75,7 @@ struct AlertsView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-        }
+        }.deskList()
         .navigationTitle("Price Alerts")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -106,7 +106,7 @@ struct AlertsView: View {
                         Toggle("Apply to crypto in active watchlist",isOn:$watchlist)
                         Toggle("Repeat after trigger", isOn: $repeatAlert)
                     }
-                }
+                }.deskList()
                 .navigationTitle("New Alert")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showCreateAlert = false } }

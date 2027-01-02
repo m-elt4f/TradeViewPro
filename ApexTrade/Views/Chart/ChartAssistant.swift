@@ -21,6 +21,42 @@ struct AssistantPlacement {
     }
 }
 
+struct RobotFace: View {
+    var sleeping = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var phase
+    @State private var blink = false
+    var body: some View {
+        RoundedRectangle(cornerRadius:12,style:.continuous)
+            .fill(.linearGradient(colors:[.white,Color(hex:"#DCE8F2")],startPoint:.top,endPoint:.bottom))
+            .frame(width:35,height:28)
+            .overlay {
+                Capsule().fill(Color(hex:"#082433")).frame(width:28,height:16)
+                HStack(spacing:7) {
+                    ForEach(0..<2,id:\.self) { _ in
+                        Capsule().fill(Color(hex:"#72F4FF"))
+                            .frame(width:sleeping ? 6:4,height:sleeping || blink ? 2:8)
+                    }
+                }
+            }
+            .overlay(alignment:.top) { Capsule().fill(.white).frame(width:8,height:3).offset(y:-4) }
+            .shadow(color:.black.opacity(0.45),radius:2,y:1)
+            .frame(width:48,height:48).contentShape(Rectangle())
+            .task(id:sleeping || reduced || phase != .active) {
+                blink = false
+                guard !sleeping,!reduced,phase == .active else { return }
+                do {
+                    while !Task.isCancelled {
+                        try await Task.sleep(for:.milliseconds(Int.random(in:2550...4350)))
+                        withAnimation(.easeIn(duration:0.07)) { blink = true }
+                        try await Task.sleep(for:.milliseconds(120))
+                        withAnimation(.easeOut(duration:0.11)) { blink = false }
+                    }
+                } catch { blink = false }
+            }
+    }
+}
+
 struct ChartAssistant: View {
     let replay: Int?
     @AppStorage("assistant.right") private var oldRight = true
@@ -34,31 +70,13 @@ struct ChartAssistant: View {
     private func reset() { generation += 1; dim = false }
     private func open() { reset(); panel = true }
 
-    private var mark: some View {
-        ZStack {
-            Circle().fill(Color(red:0.01,green:0.15,blue:0.23).opacity(0.9))
-            if #available(iOS 26.0, *) {
-                Color.clear.glassEffect(.regular.tint(.cyan.opacity(0.13)).interactive(),in:Circle())
-            }
-            Circle().strokeBorder(.linearGradient(colors:[.white.opacity(0.8),.cyan.opacity(0.35)],startPoint:.topLeading,endPoint:.bottomTrailing))
-            RoundedRectangle(cornerRadius:10).fill(.white.gradient).frame(width:29,height:24)
-                .overlay {
-                    Capsule().fill(Color(red:0.03,green:0.17,blue:0.23)).frame(width:23,height:13)
-                    HStack(spacing:6) {
-                        ForEach(0..<2,id:\.self) { _ in Capsule().fill(.cyan).frame(width:4,height:7) }
-                    }
-                }
-                .overlay(alignment:.top) { Capsule().fill(.white).frame(width:7,height:3).offset(y:-4) }
-        }.frame(width:44,height:44).contentShape(Circle())
-    }
-
     var body: some View {
         GeometryReader { geo in
             let place = AssistantPlacement(size:geo.size)
             let base = place.point(x < 0 ? (oldRight ? 0.79:0):x,y)
             let d = translation ?? .zero
             let p = place.clamp(CGPoint(x:base.x+d.width,y:base.y+d.height))
-            mark
+            RobotFace(sleeping:dim && !panel && translation == nil)
                 .opacity(dim && !panel && translation == nil ? 0.3:1)
                 .accessibilityElement(children:.ignore).accessibilityLabel("Trade World AI")
                 .accessibilityIdentifier("chart.assistant").accessibilityAddTraits(.isButton)
@@ -87,7 +105,7 @@ struct ChartAssistant: View {
             if !panel && translation == nil { withAnimation(reduced ? nil:.easeOut(duration:0.4)) { dim = true } }
         }
         .sheet(isPresented:$panel,onDismiss:{ reset() }) {
-            ResearchPanel(replay:replay).presentationDetents([.large]).presentationDragIndicator(.visible)
+            ResearchPanel(replay:replay).presentationDetents([.large]).presentationDragIndicator(.hidden).presentationBackground(.black).preferredColorScheme(.dark)
         }
     }
 }
@@ -138,7 +156,7 @@ private struct MessageBubble: View {
                 .accessibilityIdentifier(item.user ? "research.user":"research.result")
         }
         .padding(14)
-        .background(item.user ? Color.cyan.opacity(0.18):Color.primary.opacity(0.065),in:RoundedRectangle(cornerRadius:19))
+        .background(item.user ? Color(hex:"#104A61"):Color(hex:"#17191D"),in:UnevenRoundedRectangle(topLeadingRadius:21,bottomLeadingRadius:item.user ? 21:6,bottomTrailingRadius:item.user ? 6:21,topTrailingRadius:21))
         .padding(item.user ? .leading:.trailing,26)
         .frame(maxWidth:.infinity,alignment:item.user ? .trailing:.leading)
     }
@@ -229,11 +247,11 @@ private struct ResearchPanel: View {
                         .font(.subheadline.weight(.semibold))
                 }.accessibilityIdentifier("research.current").disabled(work != nil)
                 Spacer()
-                if work != nil { ProgressView().controlSize(.small) }
+                if work != nil { ProgressView().controlSize(.small).accessibilityLabel(t("Analyzing","در حال تحلیل")) }
             }.padding(.horizontal,10)
             HStack(alignment:.center,spacing:4) {
                 PhotosPicker(selection:$photo,matching:.images) {
-                    Image(systemName:"photo").frame(width:40,height:44)
+                    Image(systemName:"plus.circle.fill").font(.title2).frame(width:44,height:44)
                 }.disabled(work != nil).accessibilityLabel(t("Import chart","افزودن عکس چارت"))
                     .accessibilityIdentifier("research.photo")
                 TextField(t("Analyze Bitcoin","بیت کوین را تحلیل کن"),text:$prompt,axis:.vertical)
@@ -248,26 +266,42 @@ private struct ResearchPanel: View {
                         .disabled(prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                         .accessibilityLabel(t("Send","ارسال")).accessibilityIdentifier("research.send")
                 }
-            }.padding(.horizontal,5).padding(.vertical,3).liquidGlassCard(cornerRadius:25)
+            }.padding(.horizontal,6).padding(.vertical,5).floatingSurface(28)
         }.padding(.horizontal,12).padding(.vertical,8)
     }
     var body: some View {
-        NavigationStack {
-            VStack(spacing:0) {
-                HStack {
-                    Text(env.selectedSymbol.ticker+" · "+env.selectedSymbol.exchange+" · "+env.timeframe.rawValue)
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-                    Spacer()
-                    Picker("Language",selection:$english) {
-                        Text("دری").tag(false); Text("English").tag(true)
-                    }.pickerStyle(.segmented).frame(width:142).disabled(work != nil)
-                }.padding(.horizontal).padding(.bottom,8)
-                Divider()
+        VStack(spacing:0) {
+                HStack(spacing:6) {
+                    Button { dismiss() } label: {
+                        Image(systemName:"chevron.backward").frame(width:44,height:44)
+                    }.accessibilityLabel(t("Close","بستن")).accessibilityIdentifier("research.close")
+                    RobotFace().accessibilityHidden(true)
+                    VStack(alignment:.leading,spacing:2) {
+                        Text("Baymax").font(.headline)
+                        Text(env.selectedSymbol.ticker+" · "+env.selectedSymbol.exchange+" · "+env.timeframe.rawValue)
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    }
+                    Spacer(minLength:0)
+                    Button(english ? "دری":"EN") { english.toggle() }
+                        .font(.subheadline.bold()).frame(minWidth:44,minHeight:44)
+                        .disabled(work != nil).accessibilityIdentifier("research.language")
+                    Button { thread.messages = []; thread.previous = nil } label: {
+                        Image(systemName:"trash").frame(width:44,height:44)
+                    }.accessibilityLabel(t("Clear conversation","پاک کردن گفتگو"))
+                        .disabled(work != nil || thread.messages.isEmpty)
+                }.padding(6).floatingSurface(28).padding(10)
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing:12) {
-                            Text(t("Baymax · Let’s review the chart one step at a time. Photos stay private. Use an interval like 15m to follow up.","بیمکس · چارت را گام‌به‌گام بررسی کنیم · عکس‌ها خصوصی می‌مانند. برای ادامه بازه‌ای مثل 15m بفرستید."))
-                                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            if thread.messages.isEmpty {
+                                VStack(spacing:10) {
+                                    Image(systemName:"chart.xyaxis.line").font(.title).foregroundStyle(LiquidGlassTheme.accent)
+                                    Text("Trade World AI").font(.headline)
+                                    Text(t("Start with your chart or a private screenshot. Send an interval like 15m to follow up.","چارت فعلی یا عکس خصوصی آن را تحلیل کنید. برای ادامه بازه‌ای مثل 15m بفرستید."))
+                                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                                        .environment(\.layoutDirection,english ? .leftToRight:.rightToLeft)
+                                }.padding(24)
+                            }
                             ForEach(thread.messages) { item in MessageBubble(item:item).id(item.id) }
                         }.padding(14)
                     }
@@ -280,19 +314,8 @@ private struct ResearchPanel: View {
                 }
                 composer
             }
-            .navigationTitle("Trade World AI").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement:.cancellationAction) {
-                    Button("Close",systemImage:"xmark") { dismiss() }.accessibilityIdentifier("research.close")
-                }
-                ToolbarItem(placement:.primaryAction) {
-                    Button("Clear conversation",systemImage:"trash") {
-                        thread.messages = []; thread.previous = nil
-                    }.disabled(work != nil || thread.messages.isEmpty)
-                }
-            }
+            .background(Color.black.ignoresSafeArea()).tint(LiquidGlassTheme.accent)
             .onChange(of:photo) { if let photo { analyze("",image:photo); self.photo = nil } }
             .onDisappear { stop() }
-        }
     }
 }

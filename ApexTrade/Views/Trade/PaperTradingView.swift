@@ -29,56 +29,22 @@ struct PaperTradingView: View {
                 if !env.paperReady { ProgressView() }
                 else if !futures { SpotView() }
                 else {
-                VStack(spacing: 10) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("SIMULATED EQUITY (PAPER ONLY)")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.secondary)
-                            Text(marked ? PriceFormatter.currency(equity) : "Awaiting quotes")
-                                .font(.title.bold().monospacedDigit())
-                        }
-                        Spacer()
-                        Button { showOrderSheet = true } label: {
-                            Label("New Order", systemImage: "plus")
-                                .font(.caption.bold())
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .liquidGlassPill(isActive: true)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    HStack {
-                        statItem("Cash", PriceFormatter.currency(env.paperEngine.account.cashBalance))
-                        Spacer()
-                        let unrealized = self.unrealized
-                        statItem("Unrealized", marked ? PriceFormatter.currency(unrealized) : "—", color: unrealized >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
-                        Spacer()
-                        statItem("Realized", PriceFormatter.currency(env.paperEngine.account.realizedPnL), color: env.paperEngine.account.realizedPnL >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
-                        Spacer()
-                        statItem("Win Rate", String(format: "%.0f%%", env.paperEngine.winRatePercent))
-                    }
-                }
-                .padding(14)
-                .liquidGlassCard(cornerRadius: 20)
-                .padding(.horizontal, 12)
-
-                Picker("View", selection: $selectedSegment) {
-                    Text("Positions (\(env.paperEngine.positions.count))").tag(0)
-                    Text("Orders (\(env.paperEngine.openOrders.count))").tag(1)
-                    Text("History (\(env.paperEngine.closedTrades.count))").tag(2)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 12)
-
                 List {
+                    let engine = env.paperEngine
+                    Section {
+                        DemoHeader(title:"FUTURES · SIMULATED EQUITY",balance:marked ? equity:nil,
+                                   cash:engine.account.cashBalance,open:marked ? unrealized:nil,
+                                   realized:engine.account.realizedPnL,extra:"Win Rate",
+                                   detail:String(format:"%.0f%%",engine.winRatePercent),
+                                   first:"Positions",counts:[engine.positions.count,engine.openOrders.count,engine.closedTrades.count],
+                                   page:$selectedSegment) { showOrderSheet = true }
+                    }
+                    Section {
+                    if [engine.positions.count,engine.openOrders.count,engine.closedTrades.count][selectedSegment] == 0 {
+                        DemoEmpty(page:selectedSegment,spot:false)
+                    }
                     if selectedSegment == 0 {
-                        if env.paperEngine.positions.isEmpty {
-                            ContentUnavailableView("No Open Positions", systemImage: "chart.bar.xaxis", description: Text("Place a simulated order to track PnL, SL/TP, and risk/reward."))
-                        } else {
-                            ForEach(env.paperEngine.positions) { pos in FuturesPositionRow(pos:pos) }
-                        }
+                        ForEach(engine.positions) { pos in FuturesPositionRow(pos:pos) }
                     } else if selectedSegment == 1 {
                         ForEach(env.paperEngine.openOrders) { ord in
                             HStack {
@@ -114,11 +80,11 @@ struct PaperTradingView: View {
                             }
                         }
                     }
-                }
-                .scrollContentBackground(.hidden)
+                    }
+                }.deskList()
                 }
             }
-            .navigationTitle("DEMO · Paper Trading").navigationBarTitleDisplayMode(.inline)
+            .deskSurface().navigationTitle("DEMO · Paper Trading").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showOrderSheet) {
                 OrderEntrySheet()
             }
@@ -130,12 +96,6 @@ struct PaperTradingView: View {
         }
     }
 
-    private func statItem(_ label: String, _ value: String, color: Color = .primary) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 10)).foregroundStyle(.secondary)
-            Text(value).font(.caption.monospacedDigit().bold()).foregroundStyle(color)
-        }
-    }
 }
 
 struct OrderEntrySheet: View {
@@ -211,15 +171,12 @@ struct OrderEntrySheet: View {
                 }
 
                 Section {
-                    Button(side == .buy ? "Submit demo long" : "Submit demo short") {
-                        submit()
-                    }
-                    .frame(maxWidth: .infinity)
-                    .bold()
-                    .disabled(currentPrice <= 0)
+                    DemoSubmit(title:side == .buy ? "Submit demo long":"Submit demo short",
+                               summary:env.selectedSymbol.ticker+" · "+quantityText+" · "+(type == .market ? "Market":limitPriceText)+" · "+String(Int(leverage))+"×",
+                               submit:submit).disabled(currentPrice <= 0)
                 }
             }
-            .navigationTitle("Order Ticket")
+            .deskList().navigationTitle("DEMO · Futures").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

@@ -54,7 +54,7 @@ struct TechnicalScan: View {
                     LabeledContent(sym.ticker + " · " + (sources[sym.id] ?? ""),value:rows[sym.id]?[sort].map { PriceFormatter.format($0,precision:3) } ?? "—")
                 }
             }
-        }.onDisappear { job?.cancel() }
+        }.deskList().onDisappear { job?.cancel() }
     }
     private func scan() {
         let symbols = SymbolCatalog.defaults.filter { $0.assetClass == category }

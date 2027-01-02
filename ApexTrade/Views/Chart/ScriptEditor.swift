@@ -19,6 +19,8 @@ struct ScriptEditor: View {
                     Toggle("Overlay on price",isOn:Binding(get:{ config.overlay ?? true },set:{ config.overlay = $0 }))
                     TextEditor(text:Binding(get:{ config.script ?? "" },set:{ config.script = String($0.prefix(3073)); config.parameters = [:] }))
                         .font(.system(.callout,design:.monospaced)).frame(minHeight:200)
+                        .scrollContentBackground(.hidden).padding(8)
+                        .background(Color.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:14))
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .accessibilityIdentifier("script.source")
                     Button("Validate & Preview") { evaluate(false) }.disabled(running)
@@ -29,7 +31,7 @@ struct ScriptEditor: View {
                             .frame(height:205)
                     }
                     ForEach(config.parameters.keys.sorted(),id:\.self) { key in
-                        Stepper(key+" "+String(Int(config.parameters[key] ?? 1)),value:Binding(get:{config.parameters[key] ?? 1},set:{config.parameters[key] = $0}),in:1...500)
+                        ParameterControl(name:key.capitalized,value:Binding(get:{config.parameters[key] ?? 1},set:{config.parameters[key] = $0}))
                     }
                 }
                 Section("Quick guide") {
@@ -44,7 +46,7 @@ struct ScriptEditor: View {
                         dismiss()
                     }
                 }
-            }
+            }.deskList()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Custom Indicator").navigationBarTitleDisplayMode(.inline)
             .onChange(of:config) { if config != validated { output = nil; message = "" } }

@@ -50,7 +50,7 @@ struct FlowView: View {
                         }
                     }
                 } else { trades }
-            }
+            }.deskList()
             .navigationTitle(env.selectedSymbol.ticker + " · Flow")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }

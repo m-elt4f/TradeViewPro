@@ -6,7 +6,7 @@ struct ChartNews: View {
     var body: some View {
         Button { open = true } label: {
             Image(systemName:"bolt.fill").font(.caption.bold()).foregroundStyle(.white)
-                .frame(width:24,height:24).background(.purple.gradient,in:Circle()).padding(6).contentShape(Rectangle())
+                .frame(width:24,height:24).background(.purple.gradient,in:Circle()).padding(9).contentShape(Rectangle())
         }.accessibilityLabel("Chart news").accessibilityIdentifier("chart.news")
         .sheet(isPresented:$open) {
             NavigationStack {
@@ -75,8 +75,7 @@ struct NewsDesk: View {
             ForEach(visible) { row in
                 DeskRow(row:row,dari:dari,relevant:!calendar && row.matches(symbol) ? symbol.ticker:nil)
             }
-        }
-        .scrollContentBackground(.hidden)
+        }.deskList()
         .onAppear { if focused { filter = 1 } }
         .refreshable { await refresh() }
         .task(id:calendar) {

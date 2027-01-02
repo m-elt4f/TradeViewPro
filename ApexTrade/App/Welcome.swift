@@ -7,10 +7,9 @@ struct Welcome: View {
     private var still: Bool { reduced || ProcessInfo.processInfo.arguments.contains("-stillIntro") }
     private let bars: [(CGFloat,CGFloat)] = [(372,555),(417,507),(464,475),(512,481),(559,506),(607,541),(658,462),(703,421),(750,397),(799,417),(846,378),(893,344)]
     private func glass(_ title: String, _ size: CGFloat, _ delay: Double) -> some View {
-        Text(title).font(.system(size:size,weight:.medium,design:.rounded))
+        Text(title).tracking(title == "To" ? 3 : -1).font(.system(size:size,weight:.light,design:.default))
             .foregroundStyle(.linearGradient(colors:[.white,.white.opacity(0.56),.white],startPoint:.top,endPoint:.bottom))
-            .shadow(color:.blue.opacity(0.34),radius:13)
-            .overlay { sheen(delay+0.18) }.mask(Text(title).font(.system(size:size,weight:.medium,design:.rounded)))
+            .overlay { sheen(delay+0.18) }.mask(Text(title).tracking(title == "To" ? 3 : -1).font(.system(size:size,weight:.light,design:.default)))
             .opacity(show || still ? 1:0).offset(y:show || still ? 0:14)
             .animation(still ? nil : .easeOut(duration:0.65).delay(delay),value:show)
     }
@@ -26,14 +25,19 @@ struct Welcome: View {
     }
     var body: some View {
         ZStack {
-            RadialGradient(colors:[Color(red:0.025,green:0.075,blue:0.16),.black],center:.center,startRadius:0,endRadius:440).ignoresSafeArea()
+            RadialGradient(colors:[Color(hex:"#092B43"),Color(hex:"#030915"),.black],center:UnitPoint(x:0.5,y:0.47),startRadius:20,endRadius:365).ignoresSafeArea()
             GeometryReader { g in
-                let width = min(g.size.width*0.99,max(60,g.size.height-96)*0.88,560)
+                let width = min(g.size.width*0.99,max(60,g.size.height-96)*0.81,560)
                 let k = width/1254
                 VStack(spacing:0) {
                     Spacer()
-                    glass("Welcome",width*0.125,0.08)
-                    glass("To",width*0.067,0.44).padding(.top,10)
+                    glass("Welcome",width*0.135,0.08)
+                    HStack(spacing:14) {
+                        Rectangle().fill(.linearGradient(colors:[.clear,.white.opacity(0.4)],startPoint:.leading,endPoint:.trailing)).frame(width:width*0.14,height:1)
+                        glass("To",width*0.052,0.42)
+                        Rectangle().fill(.linearGradient(colors:[.white.opacity(0.4),.clear],startPoint:.leading,endPoint:.trailing)).frame(width:width*0.14,height:1)
+                    }.padding(.vertical,width*0.026).opacity(show || still ? 1:0)
+                        .animation(still ? nil:.easeOut(duration:0.55).delay(0.42),value:show)
                     ZStack(alignment:.topLeading) {
                         Image("BrandEarth").resizable().frame(width:width,height:902*k)
                             .mask(RadialGradient(colors:[.white,.white,.clear],center:UnitPoint(x:0.495,y:0.55),startRadius:365*k,endRadius:445*k))
@@ -47,17 +51,21 @@ struct Welcome: View {
                                 .animation(still ? nil : .spring(duration:0.62,bounce:0.16).delay(1.42+Double(i)*0.07),value:show)
                         }
                     }.accessibilityHidden(true)
-                    Image("BrandTitle").resizable().scaledToFit().frame(width:974*k)
+                    Image("BrandTitle").resizable().scaledToFit().frame(width:862*k)
                         .overlay { sheen(2.73).mask(Image("BrandTitle").resizable().luminanceToAlpha()) }
                         .mask(LinearGradient(stops:[.init(color:.clear,location:0),.init(color:.white,location:0.08),.init(color:.white,location:0.94),.init(color:.clear,location:1)],startPoint:.top,endPoint:.bottom))
-                        .blendMode(.screen).accessibilityLabel("Trade World")
+                        .padding(.top,12*k).blendMode(.screen).accessibilityLabel("Trade World")
                         .opacity(show || still ? 1:0).animation(still ? nil : .easeOut(duration:0.55).delay(2.55),value:show)
                     Spacer()
                     VStack(spacing:6) {
                         Button(action:finish) {
-                            Text("Continue").font(.headline).frame(width:205,height:48).liquidGlassPill(isActive:true)
+                            HStack {
+                                Text("Continue").font(.headline)
+                                Image(systemName:"arrow.right").font(.body.weight(.medium))
+                            }.frame(maxWidth:268,minHeight:54).liquidGlassPill(isActive:true)
                         }.buttonStyle(.plain)
                             .accessibilityIdentifier("intro.finish")
+                            .opacity(show || still ? 1:0).animation(still ? nil:.easeOut(duration:0.55).delay(3.15),value:show)
                     }.padding(.bottom,12)
                 }.frame(width:g.size.width,height:g.size.height)
             }

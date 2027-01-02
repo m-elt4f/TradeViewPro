@@ -40,8 +40,7 @@ struct ToolsHubView: View {
                         Label("Settings & API Keys", systemImage: "gearshape.fill")
                     }
                 }
-            }
-            .scrollContentBackground(.hidden)
+            }.deskList().symbolRenderingMode(.hierarchical)
             .navigationTitle("Tools")
         }
     }
@@ -72,7 +71,7 @@ private struct SavedLayoutsListView: View {
                     env.persistLayouts()
                 }
             }
-        }
+        }.deskList()
         .navigationTitle("Saved Layouts")
     }
 }

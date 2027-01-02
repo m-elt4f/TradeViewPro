@@ -3,10 +3,10 @@ import SwiftUI
 /// Apple Liquid Glass visual design tokens supporting native Dark and Light appearances.
 enum LiquidGlassTheme {
     // MARK: - Brand & Semantic Colors
-    static let accent = Color(hex: "#38BDF8")
+    static let accent = Color(hex: "#5ED9F2")
     static let accentSecondary = Color(hex: "#818CF8")
-    static let bullish = Color(hex: "#10B981")
-    static let bearish = Color(hex: "#F43F5E")
+    static let bullish = Color(hex: "#38DBAA")
+    static let bearish = Color(hex: "#FF6479")
     static let warning = Color(hex: "#F59E0B")
     static let neutral = Color.secondary
 
@@ -15,12 +15,12 @@ enum LiquidGlassTheme {
         if colorScheme == .dark {
             return LinearGradient(
                 colors: [
-                    Color(hex: "#060911"),
-                    Color(hex: "#0B1221"),
-                    Color(hex: "#090E1A")
+                    Color(hex: "#0B1A24"),
+                    Color(hex: "#070B11"),
+                    Color(hex: "#030507")
                 ],
                 startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                endPoint: .center
             )
         } else {
             return LinearGradient(
@@ -74,12 +74,7 @@ struct LiquidGlassCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(LiquidGlassTheme.glassBorder(for: colorScheme), lineWidth: 0.9)
             )
-            .shadow(
-                color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.08),
-                radius: 5,
-                x: 0,
-                y: 3
-            )
+
     }
 }
 
@@ -106,7 +101,40 @@ struct LiquidGlassPillModifier: ViewModifier {
     }
 }
 
+private struct DeskSurface: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content:Content) -> some View {
+        content.background { LiquidGlassTheme.ambientGradient(for:scheme).ignoresSafeArea() }
+            .tint(scheme == .dark ? LiquidGlassTheme.accent:Color(hex:"#006783"))
+    }
+}
+
 extension View {
+    func deskSurface() -> some View { modifier(DeskSurface()) }
+
+    func deskList() -> some View {
+        self.scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight,52)
+            .listSectionSpacing(18)
+            .fontDesign(.rounded)
+            .deskSurface()
+    }
+
+    @ViewBuilder func floatingSurface(_ radius:CGFloat) -> some View {
+        if #available(iOS 26.0,*) {
+            self.glassEffect(.regular,in:RoundedRectangle(cornerRadius:radius))
+        } else {
+            self.liquidGlassCard(cornerRadius:radius)
+        }
+    }
+
+    func filterPill(_ selected:Bool = false) -> some View {
+        self.foregroundStyle(selected ? Color.black:Color.primary)
+            .background(selected ? LiquidGlassTheme.accent:Color.primary.opacity(0.08),in:Capsule())
+            .frame(minHeight:44).contentShape(Rectangle())
+            .accessibilityAddTraits(selected ? .isSelected:[])
+    }
+
     func liquidGlassCard(cornerRadius: CGFloat = 20, material: Material = .ultraThinMaterial) -> some View {
         modifier(LiquidGlassCardModifier(cornerRadius: cornerRadius, material: material))
     }

@@ -54,7 +54,7 @@ struct StrategyLab: View {
                     LabeledContent("Profit factor",value:result.profitFactor.map { String(format:"%.2f",$0) } ?? "No losses")
                 }
             }
-        }.navigationTitle("Strategy lab")
+        }.deskList().navigationTitle("Strategy lab")
     }
 
     func run() {

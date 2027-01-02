@@ -202,7 +202,7 @@ struct DrawingToolbarView: View {
                         }
                     }
                 }
-            }
+            }.deskList()
             .navigationTitle("Drawings")
             .onAppear { if env.selectedDrawingID != nil { tab = 1 } }
             .toolbar {
