@@ -1,6 +1,6 @@
 # Trade World
 
-Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 7 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
+Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 8 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
 
 - [Build and signing](docs/INSTALLATION.md)
 - [Provider coverage and sample boundaries](docs/API_KEYS_AND_LICENSING.md)
@@ -8,7 +8,13 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
-## Trade World 1.0 Beta 7
+## Trade World 1.0 Beta 8
+
+[Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.8/TradeWorld-v1.0-Beta8.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.8/SHA256SUMS.txt) · [67 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53259403275)
+
+The chart robot blinks and rests after five seconds. Tap it for bilingual chart chat. Indicator parameters now have individual controls. Both demo accounts use matching balance cards and confirmation dialogs. The new welcome appears on first install only.
+
+## Previous · Trade World 1.0 Beta 7
 
 [Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.7/TradeWorld-v1.0-Beta7.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.7/SHA256SUMS.txt) · [65 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53251970103)
 

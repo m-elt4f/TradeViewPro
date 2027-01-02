@@ -2,6 +2,12 @@
 
 ## Beta 8
 
+Published [Beta 8](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.8) from 8bda35753d539374eb212dd02434e5dfefe33f08. [Final CI](https://github.com/m-elt4f/TradeViewPro/actions/runs/53259403275) passed 56 core and 11 UI tests with zero failures, retries or skips, plus the Node access regression. Reviewed all 34 captures including the rotated chart, onboarding, controls, symbol search, status, Markets sections, Watchlist, Tools, Settings, both tickets, script preview, drawing selection, chat in both languages and keyboard. Corrected order action size, sheet wrapping and language test confirmed.
+
+Simulator XCTest averages were 5 ms for the viewport math workload, 12 ms for the 40k viewport test and 2.483 s for the Markets scroll gesture with deceleration. Chat submit to accessible reply took 1.877 s. These include simulator or automation overhead. No device FPS, energy measurements, signed upgrade test, exhaustive Dynamic Type matrix or end-to-end Photos import test. Access tests use simulator fixtures. No production service changes.
+
+Verified [public IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.8/TradeWorld-v1.0-Beta8.ipa) and [checksum](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.8/SHA256SUMS.txt). Downloaded 3,097,331 bytes into Windows Downloads. SHA-256 eec32debaa68d544379fd61396a4c607026ba7d32e343582a02166baa92bb5c9 matched CI, release digest, manifest and fresh download. All nine entries passed CRC and length checks. Unsigned iOS arm64, executable 100755, com.apextrade.personal.app 1.0.0 build 8. Verified Beta 7 platform, icon PNGs, bundle identity and permissions match. No signing or installation performed. Earlier build notes follow.
+
 First CI run 53257028800 passed 56 core tests. Chat follow-up failed twice because the test supplied a launch-domain override for the language preference. The hierarchy confirmed two Dari replies. Removed the override and check both language labels. Visual review caught an oversized order button in list layout and single-line news and market status text inherited from the chart. Fixed and added button sizing checks. Rerun required.
 
 Local access regression passed. Added two UI cases plus assertions and screenshots across existing navigation tests. Next check this commit’s macOS run, review captures and verify the unsigned archive before publishing.
