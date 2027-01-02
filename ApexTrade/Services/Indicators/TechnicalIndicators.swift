@@ -4,6 +4,18 @@ import Foundation
 /// Every calculation operates strictly on real OHLCV candle data.
 enum TechnicalIndicators {
 
+    // Only called for a still-forming final bar. History installs, rollovers and config edits rebuild.
+    static func reviseEMA(_ config:IndicatorConfig,rows:[Candle],prior:IndicatorOutput) -> IndicatorOutput? {
+        guard config.type == .ema,prior.configID == config.id,let current = rows.last,
+              var line = prior.series["main"],line.count >= 2,
+              line.last?.time == current.timestamp.timeIntervalSince1970 else { return nil }
+        let period = max(1,Int(config.parameters["period"] ?? 20))
+        let previous = line[line.count-2].value
+        let value = (current.close-previous)*(2/Double(period+1))+previous
+        line[line.count-1] = IndicatorSeriesPoint(time:current.timestamp.timeIntervalSince1970,value:value)
+        return IndicatorOutput(config:config,series:["main":line])
+    }
+
     static func compute(config: IndicatorConfig, candles: [Candle]) -> IndicatorOutput {
         if config.type == .custom,config.script != nil {
             return (try? ChartScript.run(config,on:candles).output) ?? IndicatorOutput(config:config)

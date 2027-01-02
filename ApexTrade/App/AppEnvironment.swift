@@ -63,9 +63,12 @@ final class AppEnvironment {
             }
         }
     }
+    private var completedStudyBar:Date?
     var indicatorOutputs: [IndicatorOutput] = []
     var indicatorTemplates: [IndicatorTemplate] = []
     var findings: [Finding] = []
+    var showingSignals = false
+    private var venueLocked = false
     var technicalSummary: TechnicalAnalysisSummary?
 
     // Drawings
@@ -386,7 +389,7 @@ final class AppEnvironment {
                 apply(prints,to:&candles,timeframe:timeframe)
                 dataFreshness = .realTime
                 if now >= nextAnalysis {
-                    recomputeIndicators()
+                    recomputeIndicators(tick:true)
                     nextAnalysis = now.addingTimeInterval(candles.count > 5000 ? 5 : 1)
                 }
             }
@@ -419,10 +422,10 @@ final class AppEnvironment {
             guard (reconnect && elapsed > 4) || (elapsed > 15 && (generation == nil || needsHistory)) else { continue }
             lastChartCheck = Date()
             var target = symbol
-            if generation == nil, let other = symbol.alternate,
+            if !venueLocked,generation == nil, let other = symbol.alternate,
                await TradeHub.shared.revision(other.provider) != nil { target = other }
             guard token == requestID else { continue }
-            if let result = try? await MarketDataManager.shared.fetchCandles(symbol:target,timeframe:tf),
+            if let result = try? await MarketDataManager.shared.fetchCandles(symbol:target,timeframe:tf,fallback:!venueLocked),
                token == requestID, !Task.isCancelled, result.freshness != .cached {
                 let resolvedGeneration = await TradeHub.shared.revision(result.symbol.provider)
                 guard token == requestID else { continue }
@@ -457,7 +460,8 @@ final class AppEnvironment {
     var loadingHistory = false
     var tape: [TradePrint] = []
 
-    func loadChart(symbol: MarketSymbol, timeframe: Timeframe) async {
+    func loadChart(symbol: MarketSymbol, timeframe: Timeframe,strictVenue:Bool = false) async {
+        venueLocked = strictVenue
         let preference = ChartPreference(symbol,timeframe)
         preference.store()
         let timeframe = preference.timeframe
@@ -489,7 +493,7 @@ final class AppEnvironment {
         recentSymbolIDs = Array(recentSymbolIDs.prefix(12))
         await save(recentSymbolIDs, key: Keys.recents)
         do {
-            let res = try await MarketDataManager.shared.fetchCandles(symbol: symbol, timeframe: timeframe)
+            let res = try await MarketDataManager.shared.fetchCandles(symbol: symbol, timeframe: timeframe,fallback:!strictVenue)
             guard token == requestID else { return }
             let revision = await TradeHub.shared.revision(res.symbol.provider)
             guard token == requestID else { return }
@@ -525,22 +529,29 @@ final class AppEnvironment {
         }
     }
 
-    func recomputeIndicators() {
+    func recomputeIndicators(tick:Bool = false) {
+        if !tick { completedStudyBar = nil }
+        let revise = tick && completedStudyBar != nil && completedStudyBar == candles.last?.timestamp
+        let previous = revise ? indicatorOutputs:[]
+        let patterns = findings
         analysisTask?.cancel()
         let series = candles, configs = activeIndicators.filter(\.isEnabled), id = selectedSymbol.id, tf = timeframe
+        let includeSignals = showingSignals
         analysisTask = Task {
             let worker = Task.detached(priority: .userInitiated) {
                 let outputs = configs.compactMap { config -> IndicatorOutput? in
                     guard !Task.isCancelled else { return nil }
+                    if config.type == .ema,let old = previous.first(where:{ $0.configID == config.id }),let updated = TechnicalIndicators.reviseEMA(config,rows:series,prior:old) { return updated }
                     return TechnicalIndicators.compute(config: config, candles: series)
                 }
-                return (outputs, TechnicalAnalysisEngine.analyze(symbolID: id, timeframe: tf, candles: series), PatternEngine.detect(Array(series.dropLast().suffix(160))))
+                return (outputs, includeSignals ? TechnicalAnalysisEngine.analyze(symbolID: id, timeframe: tf, candles: series):nil, revise ? patterns:PatternEngine.detect(Array(series.dropLast().suffix(160))))
             }
             let result = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             guard !Task.isCancelled else { return }
+            completedStudyBar = series.last?.timestamp
             indicatorOutputs = result.0
             technicalSummary = result.1
-            findings = result.2
+            if !revise { findings = result.2 }
         }
     }
 

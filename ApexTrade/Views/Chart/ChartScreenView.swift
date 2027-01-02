@@ -12,11 +12,13 @@ struct ChartScreenView: View {
     @State private var intervals = false
     @State private var more = false
     @State private var afterMore: (() -> Void)?
+    @State private var smart = false
+    @State private var levels:[Double] = []
     @State private var spread = false
     @State private var showFlow = false
     @State private var showOptions = false
-    @State private var replay: Int?
-    @State private var playing = false
+    @State private var practice:PracticeSession?
+    @State private var queuedPractice:PracticeSession?
     @State private var multiple = 1
     @State private var ticks = 0
     @State private var box = 0.0
@@ -77,18 +79,9 @@ struct ChartScreenView: View {
                     }
                 }
                 .frame(maxWidth:.infinity,maxHeight:.infinity)
-                if let replay, env.candles.count > 1 {
-                    HStack {
-                        Button(playing ? "Pause" : "Play") { playing.toggle() }
-                        Slider(value:Binding(get: { Double(min(replay,env.candles.count)) },
-                                             set: { self.replay = Int($0) }),in:1...Double(env.candles.count),step:1)
-                        Button("+1") { self.replay = min(replay+1,env.candles.count) }
-                        Button("End") { playing = false; self.replay = nil }
-                    }.padding(.horizontal)
-                }
-
             }
-            .overlay { ChartAssistant(replay:replay) }
+            .overlay { ChartAssistant(replay:nil) }
+            .fullScreenCover(item:$practice) { session in ReplayPractice(session:session) }
             .onChange(of:env.activeDrawingTool) { if env.activeDrawingTool != nil { quick = false } }
             .navigationBarHidden(true)
             .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
@@ -104,20 +97,16 @@ struct ChartScreenView: View {
                 let frame = ChartFrame(data,viewport.value,CGSize(width:400,height:600),scale,oscillator:false)
                 FlowView(visible:Array(frame.rows))
             }
-            .sheet(isPresented:$showOptions) { options }
+            .sheet(isPresented:$showOptions,onDismiss:openPractice) { options }
             .onChange(of:env.selectedSymbol.id + env.timeframe.rawValue) { reset() }
-            .task(id:playing) {
-                while playing, let n = replay, n < env.candles.count {
-                    try? await Task.sleep(for:.milliseconds(450))
-                    guard !Task.isCancelled else { return }
-                    replay = n+1
-                }
-                playing = false
-            }
             .sheet(isPresented: $showIndicators) { IndicatorPickerView() }
             .sheet(isPresented: $showDrawingTools) { DrawingToolbarView() }
             .sheet(isPresented: $showSymbolPicker) { symbolSearchSheet }
-            .sheet(isPresented: $showAnalysisSheet) { technicalSummarySheet }
+            .sheet(isPresented: $showAnalysisSheet) {
+                technicalSummarySheet.onAppear { env.showingSignals = true; env.recomputeIndicators() }
+                    .onDisappear { env.showingSignals = false }
+            }
+            .sheet(isPresented:$smart) { SmartAnalysis(levels:$levels) }
             .alert("Save Chart Layout", isPresented: $showSaveLayoutAlert) {
                 TextField("Layout name", text: $layoutNameInput)
                 Button("Save") {
@@ -131,9 +120,9 @@ struct ChartScreenView: View {
     }
 
     private var headerCard: some View {
-        let quote = replay == nil ? env.rowQuote(env.selectedSymbol) : nil
+        let quote = env.rowQuote(env.selectedSymbol)
         let lastPrice = quote?.price ?? env.livePriceTick?.price ?? env.candles.last?.close
-        let price = replay.flatMap { env.candles.prefix($0).last?.close } ?? lastPrice
+        let price = lastPrice
         return HStack(spacing:1) {
             Button { showSymbolPicker = true } label: {
                 VStack(alignment:.leading,spacing:2) {
@@ -172,6 +161,12 @@ struct ChartScreenView: View {
                         .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                 }
             }.minimumScaleFactor(0.65).padding(.horizontal,4)
+            Button {
+                if levels.isEmpty { smart = true } else { levels = [] }
+            } label: {
+                Image(systemName:levels.isEmpty ? "waveform.path.ecg":"xmark.circle.fill")
+                    .frame(width:34,height:44).contentShape(Rectangle())
+            }.accessibilityIdentifier("chart.smart").accessibilityLabel(levels.isEmpty ? "Smart analysis":"Clear highlights")
             ChartNews(symbol:env.selectedSymbol)
             if isFullscreen {
                 Button { isFullscreen = false } label: {
@@ -212,7 +207,6 @@ struct ChartScreenView: View {
     }
 
     private func badge(at date: Date) -> String {
-        if let replay { return "REPLAY \(replay)" }
         if ticks > 0 { return "\(ticks) ticks" }
         if multiple > 1 { return "\(multiple) × \(env.timeframe.rawValue)" }
         if env.selectedSymbol.sampled {
@@ -231,7 +225,7 @@ struct ChartScreenView: View {
     }
 
     private func reset() {
-        replay = nil; playing = false; multiple = 1; ticks = 0; export = nil; viewport.value = Viewport()
+        levels = []; multiple = 1; ticks = 0; export = nil; viewport.value = Viewport()
     }
 
     private var source: [Candle] {
@@ -244,16 +238,16 @@ struct ChartScreenView: View {
                               close:prices.last!,volume:batch.reduce(0) { $0+$1.size })
             }
         }
-        let bars = replay.map { Array(env.candles.prefix($0)) } ?? env.candles
+        let bars = env.candles
         return multiple == 1 ? bars : ChartTransformations.aggregate(bars,targetIntervalSeconds:Double(multiple)*env.timeframe.seconds)
     }
 
     private var chartCanvas: some View {
         let kind: ChartType = env.selectedSymbol.sampled || (env.selectedSymbol.daily && env.timeframe == .d1) ? .line : env.chartType
         let rows = ChartTransformations.display(source,type:kind,box:box)
-        let studies = replay == nil && ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
+        let studies = ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
         return NativeChart(data:rows,outputs:studies,type:kind,precision:env.selectedSymbol.pricePrecision,
-                           view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,findings:showPatterns && replay == nil && ticks == 0 && multiple == 1 ? env.findings : [])
+                           view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,snapSource:multiple == 1 && ticks == 0 && !env.selectedSymbol.sampled && !env.selectedSymbol.daily,levels:levels,findings:showPatterns && ticks == 0 && multiple == 1 ? env.findings : [])
             .overlay {
                 if env.selectedSymbol.sampled && !rows.isEmpty {
                       Text("Gold API · Sampled while open · No volume or backfill").font(.caption2).padding(4).background(.thinMaterial,in:Capsule()).frame(maxHeight:.infinity,alignment:.top).allowsHitTesting(false)
@@ -294,12 +288,8 @@ struct ChartScreenView: View {
                         if env.loadingHistory { ProgressView() }
                     }
                     if let message = env.lastErrorMessage { Text(message).font(.caption) }
-                    Button("Replay from midpoint") {
-                        reset(); env.layoutMode = .single
-                        replay = max(1,env.candles.count/2)
-                        showOptions = false
-                    }.disabled(env.candles.count < 2)
-                    Text("Replay changes the chart only. Alerts and paper orders continue using current prices.").font(.caption)
+                    Button("Replay practice") { queuedPractice = snapshot(); showOptions = false }.disabled(!canPractice)
+                    Text("Choose a starting point before trading. The independent practice ledger ends when you leave. Live alerts and demo orders continue in the background.").font(.caption)
                 }
                 Section("Export source candles") {
                     Button("Prepare CSV") { prepareExport(json:false) }
@@ -338,6 +328,17 @@ struct ChartScreenView: View {
         }
     }
 
+    private var canPractice:Bool {
+        !env.selectedSymbol.sampled && !env.selectedSymbol.daily && ChartFrame.lowerBound(env.candles,History.bucket(Date(),env.timeframe).timeIntervalSince1970) >= 2
+    }
+    private func snapshot() -> PracticeSession? {
+        let tf = env.timeframe
+        let n = ChartFrame.lowerBound(env.candles,History.bucket(Date(),tf).timeIntervalSince1970)
+        guard n >= 2 else { return nil }
+        return PracticeSession(symbol:env.selectedSymbol,tf:tf,rows:Array(env.candles.prefix(n)),configs:env.activeIndicators.filter(\.isEnabled))
+    }
+    private func openPractice() { practice = queuedPractice; queuedPractice = nil }
+
     private var compactTools: some View {
         HStack(spacing:0) {
             Button { env.layoutMode = .single; showDrawingTools = true } label: {
@@ -362,6 +363,7 @@ struct ChartScreenView: View {
             List {
                 Section {
                     Button("Chart controls",systemImage:"slider.horizontal.3") { choose { showOptions = true } }
+                    Button("Replay practice",systemImage:"backward.end") { choose { practice = snapshot() } }.disabled(!canPractice)
                     Button("Drawing favorites",systemImage:"star") { choose { env.layoutMode = .single; quick = true } }
                     Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false); more = false }.disabled(env.undoStack.isEmpty)
                     Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true); more = false }.disabled(env.redoStack.isEmpty)
@@ -389,6 +391,7 @@ struct ChartScreenView: View {
                     Button("Fullscreen",systemImage:"arrow.up.left.and.arrow.down.right") { choose { isFullscreen = true } }
                 }
                 Section("Analysis") {
+                    Button("Smart analysis",systemImage:"waveform.path.ecg") { choose { smart = true } }
                     Button("Spread…",systemImage:"chart.line.uptrend.xyaxis") { choose { spread = true } }
                     Button("Flow",systemImage:"chart.bar.xaxis") { choose { showFlow = true } }
                     Button("Signals",systemImage:"gauge.with.needle") { choose { showAnalysisSheet = true } }

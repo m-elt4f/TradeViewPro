@@ -137,7 +137,7 @@ struct ChartMessage: Identifiable {
         let raw = text.trimmingCharacters(in:.whitespacesAndNewlines)
         if let prior = previous {
             if let interval = Timeframe(rawValue:raw) { return ChartRequest(symbol:prior.symbol,interval:interval) }
-            if ["again","refresh","update","دوباره","تازهکن"].contains(ChartRequest.key(raw)) { return prior }
+            if ["again","refresh","update","دوباره","تازهکن","why","چرا","trend","روند","حمایت","مقاومت","support","resistance","levels","volume","حجم","rsi","bullish","bearish","صعودی","نزولی"].contains(ChartRequest.key(raw)) { return prior }
         }
         return ChartRequest.command(raw,selected:symbol,tf:tf)
     }
@@ -187,7 +187,7 @@ private struct ResearchPanel: View {
         let message = ChartMessage(user:true,text:label,rtl:label.unicodeScalars.contains { (0x0600...0x06ff).contains($0.value) })
         thread.append(message)
         let selected = env.selectedSymbol,tf = env.timeframe,language = english
-        let bars = env.candles,outputs = env.indicatorOutputs
+        let bars = Array(env.candles.suffix(301)),outputs = env.indicatorOutputs
         let loading = env.isLoadingChart, freshness = env.dataFreshness
         work = Task {
             defer { if !Task.isCancelled { work = nil } }
@@ -231,9 +231,16 @@ private struct ResearchPanel: View {
                 }
                 let report = await withTaskCancellationHandler { await analysis.value } onCancel: { analysis.cancel() }
                 try Task.checkCancellation()
+                let key = ChartRequest.key(text)
+                let sections = report.components(separatedBy:"\n\n")
+                let topics = [["trend","روند","why","چرا"],["حمایت","مقاومت","support","resistance","levels"],["volume","حجم","rsi"],["bullish","صعودی"],["bearish","نزولی"]]
+                var answer = report
+                if image == nil,sections.count >= 7,let topic = topics.firstIndex(where:{ $0.contains(key) }) {
+                    answer = (Array(sections.dropLast(6))+[sections[sections.count-6+topic],sections.last!]).joined(separator:"\n\n")
+                }
                 let introduction = t("Baymax · Let’s check the evidence first.\n","بیمکس · نخست شواهد چارت را ببینیم.\n")
-                let badge = current && replay != nil ? "REPLAY":source.badgeText
-                reply("\(introduction)\(prefix)\(badge) · \(report)")
+                let badge = current && replay != nil ? "REPLAY":(source == .realTime && !current ? "REST":source.badgeText)
+                reply("\(introduction)\(prefix)\(badge) · \(answer)")
             } catch {
                 if !Task.isCancelled { reply(t("Image or market data unavailable. Check the source and retry.","تصویر یا دادهٔ بازار در دسترس نیست. دوباره تلاش کنید.")) }
             }

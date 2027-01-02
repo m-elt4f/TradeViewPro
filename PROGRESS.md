@@ -2,6 +2,8 @@
 
 ## Beta 9
 
+Added current and strict-venue interval analysis, temporary highlights, bilingual explanations, follow-ups, isolated historical practice and incremental same-bar EMA. The full Signals engine now runs when its panel is open. Build version 9. Next validate with focused tests and screenshot review.
+
 Checkpoint from Beta 8. Baseline run 53259403275 averages 5 ms viewport math, 12 ms large viewport, 115710 kB peak, 2.483 s Markets drag/deceleration. Found independent text passes, full plot loupe candle generation and repeated study work. Added priority layout, source wick placement, directional TP/SL and drawing-based risk sheet. Pending analysis, replay, tests and verification.
 
 ## Beta 8

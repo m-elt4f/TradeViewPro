@@ -40,7 +40,7 @@ struct ChartFrame {
     var analysis = StudyCache()
     var synthetic = false
 
-    init(_ data: [Candle], _ view: Viewport, _ size: CGSize, _ mode: String, oscillator: Bool) {
+    init(_ data: [Candle], _ view: Viewport, _ size: CGSize, _ mode: String, oscillator: Bool, levels:[Double] = []) {
         self.data = data
         let visible = min(Double(data.count),max(1,view.bars))
         let edge = Double(data.count) - min(max(0,Double(data.count)-visible),view.position(data))
@@ -53,6 +53,7 @@ struct ChartFrame {
         dx = width * (view.projection ? 0.74 : 1) / max(1,visible)
         var minP = slice.first?.low ?? 0, maxP = slice.first?.high ?? 1
         for bar in slice { minP = min(minP,bar.low); maxP = max(maxP,bar.high) }
+        for level in levels where level.isFinite { minP = min(minP,level); maxP = max(maxP,level) }
         let useLog = mode == "Log" && minP > 0
         scale = useLog ? "Log" : (mode == "Log" ? "Linear" : mode)
         let a = useLog ? log(minP) : minP
@@ -236,7 +237,7 @@ struct NativeChart: View {
     }
 
     private func chartFrame(_ size: CGSize) -> ChartFrame {
-        var frame = ChartFrame(data,view,size,scale,oscillator:outputs.contains { !$0.isOverlay })
+        var frame = ChartFrame(data,view,size,scale,oscillator:outputs.contains { !$0.isOverlay },levels:levels)
         frame.analysis = analysis
         frame.synthetic = [.heikinAshi,.renko,.range,.kagi,.pointFigure].contains(type)
         return frame
