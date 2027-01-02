@@ -26,15 +26,15 @@ struct SpreadView: View {
                 if let comparison {
                     Button("Recalculate \(primary.ticker) − \(comparison.ticker) × \(multiplier.formatted())") { load(comparison) }
                 }
-                Text(status).font(.caption)
+                Text(status).font(Desk.caption)
                 if !results.isEmpty {
                     NativeChart(data:results,outputs:[],type:.line,precision:primary.pricePrecision,view:$viewport)
                 }
                 Spacer()
-                Text("Snapshot of matching closes only, in \(primary.quoteCurrency). No synthetic highs, lows or trade volume.").font(.caption)
+                Text("Snapshot of matching closes only, in \(primary.quoteCurrency). No synthetic highs, lows or trade volume.").font(Desk.caption)
             }
             .padding()
-            .navigationTitle("Spread")
+            .deskTitle("Spread")
             .toolbar { Button("Done") { dismiss() } }
         }
     }

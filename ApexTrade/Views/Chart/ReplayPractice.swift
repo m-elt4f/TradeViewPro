@@ -114,7 +114,7 @@ struct ReplayPractice:View {
         NavigationStack {
             VStack(spacing:6) {
                 Text(session.symbol.ticker+" · "+session.symbol.exchange+" · "+session.tf.rawValue+" · "+last.timestamp.formatted())
-                    .font(.caption.monospacedDigit())
+                     .font(Desk.caption.monospacedDigit())
                 NativeChart(data:session.revealed(count),outputs:rendered == count ? outputs:[],type:.candlestick,
                             precision:session.symbol.pricePrecision,view:$camera,levels:book.position.map { [$0.stop,$0.entry,$0.target] } ?? [])
                 HStack {
@@ -123,15 +123,15 @@ struct ReplayPractice:View {
                     Button("+1") { running = false; step() }.disabled(finished).accessibilityIdentifier("practice.next")
                     Button("Ledger") { running = false; ticket = true }
                     Button("Analysis") { running = false; report = true }
-                }.buttonStyle(.bordered).font(.subheadline).padding(.horizontal,6)
+                }.buttonStyle(.bordered).font(Desk.secondary).padding(.horizontal,6)
                 if book.history.isEmpty && book.position == nil && book.pending == nil {
                     Slider(value:Binding(get:{Double(count)},set:{ running = false; count = Int($0); camera = Viewport() }),
                            in:1...Double(session.rows.count),step:1).padding(.horizontal)
                         .accessibilityLabel("Starting candle")
                 }
                 Text("\(count) / \(session.rows.count) · "+PriceFormatter.currency(book.balance)+" · "+book.message)
-                    .font(.caption.monospacedDigit()).accessibilityIdentifier("practice.progress")
-            }.deskSurface().navigationTitle("Replay · DEMO").navigationBarTitleDisplayMode(.inline)
+                     .font(Desk.caption.monospacedDigit()).accessibilityIdentifier("practice.progress")
+            }.deskSurface().deskTitle("Replay · DEMO")
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) { Button("End") { running = false; dismiss() } }
                     ToolbarItem(placement:.primaryAction) { Button("Reset") { running = false; asking = true } }
@@ -143,7 +143,7 @@ struct ReplayPractice:View {
                 .sheet(isPresented:$report) {
                     NavigationStack {
                         ScrollView { Text(rendered == count ? reading:"Calculating…").padding() }
-                            .deskSurface().navigationTitle("Historical only").navigationBarTitleDisplayMode(.inline)
+                            .deskSurface().deskTitle("Historical only")
                             .toolbar { Button("Done") { report = false } }
                     }
                 }
@@ -212,17 +212,17 @@ private struct PracticeTicket:View {
                         if book.pending != nil { dismiss() }
                     }
                 }
-                Text("Historical simulation · 1×, 0.1% per side. Next observed open, adverse stop gaps at open, targets capped. Stop first if both touched. Last bar closes remaining exposure. No depth, funding or FX conversion. Ending discards this ledger.").font(.caption)
+                Text("Historical simulation · 1×, 0.1% per side. Next observed open, adverse stop gaps at open, targets capped. Stop first if both touched. Last bar closes remaining exposure. No depth, funding or FX conversion. Ending discards this ledger.").font(Desk.caption)
                 Section("History") {
                     ForEach(book.history.reversed()) { fill in
                         VStack(alignment:.leading) {
                             Text(fill.reason+" · "+PriceFormatter.currency(fill.net)).bold()
                             Text(Study.price(fill.order.entry)+" → "+Study.price(fill.exit)+" · Fees "+Study.price(fill.fees))
-                            Text(fill.when.formatted()).font(.caption)
+                            Text(fill.when.formatted()).font(Desk.caption)
                         }
                     }
                 }
-            }.deskList().navigationTitle("Practice ledger").navigationBarTitleDisplayMode(.inline)
+            }.deskList().deskTitle("Practice ledger")
                 .toolbar { Button("Done") { dismiss() } }
         }
     }

@@ -44,7 +44,7 @@ private struct GridPane: View {
                 }
             } label: {
                 Text("\(resolved.ticker) \(tf.rawValue) \(index == 0 ? (env.dataFreshness == .realTime && env.livePriceTick == nil ? "REST":env.dataFreshness.badgeText) : status)")
-                    .font(.system(size:10,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6)
+                    .font(Desk.badge).lineLimit(1).minimumScaleFactor(0.6)
             }
             SessionBadge(symbol:resolved,compact:true)
             }

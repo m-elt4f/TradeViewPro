@@ -171,7 +171,7 @@ struct MessageBubble: View {
                 .environment(\.layoutDirection,item.rtl ? .rightToLeft:.leftToRight)
                 .accessibilityIdentifier(item.user ? "research.user":"research.result")
         }
-        .padding(.vertical,13).padding(.horizontal,16)
+        .padding(.vertical,13).padding(.horizontal,Desk.inset)
         .background(item.user ? Color(hex:"#104A61"):Color(hex:"#17191D"),in:UnevenRoundedRectangle(topLeadingRadius:21,bottomLeadingRadius:item.user ? 21:6,bottomTrailingRadius:item.user ? 6:21,topTrailingRadius:21))
         .padding(item.user ? .leading:.trailing,26)
         .frame(maxWidth:.infinity,alignment:item.user ? .trailing:.leading)
@@ -265,8 +265,8 @@ private struct ResearchPanel: View {
                     HStack(spacing:6) {
                         ForEach([t("Why?","چرا؟"),t("Levels","سطوح مهم"),t("Volume","حجم"),t("Invalidation","ابطال")],id:\.self) { topic in
                             Button(topic) { analyze(topic) }
-                                .font(.subheadline).padding(.horizontal,12).frame(minHeight:34)
-                                .background(.white.opacity(0.08),in:Capsule()).frame(minHeight:44)
+                                 .font(Desk.secondary).padding(.horizontal,12).frame(minHeight:34)
+                                .background(.white.opacity(0.08),in:Capsule()).frame(minHeight:Desk.target)
                         }
                     }
                 }.environment(\.layoutDirection,english ? .leftToRight:.rightToLeft)
@@ -274,14 +274,14 @@ private struct ResearchPanel: View {
             HStack {
                 Button { analyze(t("Analyze this chart","این چارت را تحلیل کن")) } label: {
                     Label(t("Analyze Current Chart","تحلیل چارت فعلی"),systemImage:"chart.xyaxis.line")
-                        .font(.subheadline.weight(.semibold))
+                        .font(Desk.action)
                 }.accessibilityIdentifier("research.current").disabled(work != nil)
                 Spacer()
                 if work != nil { ProgressView().controlSize(.small).accessibilityLabel(t("Analyzing","در حال تحلیل")) }
             }.padding(.horizontal,10)
             HStack(alignment:.center,spacing:4) {
                 PhotosPicker(selection:$photo,matching:.images) {
-                    Image(systemName:"plus.circle.fill").font(.title2).frame(width:44,height:44)
+                    Image(systemName:"plus.circle.fill").font(Desk.title).frame(width:Desk.target,height:Desk.target)
                 }.disabled(work != nil).accessibilityLabel(t("Import chart","افزودن عکس چارت"))
                     .accessibilityIdentifier("research.photo")
                 TextField(t("Analyze Bitcoin","بیت کوین را تحلیل کن"),text:$prompt,axis:.vertical)
@@ -290,10 +290,10 @@ private struct ResearchPanel: View {
                     .environment(\.layoutDirection,english ? .leftToRight:.rightToLeft)
                     .accessibilityIdentifier("research.prompt")
                 if work != nil {
-                    Button { stop() } label: { Image(systemName:"stop.circle.fill").font(.title).frame(width:44,height:44) }
+                    Button { stop() } label: { Image(systemName:"stop.circle.fill").font(Desk.title).frame(width:Desk.target,height:Desk.target) }
                         .accessibilityLabel(t("Cancel","لغو"))
                 } else {
-                    Button { analyze(prompt) } label: { Image(systemName:"arrow.up.circle.fill").font(.title).frame(width:44,height:44) }
+                    Button { analyze(prompt) } label: { Image(systemName:"arrow.up.circle.fill").font(Desk.title).frame(width:Desk.target,height:Desk.target) }
                         .disabled(prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                         .accessibilityLabel(t("Send","ارسال")).accessibilityIdentifier("research.send")
                 }
@@ -304,21 +304,21 @@ private struct ResearchPanel: View {
         VStack(spacing:0) {
                 HStack(spacing:6) {
                     Button { dismiss() } label: {
-                        Image(systemName:"chevron.backward").frame(width:44,height:44)
+                        Image(systemName:"chevron.backward").frame(width:Desk.target,height:Desk.target)
                     }.accessibilityLabel(t("Close","بستن")).accessibilityIdentifier("research.close")
                     RobotFace().accessibilityHidden(true)
                     VStack(alignment:.leading,spacing:2) {
-                        Text("Baymax").font(.headline)
+                        Text("Baymax").font(Desk.heading)
                         Text(env.selectedSymbol.ticker+" · "+env.selectedSymbol.exchange+" · "+env.timeframe.rawValue)
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                             .font(Desk.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     }
                     Spacer(minLength:0)
                     Button { english.toggle() } label: {
-                        Text(english ? "دری":"EN").font(.subheadline.bold()).frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+                        Text(english ? "دری":"EN").font(Desk.action).frame(minWidth:Desk.target,minHeight:Desk.target).contentShape(Rectangle())
                     }
                         .disabled(work != nil).accessibilityIdentifier("research.language")
                     Button { thread.messages = []; thread.previous = nil } label: {
-                        Image(systemName:"trash").frame(width:44,height:44)
+                        Image(systemName:"trash").frame(width:Desk.target,height:Desk.target)
                     }.accessibilityLabel(t("Clear conversation","پاک کردن گفتگو"))
                         .disabled(work != nil || thread.messages.isEmpty)
                 }.padding(6).floatingSurface(28).padding(10)
@@ -327,10 +327,10 @@ private struct ResearchPanel: View {
                         LazyVStack(spacing:16) {
                             if thread.messages.isEmpty {
                                 VStack(spacing:10) {
-                                    Image(systemName:"chart.xyaxis.line").font(.title).foregroundStyle(LiquidGlassTheme.accent)
-                                    Text("Trade World AI").font(.headline)
+                                    Image(systemName:"chart.xyaxis.line").font(Desk.title).foregroundStyle(LiquidGlassTheme.accent)
+                                    Text("Trade World AI").font(Desk.heading)
                                     Text(t("Start with your chart or a private screenshot. Send an interval like 15m to follow up.","چارت فعلی یا عکس خصوصی آن را تحلیل کنید. برای ادامه بازه‌ای مثل 15m بفرستید."))
-                                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                                         .font(Desk.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
                                         .environment(\.layoutDirection,english ? .leftToRight:.rightToLeft)
                                 }.padding(24)
                             }

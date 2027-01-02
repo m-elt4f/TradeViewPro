@@ -5,15 +5,15 @@ struct ChartNews: View {
     @State private var open = false
     var body: some View {
         Button { open = true } label: {
-            Image(systemName:"bolt.fill").font(.caption.bold()).foregroundStyle(.white)
+            Image(systemName:"bolt.fill").font(Desk.badge).foregroundStyle(.white)
                 .frame(width:24,height:24).background(.purple.gradient,in:Circle()).padding(9).contentShape(Rectangle())
         }.accessibilityLabel("Chart news").accessibilityIdentifier("chart.news")
         .sheet(isPresented:$open) {
             NavigationStack {
                 NewsDesk(symbol:symbol,calendar:false,focused:true).id(symbol.id)
-                    .navigationTitle(symbol.ticker+" · Headlines").navigationBarTitleDisplayMode(.inline)
+                    .deskTitle(symbol.ticker+" · Headlines")
                     .toolbar { Button("Done") { open = false } }
-            }.lineLimit(nil).presentationDetents([.medium,.large]).presentationDragIndicator(.visible).presentationBackground(.ultraThinMaterial)
+            }.lineLimit(nil).deskInfoSheet()
         }
     }
 }
@@ -52,14 +52,14 @@ struct NewsDesk: View {
                     Text("English").tag(false)
                     Text("دری · Dari").tag(true)
                 }.pickerStyle(.segmented)
-                if dari { Text("Tap to send the public text to MyMemory for machine translation. Anonymous limit 5,000 characters/day.").font(.caption) }
+                if dari { Text("Tap to send the public text to MyMemory for machine translation. Anonymous limit 5,000 characters/day.").font(Desk.caption) }
                 if calendar {
-                    Text("Device local time · \(TimeZone.current.identifier). Importance is a Trade World classification. Scheduled figures appear only if supplied.").font(.caption)
+                    Text("Device local time · \(TimeZone.current.identifier). Importance is a Trade World classification. Scheduled figures appear only if supplied.").font(Desk.caption)
                 }
                 if loading { ProgressView("Checking sources…") }
-                if let checked { Text("Checked \(checked.formatted())").font(.caption2).foregroundStyle(.secondary) }
+                if let checked { Text("Checked \(checked.formatted())").font(Desk.caption).foregroundStyle(.secondary) }
                 if !missing.isEmpty {
-                    Text("Unavailable or cached · "+missing.joined(separator:", ")).font(.caption).foregroundStyle(.orange)
+                    Text("Unavailable or cached · "+missing.joined(separator:", ")).font(Desk.caption).foregroundStyle(.orange)
                 }
             }
             if visible.isEmpty && !loading {
@@ -142,18 +142,18 @@ private struct DeskRow: View {
                 if let relevant { Text(relevant).foregroundStyle(.purple) }
                 Spacer()
                 if !row.importance.isEmpty { Text(row.importance).foregroundStyle(.orange) }
-            }.font(.caption)
-            Text(row.date.formatted(date:.abbreviated,time:.shortened)).foregroundStyle(.secondary).font(.caption.monospacedDigit())
+            }.font(Desk.caption)
+            Text(row.date.formatted(date:.abbreviated,time:.shortened)).foregroundStyle(.secondary).font(Desk.caption.monospacedDigit())
             Link(destination:row.link) {
-                Label(row.title,systemImage:"arrow.up.right.square").font(.headline)
+                Label(row.title,systemImage:"arrow.up.right.square").font(Desk.heading)
             }.buttonStyle(.plain)
             if !row.detail.isEmpty && row.detail != row.title {
-                Text(row.importance.isEmpty ? "Key points · extractive summary":"Reported figures").font(.caption.bold())
-                Text(row.detail).font(.subheadline).foregroundStyle(.secondary)
+                Text(row.importance.isEmpty ? "Key points · extractive summary":"Reported figures").font(Desk.badge)
+                Text(row.detail).font(Desk.secondary).foregroundStyle(.secondary)
             }
             if dari {
                 if let result {
-                    Text("ترجمهٔ ماشینی · دری\n"+result).font(.body).lineSpacing(5)
+                    Text("ترجمهٔ ماشینی · دری\n"+result).font(Desk.body).lineSpacing(5)
                         .frame(maxWidth:.infinity,alignment:.leading).environment(\.layoutDirection,.rightToLeft)
                 } else {
                     Button(busy ? "…" : "Translate · ترجمه به دری") {
@@ -164,7 +164,7 @@ private struct DeskRow: View {
                             busy = false
                         }
                     }.buttonStyle(.borderless).disabled(busy)
-                    if failed { Text("Dari unavailable or quota reached. English retained.").font(.caption) }
+                    if failed { Text("Dari unavailable or quota reached. English retained.").font(Desk.caption) }
                 }
             }
         }.padding(.vertical,5)

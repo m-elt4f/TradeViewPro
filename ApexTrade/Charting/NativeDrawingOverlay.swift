@@ -36,7 +36,7 @@ extension DrawingObject {
         case .anchoredVWAP,.anchoredProfile,.barsPattern,.ghostFeed:
             return studyHit(p,f,points)
         case .longPosition,.shortPosition:
-            let zones = PositionBounds(a,b,c)
+            let zones = PositionBounds(a,b,c,plotWidth:f.width)
             return zones.target.union(zones.stop).insetBy(dx:-10,dy:-10).contains(p)
         case .rectangle,.supportResistanceZone:
             let left = type == .supportResistanceZone ? 0 : min(a.x,b.x,c.x)
@@ -88,7 +88,21 @@ private extension Color {
 }
 
 extension GraphicsContext {
-    func paint(_ object: DrawingObject, in f: ChartFrame, selected: Bool) {
+    func positionWash(_ object:DrawingObject,in f:ChartFrame) {
+        guard object.isPosition, PositionPlan(object) != nil else { return }
+        let p = object.handles(in:f)
+        let zones = PositionBounds(p[0],p[1],p[2],plotWidth:f.width)
+        guard zones.stop.maxX >= 0,zones.stop.minX <= f.width else { return }
+        wash(zones,light:f.light,opacity:object.opacity)
+    }
+
+    private func wash(_ zones:PositionBounds,light:Bool,opacity:Double) {
+        let alpha = (light ? 0.24:0.32) + 0.13*min(1,max(0,opacity))
+        fill(Path(zones.target),with:.color(Color(hex:light ? "#009957":"#00D682").opacity(alpha)))
+        fill(Path(zones.stop),with:.color(Color(hex:light ? "#ED1841":"#FF3759").opacity(alpha)))
+    }
+
+    func paint(_ object: DrawingObject, in f: ChartFrame, selected: Bool, underpainted:Bool = false) {
         let points = object.handles(in:f)
         guard let a = points.first, points.count >= object.type.requiredAnchorCount else { return }
         let b = points.count >= 2 ? points[1] : a
@@ -110,7 +124,7 @@ extension GraphicsContext {
             fill(Path(box),with:.color(color.opacity(0.16)))
             stroke(Path(box),with:.color(color),style:StrokeStyle(lineWidth:w,dash:dash))
         case .longPosition, .shortPosition:
-            let regions = PositionBounds(a,b,c)
+            let regions = PositionBounds(a,b,c,plotWidth:f.width)
             guard let plan = PositionPlan(object) else {
                 line(a,b,.orange,w); line(a,c,.orange,w)
                 f.labels?.add(object.type == .longPosition ? "Long · SL < Entry < TP":"Short · TP < Entry < SL",a,.orange,selected ? 3:1)
@@ -121,9 +135,9 @@ extension GraphicsContext {
             guard right >= -8 && left <= f.width+8 else { return }
             let gain = Color(hex:f.light ? "#008558":"#18D799")
             let loss = Color(hex:f.light ? "#CF203F":"#FF5268")
-            let alpha = max(0.35,object.opacity)
-            for (zone,tint,outer) in [(regions.stop,loss,b.y),(regions.target,gain,c.y)] {
-                fill(Path(zone),with:.color(tint.opacity((f.light ? 0.20:0.24)*alpha)))
+            let alpha = max(0.75,object.opacity)
+            if !underpainted { wash(regions,light:f.light,opacity:object.opacity) }
+            for (tint,outer) in [(loss,b.y),(gain,c.y)] {
                 var edge = Path()
                 edge.move(to:CGPoint(x:left,y:a.y))
                 edge.addLine(to:CGPoint(x:left,y:outer))
@@ -177,6 +191,10 @@ extension GraphicsContext {
         }
         if selected && !object.isLocked {
             for p in points where !object.type.free || p == a || p == points.last {
+                if object.candleInterval != nil {
+                    stroke(Path(ellipseIn:CGRect(x:p.x-3,y:p.y-3,width:6,height:6)),with:.color(color),lineWidth:1.6)
+                    continue
+                }
                 f.labels?.reserve(CGRect(x:p.x-6,y:p.y-6,width:12,height:12))
                 fill(Path(ellipseIn:CGRect(x:p.x-7,y:p.y-7,width:14,height:14)),with:.color(.black))
                 fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.white))

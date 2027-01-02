@@ -25,7 +25,7 @@ struct ScriptEditor: View {
                         .accessibilityIdentifier("script.source")
                     Button("Validate & Preview") { evaluate(false) }.disabled(running)
                     if running { ProgressView() }
-                    if !message.isEmpty { Text(message).font(.footnote).accessibilityIdentifier("script.status") }
+                    if !message.isEmpty { Text(message).font(Desk.detail).accessibilityIdentifier("script.status") }
                     if let output,!preview.isEmpty {
                         NativeChart(data:preview,outputs:[output],type:env.selectedSymbol.daily ? .line:.candlestick,precision:env.selectedSymbol.pricePrecision,view:$camera)
                             .frame(height:205)
@@ -38,7 +38,7 @@ struct ScriptEditor: View {
                     Text("Write operands before the operator. O H L C V are open, high, low, close and volume. C LAG1 reads the prior close. Try C EMA12 or C RSI14 70 >. Use + - * / > < >= <= == != AND OR NOT CROSSOVER CROSSUNDER. An input is a whole number from 1 to 500. Use SMA:fast for a named period. Editing source resets input overrides.")
                     Text("Up to two plots and one BUY and SELL rule each. Positive results mark matching bars, including the changing last bar. Rules use up to 3,000 source bars. Labels are your conditions only. No orders.")
                     Button("Load SMA example") { config.script = ChartScript.example; config.parameters = [:]; config.overlay = true }
-                }.font(.footnote)
+                }.font(Desk.detail)
                 if env.activeIndicators.contains(where:{ $0.id == config.id }) {
                     Button("Delete indicator",role:.destructive) {
                         env.activeIndicators.removeAll { $0.id == config.id }
@@ -48,7 +48,7 @@ struct ScriptEditor: View {
                 }
             }.deskList()
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Custom Indicator").navigationBarTitleDisplayMode(.inline)
+            .deskTitle("Custom Indicator")
             .onChange(of:config) { if config != validated { output = nil; message = "" } }
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() }.disabled(running) }

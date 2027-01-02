@@ -434,6 +434,11 @@ final class NavigationTests: XCTestCase {
         apply.tap()
         XCTAssertTrue(ratio.waitForExistence(timeout:8))
         capture("Position")
+        app.buttons["Close drawing controls"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["chart.draw"].firstMatch.waitForExistence(timeout:8))
+        capture("LongRest")
+        plot.coordinate(withNormalizedOffset:CGVector(dx:0.35,dy:0.23)).tap()
+        XCTAssertTrue(ratio.waitForExistence(timeout:8))
         app.buttons["Duplicate"].firstMatch.tap()
         capture("Dense")
         risk.tap()
@@ -466,6 +471,11 @@ final class NavigationTests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["drawing.ratio"].firstMatch.waitForExistence(timeout:10))
         capture("ShortLight")
+        app.buttons["Close drawing controls"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["chart.draw"].firstMatch.waitForExistence(timeout:8))
+        capture("ShortRest")
+        plot.coordinate(withNormalizedOffset:CGVector(dx:0.36,dy:0.29)).tap()
+        XCTAssertTrue(app.buttons["drawing.ratio"].firstMatch.waitForExistence(timeout:8))
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(plot.waitForExistence(timeout:8))
         capture("ShortWide")

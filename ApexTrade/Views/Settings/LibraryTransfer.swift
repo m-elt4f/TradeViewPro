@@ -69,7 +69,7 @@ struct LibraryTransfer: View {
 
     var body: some View {
         Section("Private library") {
-            Text("Includes lists, journal, layouts, drawings, templates, strategies, scans and alert rules. Excludes credentials, history, open trades and cached quotes. Shared JSON is readable by recipients.").font(.caption)
+            Text("Includes lists, journal, layouts, drawings, templates, strategies, scans and alert rules. Excludes credentials, history, open trades and cached quotes. Shared JSON is readable by recipients.").font(Desk.caption)
             Button("Prepare library JSON") {
                 let archive = LibraryArchive(lists:model.watchlists,journal:model.journalEntries,layouts:model.savedLayouts,
                     templates:model.indicatorTemplates,drawings:model.drawings,rules:model.alertRules,strategies:strategies,filters:filters)
@@ -81,7 +81,7 @@ struct LibraryTransfer: View {
             }
             if let url { ShareLink(item:url) }
             Button("Import library…") { importing = true }
-            if !message.isEmpty { Text(message).font(.caption) }
+            if !message.isEmpty { Text(message).font(Desk.caption) }
         }
         .fileImporter(isPresented:$importing,allowedContentTypes:[.json]) { result in
             do {

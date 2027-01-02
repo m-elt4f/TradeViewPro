@@ -17,7 +17,7 @@ struct StrategyLab: View {
         Form {
             Section("Long or cash • \(env.selectedSymbol.ticker) \(env.timeframe.rawValue)") {
                 TextField("Signal",text:$rule,axis:.vertical).autocorrectionDisabled().textInputAutocapitalization(.characters)
-                Text("Positive means long. Zero or negative exits. Enter operands before operators, e.g. C RSI14 50 >. Combine comparisons with AND or OR. Use O H L C V, SMA, EMA, RSI, WMA or LAG with a period.").font(.caption)
+                Text("Positive means long. Zero or negative exits. Enter operands before operators, e.g. C RSI14 50 >. Combine comparisons with AND or OR. Use O H L C V, SMA, EMA, RSI, WMA or LAG with a period.").font(Desk.caption)
                 Button("Save strategy") {
                     let line = rule.split(whereSeparator:\.isWhitespace).joined(separator:" ")
                     if !line.isEmpty && !library.components(separatedBy:"\n").contains(line) { library += line+"\n" }
@@ -31,7 +31,7 @@ struct StrategyLab: View {
                 Stepper("Allocation \(Int(size))%",value:$size,in:1...100)
                 Stepper("Fees \(Int(fees)) bp per side",value:$fees,in:0...500)
                 Stepper("Slippage \(Int(slip)) bp per side",value:$slip,in:0...500)
-                Text("Signals use completed closes, executed at the following open. Last loaded bar excluded as potentially incomplete. Exit at final close. Full fills, no market impact beyond slippage.").font(.caption)
+                Text("Signals use completed closes, executed at the following open. Last loaded bar excluded as potentially incomplete. Exit at final close. Full fills, no market impact beyond slippage.").font(Desk.caption)
                 Button(busy ? "Testing…" : "Run backtest") { run() }.disabled(busy)
                 if !error.isEmpty { Text(error).foregroundStyle(.orange) }
             }
@@ -54,7 +54,7 @@ struct StrategyLab: View {
                     LabeledContent("Profit factor",value:result.profitFactor.map { String(format:"%.2f",$0) } ?? "No losses")
                 }
             }
-        }.deskList().navigationTitle("Strategy lab")
+        }.deskList().deskTitle("Strategy lab")
     }
 
     func run() {

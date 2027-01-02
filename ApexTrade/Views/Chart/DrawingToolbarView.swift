@@ -17,7 +17,7 @@ enum DrawingGroup: String, CaseIterable {
 
 private struct QuickToolStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+        configuration.label.frame(minWidth:Desk.target,minHeight:Desk.target).contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.45 : 1)
     }
 }
@@ -37,8 +37,8 @@ struct QuickDrawingBar: View {
                     if [.longPosition,.shortPosition].contains(item.type) {
                         Button { ratioItem = item } label: {
                             HStack(spacing:2) {
-                                Text("R:R").font(.subheadline.weight(.semibold))
-                                if item.lockedRewardPerRisk != nil { Image(systemName:"lock.fill").font(.caption2) }
+                                Text("R:R").font(Desk.action)
+                                if item.lockedRewardPerRisk != nil { Image(systemName:"lock.fill").font(Desk.caption) }
                             }.foregroundStyle(LiquidGlassTheme.actionInk)
                         }.accessibilityLabel("Risk and reward ratio").accessibilityIdentifier("drawing.ratio")
                             .disabled(item.isLocked)
@@ -83,13 +83,13 @@ struct QuickDrawingBar: View {
                     .foregroundStyle(magnet ? Color.orange : Color.secondary)
                 Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
                 Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
-            }.sheet(item:$ratioItem) { PositionRatioSheet(item:$0) }.sheet(item:$sizing) { RiskPlanView(item:$0) }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(.body.weight(.medium)).padding(.horizontal,6)
+            }.sheet(item:$ratioItem) { PositionRatioSheet(item:$0) }.sheet(item:$sizing) { RiskPlanView(item:$0) }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(Desk.action).padding(.horizontal,6)
         }.liquidGlassPill()
     }
 }
 
 struct DrawingToolbarView: View {
-    @AppStorage("drawing.fullCandle") private var full = false
+    @AppStorage(CandlePreference.key) private var full = CandlePreference.defaultFull
     @AppStorage("drawing.wicks") private var wicks = true
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
@@ -117,7 +117,7 @@ struct DrawingToolbarView: View {
                 favorites = (saved ? names.filter { $0 != tool.rawValue } : names + [tool.rawValue]).joined(separator:"|")
             } label: {
                 Image(systemName:saved ? "star.fill" : "star").foregroundStyle(saved ? Color.orange : .secondary)
-            }.frame(minWidth:44,minHeight:44).buttonStyle(.borderless).accessibilityLabel("Favorite " + tool.rawValue)
+            }.frame(minWidth:Desk.target,minHeight:Desk.target).buttonStyle(.borderless).accessibilityLabel("Favorite " + tool.rawValue)
         }
     }
 
@@ -133,7 +133,7 @@ struct DrawingToolbarView: View {
                 if tab == 0 {
                     Section("Favorites") {
                         ForEach(favorites.split(separator:"|").compactMap { DrawingToolType(rawValue:String($0)) }) { tool in row(tool,names) }
-                        Text("Star a tool for quick access. Tap each anchor or drag to place a line. For positions place entry, stop and target. Patterns and ghost feeds copy a range to a third anchor. Sector uses center, radius and end angle. Forecasts are manual scenarios. VWAP and profiles use loaded bars.").font(.caption).foregroundStyle(.secondary)
+                        Text("Star a tool for quick access. Tap each anchor or drag to place a line. For positions place entry, stop and target. Patterns and ghost feeds copy a range to a third anchor. Sector uses center, radius and end angle. Forecasts are manual scenarios. VWAP and profiles use loaded bars.").font(Desk.caption).foregroundStyle(.secondary)
                     }
                     ForEach(DrawingGroup.allCases,id:\.rawValue) { group in
                         Section(group.rawValue) { ForEach(group.tools) { tool in row(tool,names) } }
@@ -149,7 +149,7 @@ struct DrawingToolbarView: View {
                             Text("Full Candle").tag(true)
                         }.pickerStyle(.segmented)
                         Text(full ? "Tap to measure high to low, including wicks. Drag for a manual range.":"Tap to measure the open and close. Drag for a manual range.")
-                            .font(.caption).foregroundStyle(.secondary)
+                             .font(Desk.caption).foregroundStyle(.secondary)
                     }
                     TextField("Annotation",text:$model.penText)
                     Picker("Ink",selection:$model.penColor) {
@@ -226,7 +226,7 @@ struct DrawingToolbarView: View {
                     }
                 }
             }.deskList()
-            .navigationTitle("Drawings")
+            .deskTitle("Drawings")
             .onAppear { if env.selectedDrawingID != nil { tab = 1 } }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

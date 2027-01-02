@@ -147,7 +147,8 @@ extension GraphicsContext {
             }
             if item.type == .datePrice || item.candleInterval != nil {
                 let box = CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(a.x-b.x),height:abs(a.y-b.y))
-                fill(Path(box),with:.color(color.opacity(0.12))); stroke(Path(box),with:.color(color),style:item.candleInterval == nil ? style:StrokeStyle(lineWidth:min(1.25,item.lineWidth),dash:style.dash))
+                if item.candleInterval == nil { fill(Path(box),with:.color(color.opacity(0.12))) }
+                stroke(Path(box),with:.color(color),style:item.candleInterval == nil ? style:StrokeStyle(lineWidth:min(2,max(1.5,item.lineWidth)),dash:style.dash))
             }
             if item.candleInterval != nil {
                 if abs(a.y-b.y) < 0.8 { guide(a,b) }

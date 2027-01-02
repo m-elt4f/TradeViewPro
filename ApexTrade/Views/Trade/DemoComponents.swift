@@ -14,21 +14,21 @@ struct DemoHeader: View {
     let order:()->Void
     private var amount: some View {
         VStack(alignment:.leading,spacing:4) {
-            Text(title).font(.caption.bold()).tracking(0.5).foregroundStyle(.secondary)
+            Text(title).font(Desk.badge).tracking(0.5).foregroundStyle(.secondary)
             Text(balance.map { PriceFormatter.currency($0) } ?? "Awaiting quotes")
                 .font(.title.bold().monospacedDigit()).minimumScaleFactor(0.72)
         }
     }
     private var newOrder: some View {
         Button(action:order) {
-            HStack(spacing:6) { Image(systemName:"plus"); Text("New Order") }.font(.subheadline.bold())
-                .padding(.horizontal,14).frame(minHeight:46).liquidGlassPill(isActive:true)
+            HStack(spacing:6) { Image(systemName:"plus"); Text("New Order") }.font(Desk.action)
+                .padding(.horizontal,Desk.inset).frame(minHeight:46).liquidGlassPill(isActive:true)
         }.buttonStyle(.plain).accessibilityLabel("New Order").accessibilityIdentifier("demo.order")
     }
     private func metric(_ label:String,_ value:String,_ pnl:Double? = nil) -> some View {
         VStack(alignment:.leading,spacing:4) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.caption.monospacedDigit().bold())
+            Text(label).font(Desk.caption).foregroundStyle(.secondary)
+            Text(value).font(Desk.caption.monospacedDigit().bold())
                 .foregroundStyle(pnl.map { $0 >= 0 ? LiquidGlassTheme.bullish:LiquidGlassTheme.bearish } ?? Color.primary)
         }.fixedSize(horizontal:true,vertical:false).frame(maxWidth:.infinity,alignment:.leading)
     }
@@ -70,10 +70,10 @@ struct DemoEmpty: View {
     var body: some View {
         VStack(spacing:10) {
             Image(systemName:["chart.bar.xaxis","tray","clock.arrow.circlepath"][page])
-                .font(.title).foregroundStyle(LiquidGlassTheme.actionInk)
-            Text([spot ? "No Holdings":"No Open Positions","No Pending Orders","No History"][page]).font(.headline)
+                 .font(Desk.title).foregroundStyle(LiquidGlassTheme.actionInk)
+            Text([spot ? "No Holdings":"No Open Positions","No Pending Orders","No History"][page]).font(Desk.heading)
             Text([spot ? "Select a USD or USDT pair in Charts and place a demo buy.":"Place a demo order to track margin, stops and P&L.","Resting limit orders will appear here.",spot ? "Completed spot orders will appear here.":"Closed positions will appear here."][page])
-                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                 .font(Desk.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }.padding(24).frame(maxWidth:.infinity)
     }
 }

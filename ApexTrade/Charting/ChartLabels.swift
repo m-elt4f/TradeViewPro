@@ -74,41 +74,44 @@ final class ChartLabels {
         let rightSide = p.x > bounds.midX
         let x1 = min(bounds.maxX-size.width,max(bounds.minX,rightSide ? left:right))
         let x2 = min(bounds.maxX-size.width,max(bounds.minX,rightSide ? right:left))
-        for step in 0...8 {
-            let offset = step.isMultiple(of:2) ? step/2 : -(step+1)/2
-            let y = min(bounds.maxY-size.height,max(bounds.minY,p.y-size.height/2 + CGFloat(offset)*(size.height+4)))
-            for side in 0...1 {
-                if side == 1 && x1 == x2 { break }
-                let x = side == 0 ? x1:x2
-                if fits(x,y,size) {
-                    let r = CGRect(origin:CGPoint(x:x,y:y),size:size)
-                    used.append(r)
-                    return r
+        let free = used.withUnsafeBufferPointer { boxes -> CGRect? in
+            for step in 0...8 {
+                let offset = step.isMultiple(of:2) ? step/2 : -(step+1)/2
+                let y = min(bounds.maxY-size.height,max(bounds.minY,p.y-size.height/2 + CGFloat(offset)*(size.height+4)))
+                for side in 0...1 {
+                    if side == 1 && x1 == x2 { break }
+                    let x = side == 0 ? x1:x2
+                    if Self.fits(x,y,size,boxes) {
+                        let r = CGRect(origin:CGPoint(x:x,y:y),size:size)
+                        return r
+                    }
                 }
             }
+            return nil
         }
-        return nil
+        if let free { used.append(free) }
+        return free
     }
-    private func fits(_ x:CGFloat,_ y:CGFloat,_ size:CGSize) -> Bool {
+    private static func fits(_ x:CGFloat,_ y:CGFloat,_ size:CGSize,_ boxes:UnsafeBufferPointer<CGRect>) -> Bool {
         let maxX = x+size.width+3, maxY = y+size.height+3
         // All occupied boxes have positive dimensions. Reject on the first separating axis.
-        return used.withUnsafeBufferPointer { boxes in
-            var i = 0
-            while i < boxes.count {
-                let b = boxes[i]
-                if b.origin.y <= maxY && b.origin.y+b.size.height >= y-3 &&
-                   b.origin.x <= maxX && b.origin.x+b.size.width >= x-3 { return false }
-                i += 1
-            }
-            return true
+        var i = 0
+        while i < boxes.count {
+            let b = boxes[i]
+            if b.origin.y <= maxY && b.origin.y+b.size.height >= y-3 &&
+               b.origin.x <= maxX && b.origin.x+b.size.width >= x-3 { return false }
+            i += 1
         }
+        return true
     }
     func paint(_ g:GraphicsContext,_ f:ChartFrame) {
         let bounds = CGRect(x:3,y:3,width:f.width-6,height:f.bottom-6)
         guard bounds.width > 44,bounds.height > 22 else { return }
         var pending:[(GraphicsContext.ResolvedText,CGRect,Color)] = []
+        pending.reserveCapacity(24)
         for bucket in buckets.reversed() {
-            for item in bucket where pending.count < 24 {
+            for item in bucket {
+                if pending.count == 24 { break }
                 let p = item.point
                 guard p.y >= -4,p.y <= f.bottom+4,p.x >= -5,p.x <= f.width+5 else { continue }
                 let text = g.resolve(Text(item.text).font(.system(size:11,weight:.semibold,design:.monospaced)).foregroundColor(.white))
@@ -127,8 +130,13 @@ final class ChartLabels {
     }
 }
 
+enum CandlePreference {
+    static let key = "drawing.fullCandle.v11"
+    static let defaultFull = true
+}
+
 extension ChartFrame {
-    func candleRange(at p:CGPoint,tool:DrawingToolType,tf:Timeframe,full:Bool = false) -> [DrawingAnchor]? {
+    func candleRange(at p:CGPoint,tool:DrawingToolType,tf:Timeframe,full:Bool = CandlePreference.defaultFull) -> [DrawingAnchor]? {
         guard !synthetic,[.datePrice,.priceRange,.dateRange].contains(tool) else { return nil }
         let i = Int(floor(origin+p.x/dx))
         guard rows.indices.contains(i) else { return nil }

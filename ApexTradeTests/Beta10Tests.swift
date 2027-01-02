@@ -12,7 +12,7 @@ final class Beta10Tests:XCTestCase {
     func testAdjacentZonesAndSlots() {
         for long in [true,false] {
             let zones = PositionBounds(CGPoint(x:49,y:100),CGPoint(x:80,y:long ? 125:75),CGPoint(x:87,y:long ? 50:150))
-            XCTAssertEqual(zones.stop.width,38)
+            XCTAssertEqual(zones.stop.width,84)
             XCTAssertEqual(zones.target.minX,zones.stop.minX)
             XCTAssertEqual(zones.target.width,zones.stop.width)
             XCTAssertEqual(long ? zones.target.maxY:zones.target.minY,zones.entryY)
@@ -66,6 +66,63 @@ final class Beta10Tests:XCTestCase {
         }
     }
 
+    func testCompactPositionLayout() {
+        for x:CGFloat in [0,160,365] {
+            let b = PositionBounds(CGPoint(x:x,y:80),CGPoint(x:x+1,y:88),CGPoint(x:x+2,y:64),plotWidth:370)
+            XCTAssertEqual(b.stop.width,84)
+            XCTAssertEqual(b.stop.minX,b.target.minX)
+            XCTAssertLessThanOrEqual(b.stop.maxX,370)
+            XCTAssertEqual(b.target.maxY,b.stop.minY)
+        }
+    }
+
+    @MainActor func testDeskAndFullWickRendering() throws {
+        XCTAssertGreaterThanOrEqual(Desk.target,44)
+        XCTAssertGreaterThanOrEqual(Desk.row,Desk.target)
+        XCTAssertTrue(CandlePreference.defaultFull)
+        XCTAssertNotEqual(CandlePreference.key,"drawing.fullCandle")
+        let size = CGSize(width:440,height:420)
+        var data = rows(.m5)
+        for i in [92,95,98] {
+            let close:Double = i == 92 ? 138 : i == 95 ? 102:120
+            data[i] = Candle(timestamp:data[i].timestamp,open:120,high:161,low:79,close:close,volume:12)
+        }
+        var v = Viewport()
+        v.bars = 9
+        for light in [false,true] {
+            var f = ChartFrame(data,v,size,"Linear",oscillator:false)
+            f.interval = .m5
+            f.light = light
+            var items = [DrawingObject]()
+            for i in [92,95,98] {
+                let pair = try XCTUnwrap(f.candleRange(at:CGPoint(x:f.x(i),y:f.y(120)),tool:.datePrice,tf:.m5))
+                var item = DrawingObject(symbolID:"test",type:.datePrice,anchors:pair)
+                item.candleInterval = .m5
+                let decoded = try JSONDecoder().decode(DrawingObject.self,from:JSONEncoder().encode(item))
+                let h = decoded.handles(in:f)
+                XCTAssertEqual(h[0].y,f.y(79),accuracy:0.001)
+                XCTAssertEqual(h[1].y,f.y(161),accuracy:0.001)
+                items.append(decoded)
+            }
+            let frame = f, marks = items
+            let layer = PriceLayer(f:frame,outputs:[],type:.candlestick,precision:2,findings:[],up:"#13BB94",down:"#F43F5E")
+            let chart = Canvas { g,_ in
+                var current = frame
+                current.labels = ChartLabels()
+                layer.render(&g,current)
+                for (index,item) in marks.enumerated() { g.paint(item,in:current,selected:index == 1) }
+                current.labels?.paint(g,current)
+            }.frame(width:size.width,height:size.height).background(light ? Color.white:Color.black)
+                .environment(\.colorScheme,light ? .light:.dark)
+            let renderer = ImageRenderer(content:chart)
+            renderer.scale = 2
+            let shot = XCTAttachment(image:try XCTUnwrap(renderer.uiImage))
+            shot.name = light ? "WickLight":"WickDark"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+    }
+
     func testCandleEdgesAndInterval() throws {
         for tf in [Timeframe.m5,.m15,.h1,.h4] {
             var data = rows(tf)
@@ -77,8 +134,8 @@ final class Beta10Tests:XCTestCase {
                 let c = data[i]
                 let point = CGPoint(x:f.x(i)+f.dx*0.3,y:f.y(c.close))
                 for tool in [DrawingToolType.priceRange,.datePrice,.dateRange] {
-                    let body = try XCTUnwrap(f.candleRange(at:point,tool:tool,tf:tf))
-                    let full = try XCTUnwrap(f.candleRange(at:point,tool:tool,tf:tf,full:true))
+                    let body = try XCTUnwrap(f.candleRange(at:point,tool:tool,tf:tf,full:false))
+                    let full = try XCTUnwrap(f.candleRange(at:point,tool:tool,tf:tf))
                     XCTAssertEqual(body.map(\.price),[min(c.open,c.close),max(c.open,c.close)])
                     XCTAssertEqual(full.map(\.price),[c.low,c.high])
                     XCTAssertEqual(body[0].time,c.timestamp.timeIntervalSince1970)

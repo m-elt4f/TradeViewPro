@@ -76,9 +76,9 @@ struct SmartAnalysis:View {
             }
             if let row = readings[period] {
                 if let trend = row.trend {
-                    Text(trend+"  ·  "+(row.momentum ?? "")).font(.headline)
-                    Text(row.stamp).font(.caption).foregroundStyle(.secondary)
-                    if row.hasGap { Text("Session breaks or missing bars · excluded from agreement").font(.caption).foregroundStyle(.orange) }
+                    Text(trend+"  ·  "+(row.momentum ?? "")).font(Desk.heading)
+                    Text(row.stamp).font(Desk.caption).foregroundStyle(.secondary)
+                    if row.hasGap { Text("Session breaks or missing bars · excluded from agreement").font(Desk.caption).foregroundStyle(.orange) }
                     levelsRow(row)
                     Button("Open "+period.rawValue+" chart") {
                         let market = symbol
@@ -99,8 +99,8 @@ struct SmartAnalysis:View {
                 Text("Current").tag(false)
                 Text("Compare").tag(true)
             }.pickerStyle(.segmented)
-            Text(context).font(.subheadline.bold())
-            if let updated { Text("Snapshot \(updated.formatted(date:.omitted,time:.standard))").font(.caption) }
+            Text(context).font(Desk.action)
+            if let updated { Text("Snapshot \(updated.formatted(date:.omitted,time:.standard))").font(Desk.caption) }
             if !levels.isEmpty { Button("Clear highlights") { pin([]) } }
         }
     }
@@ -126,7 +126,7 @@ struct SmartAnalysis:View {
     @ViewBuilder private var detail:some View {
         if compare {
             let compared:[ChartReading] = periods.compactMap { readings[$0] }
-            Text(IntervalDesk.agreement(compared)).font(.headline)
+            Text(IntervalDesk.agreement(compared)).font(Desk.heading)
             ForEach(0..<periods.count,id:\.self) { i in interval(i) }
         } else if let row = current {
             Section(row.stamp) {
@@ -134,7 +134,7 @@ struct SmartAnalysis:View {
                     levelsRow(row)
                     Button("Highlight both levels") { pin(row.levels) }
                 }
-                Text(row.text).font(.callout).lineSpacing(3).textSelection(.enabled)
+                Text(row.text).font(Desk.body).lineSpacing(3).textSelection(.enabled)
             }
             labels
         } else { ProgressView("Checking closed candles") }
@@ -171,7 +171,7 @@ struct SmartAnalysis:View {
             List {
                 header
                 detail
-            }.deskList().navigationTitle("Smart analysis").navigationBarTitleDisplayMode(.inline)
+            }.deskList().deskTitle("Smart analysis")
                 .toolbar { Button("Done") { dismiss() } }
                 .task(id:selection) { await refresh() }
                 .task(id:comparison) { await compareIntervals() }

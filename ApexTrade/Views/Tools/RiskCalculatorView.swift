@@ -67,6 +67,6 @@ struct RiskCalculatorView: View {
                 LabeledContent("Risk / Reward Ratio", value: "1 : \(String(format: "%.2f", riskReward))")
             }
         }.deskList()
-        .navigationTitle("Risk Calculator")
+        .deskTitle("Risk Calculator")
     }
 }

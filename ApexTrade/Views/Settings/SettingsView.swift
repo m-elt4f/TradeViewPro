@@ -35,10 +35,10 @@ struct SettingsView: View {
                     saveBanner = stock && news ? "Keychain updated." : "Could not save one or more keys."
                 }
                 if let saveBanner {
-                    Text(saveBanner).font(.caption).foregroundStyle(LiquidGlassTheme.bullish)
+                    Text(saveBanner).font(Desk.caption).foregroundStyle(LiquidGlassTheme.bullish)
                 }
                 Text("Coinbase and Kraken public crypto feeds need no keys. Use only permitted free data. Other coverage varies by entitlement.")
-                    .font(.caption2)
+                     .font(Desk.caption)
                     .foregroundStyle(.secondary)
             }
 
@@ -62,12 +62,12 @@ struct SettingsView: View {
             }
 
             Section("About Trade World") {
-                LabeledContent("Version", value: "1.0 Beta 10")
+                LabeledContent("Version", value: "1.0 Beta 11")
                 LabeledContent("Privacy", value: "Local storage • Optional online translation")
                 LabeledContent("Real-money execution", value: "Disabled (Paper Only)")
             }
         }.deskList()
-        .navigationTitle("Settings")
+        .deskTitle("Settings")
         .task {
             twelveDataKey = KeychainStore.read(key: .twelveData) ?? ""
             finnhubKey = KeychainStore.read(key: .finnhub) ?? ""

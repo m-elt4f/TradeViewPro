@@ -49,12 +49,12 @@ struct PaperTradingView: View {
                         ForEach(env.paperEngine.openOrders) { ord in
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text("\(ord.side.rawValue) \(ord.type.rawValue) • \(ord.ticker)").font(.subheadline.bold())
+                                    Text("\(ord.side.rawValue) \(ord.type.rawValue) • \(ord.ticker)").font(Desk.action)
                                     if SymbolCatalog.symbol(forID:ord.symbolID)?.id != ord.symbolID {
-                                        Text("Original venue unavailable. Order paused.").font(.caption).foregroundStyle(.orange)
+                                        Text("Original venue unavailable. Order paused.").font(Desk.caption).foregroundStyle(.orange)
                                     }
                                     Text("Qty \(PriceFormatter.format(ord.quantity, precision: 4)) @ \(ord.limitPrice.map { PriceFormatter.format($0) } ?? "MKT")")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                         .font(Desk.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Button("Cancel", role: .destructive) {
@@ -68,14 +68,14 @@ struct PaperTradingView: View {
                         ForEach(env.paperEngine.closedTrades) { trade in
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text("\(trade.side.rawValue) \(trade.ticker) • \(trade.exitReason)").font(.subheadline.bold())
-                                    Text("Fees \(PriceFormatter.currency(trade.fees ?? 0)) · Funding \(PriceFormatter.currency(trade.fundingCost ?? 0))").font(.caption2)
+                                    Text("\(trade.side.rawValue) \(trade.ticker) • \(trade.exitReason)").font(Desk.action)
+                                    Text("Fees \(PriceFormatter.currency(trade.fees ?? 0)) · Funding \(PriceFormatter.currency(trade.fundingCost ?? 0))").font(Desk.caption)
                                     Text("Entry \(PriceFormatter.format(trade.entryPrice)) → Exit \(PriceFormatter.format(trade.exitPrice))")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                         .font(Desk.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text(PriceFormatter.currency(trade.realizedPnL))
-                                    .font(.subheadline.monospacedDigit().bold())
+                                     .font(Desk.secondary.monospacedDigit().bold())
                                     .foregroundStyle(trade.realizedPnL >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                             }
                         }
@@ -84,7 +84,7 @@ struct PaperTradingView: View {
                 }.deskList()
                 }
             }
-            .deskSurface().navigationTitle("DEMO · Paper Trading").navigationBarTitleDisplayMode(.inline)
+            .deskSurface().deskTitle("DEMO · Paper Trading")
             .sheet(isPresented: $showOrderSheet) {
                 OrderEntrySheet()
             }
@@ -125,7 +125,7 @@ struct OrderEntrySheet: View {
                         get:{env.paperEngine.account.slippageBps ?? 0},set:{env.paperEngine.account.slippageBps = $0; Task { await env.persistPaperState() }}),in:0...500)
                     Stepper("Leverage \(Int(leverage))×",value:$leverage,in:1...20)
                     Stepper("Funding \(Int(funding)) bp / 8h",value:$funding,in:-10...10)
-                    Text("Isolated futures simulation using the selected spot trade as mark. 0.5% maintenance. Fixed demo funding per full 8h held on entry value. Positive rates debit longs and credit shorts. Limits fill at the limit on observed trades. USD and USDT use equal virtual units.").font(.caption)
+                    Text("Isolated futures simulation using the selected spot trade as mark. 0.5% maintenance. Fixed demo funding per full 8h held on entry value. Positive rates debit longs and credit shorts. Limits fill at the limit on observed trades. USD and USDT use equal virtual units.").font(Desk.caption)
                 }
                 Section("Simulated Order • \(env.selectedSymbol.ticker)") {
                     Picker("Side", selection: $side) {
@@ -166,7 +166,7 @@ struct OrderEntrySheet: View {
 
                 if let errorMessage {
                     Section {
-                        Text(errorMessage).foregroundStyle(LiquidGlassTheme.bearish).font(.caption)
+                        Text(errorMessage).foregroundStyle(LiquidGlassTheme.bearish).font(Desk.caption)
                     }
                 }
 
@@ -176,7 +176,7 @@ struct OrderEntrySheet: View {
                                submit:submit).disabled(currentPrice <= 0)
                 }
             }
-            .deskList().navigationTitle("DEMO · Futures").navigationBarTitleDisplayMode(.inline)
+            .deskList().deskTitle("DEMO · Futures")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -225,13 +225,13 @@ private struct FuturesPositionRow: View {
         let leverage = Int(pos.leverage ?? 1)
         VStack(alignment:.leading,spacing:6) {
             HStack {
-                Text("\(direction) \(pos.ticker)").font(.headline)
+                Text("\(direction) \(pos.ticker)").font(Desk.heading)
                 Spacer()
                 if let mark {
                     let pnl = pos.unrealizedPnL(currentPrice:mark)
                     let pct = pos.unrealizedPnLPercent(currentPrice:mark)
                     Text("\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
-                        .font(.subheadline.monospacedDigit().bold())
+                         .font(Desk.secondary.monospacedDigit().bold())
                         .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                 } else { Text("Awaiting live price") }
             }
@@ -252,6 +252,6 @@ private struct FuturesPositionRow: View {
                     }
                 }.buttonStyle(.bordered).disabled(mark == nil)
             }
-        }.font(.caption.monospacedDigit())
+        }.font(Desk.caption.monospacedDigit())
     }
 }

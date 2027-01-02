@@ -17,40 +17,37 @@ struct WatchlistView: View {
             VStack(spacing: 8) {
                 // Watchlist Selector Pills
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing:Desk.gap) {
                         ForEach(env.watchlists.indices, id: \.self) { idx in
                             Button {
                                 env.activeWatchlistIndex = idx
                             } label: {
                                 Text(env.watchlists[idx].name)
-                                    .font(.subheadline.weight(.medium))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
                                     .filterPill(env.activeWatchlistIndex == idx)
                             }
                             .buttonStyle(.plain)
                         }
                         Button { showNewWatchlist = true } label: {
                             Image(systemName: "plus")
-                                .font(.caption.weight(.bold))
-                                .frame(width:44,height:44)
+                                .font(Desk.badge)
+                                .frame(width:Desk.target,height:Desk.target)
                                 .background(Color.primary.opacity(0.06),in:Circle())
                                 .accessibilityLabel("New watchlist")
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal,Desk.inset)
                 }
 
                 List {
                     if !env.recentSymbolIDs.isEmpty {
                         Section("Recent Symbols") {
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
+                                HStack(spacing:Desk.gap) {
                                     ForEach(env.recentSymbolIDs, id: \.self) { id in
                                         if let sym = SymbolCatalog.symbol(forID: id) {
                                             Button(sym.ticker) { onSelectSymbol(sym) }
-                                                .font(.caption.weight(.semibold))
+                                                .font(Desk.badge)
                                                 .padding(.horizontal, 10)
                                                 .padding(.vertical, 6)
                                                 .liquidGlassPill()
@@ -83,7 +80,7 @@ struct WatchlistView: View {
                 }.scrollContentBackground(.hidden).fontDesign(.rounded)
                 .refreshable { await env.refreshWatchlistQuotes() }
             }
-            .deskSurface().navigationTitle("Watchlist")
+            .deskSurface().deskTitle("Watchlist")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -131,10 +128,10 @@ private struct WatchLine: View {
                 MarketIcon(symbol:sym)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(sym.ticker).font(.headline)
+                        Text(sym.ticker).font(Desk.heading)
                         if let q = quote {
                             Text(q.freshness == .realTime ? q.timestamp.formatted(date:.omitted,time:.shortened) : q.freshness.badgeText)
-                                .font(.caption2.bold())
+                                .font(Desk.badge)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
                                 .background((q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning).opacity(0.2), in: Capsule())
@@ -142,21 +139,21 @@ private struct WatchLine: View {
                         }
                     }
                     Text(quote.map { $0.sourceLabel } ?? sym.displayName)
-                        .font(.caption2)
+                         .font(Desk.caption)
                         .foregroundStyle(.secondary)
                     if let q = quote, !sym.sampled, !sym.daily, q.high > 0 {
                         Text("H \(PriceFormatter.format(q.high, precision: sym.pricePrecision))  L \(PriceFormatter.format(q.low, precision: sym.pricePrecision))  Vol \(PriceFormatter.compactVolume(q.volume))")
-                            .font(.caption2.monospacedDigit())
+                             .font(Desk.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(quote.map { PriceFormatter.format($0.price, precision: sym.pricePrecision) } ?? env.quotePlaceholder(sym))
-                        .font(.subheadline.monospacedDigit().weight(.bold))
+                         .font(Desk.secondary.monospacedDigit().weight(.bold))
                     if let q = quote {
                         Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
-                            .font(.caption.monospacedDigit().weight(.semibold))
+                             .font(Desk.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                     }
                 }

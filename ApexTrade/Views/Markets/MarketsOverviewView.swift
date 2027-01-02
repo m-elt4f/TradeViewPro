@@ -18,21 +18,18 @@ struct MarketsOverviewView: View {
         NavigationStack {
             VStack(spacing: 10) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing:Desk.gap) {
                         ForEach(MarketSection.allCases) { sec in
                             Button {
                                 selectedSection = sec
                             } label: {
                                 Text(sec.rawValue)
-                                    .font(.subheadline.weight(.medium))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
                                     .filterPill(selectedSection == sec)
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal,Desk.inset)
                 }
 
                 switch selectedSection {
@@ -43,7 +40,7 @@ struct MarketsOverviewView: View {
                 case .calendar: NewsDesk(symbol:env.selectedSymbol,calendar:true)
                 }
             }
-            .deskSurface().navigationTitle("Markets")
+            .deskSurface().deskTitle("Markets")
         }
     }
 
@@ -82,10 +79,10 @@ struct MarketsOverviewView: View {
                             Button { onSelectSymbol(env.displaySymbol(sym)) } label: {
                                 VStack(spacing: 4) {
                                     MarketIcon(symbol:sym,size:20)
-                                    Text(sym.ticker).font(.caption.bold())
-                                    Text(q.sourceLabel).font(.caption2).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                                    Text(sym.ticker).font(Desk.badge)
+                                    Text(q.sourceLabel).font(Desk.caption).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
                                     Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
-                                        .font(.caption2.monospacedDigit().weight(.semibold))
+                                         .font(Desk.caption.monospacedDigit().weight(.semibold))
                                 }
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity, minHeight: 94)
@@ -114,20 +111,20 @@ private struct MarketLine: View {
             HStack {
                 MarketIcon(symbol:sym)
                 VStack(alignment: .leading) {
-                    Text(sym.ticker).font(.body.weight(.semibold))
-                    Text(q?.sourceLabel ?? sym.displayName).font(.caption2).foregroundStyle(.secondary)
+                    Text(sym.ticker).font(Desk.action)
+                    Text(q?.sourceLabel ?? sym.displayName).font(Desk.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let q {
                     VStack(alignment: .trailing) {
-                        Text(PriceFormatter.format(q.price, precision: sym.pricePrecision)).font(.subheadline.monospacedDigit().bold())
+                        Text(PriceFormatter.format(q.price, precision: sym.pricePrecision)).font(Desk.secondary.monospacedDigit().bold())
                         Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
-                            .font(.caption2.monospacedDigit().bold())
+                             .font(Desk.caption.monospacedDigit().bold())
                             .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                     }
                 } else {
                     Text(env.quotePlaceholder(sym))
-                        .font(.caption2)
+                         .font(Desk.caption)
                         .foregroundStyle(.secondary)
                 }
             }

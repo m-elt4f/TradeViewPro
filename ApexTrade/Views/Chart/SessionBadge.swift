@@ -140,19 +140,19 @@ struct SessionBadge: View {
                 ScrollView {
                     VStack(alignment:.leading,spacing:18) {
                         HStack {
-                            Text(symbol.ticker+" · "+symbol.exchange).font(.headline)
+                            Text(symbol.ticker+" · "+symbol.exchange).font(Desk.heading)
                             Spacer()
                             Button("Done") { showing = false }
                         }
-                        Text(symbol.source+" · "+symbol.quoteCurrency).font(.caption)
-                        Text(s.title).font(.title2.bold()).foregroundStyle(s.open == true ? LiquidGlassTheme.bullish:Color.primary)
-                        Text(s.zone.identifier+" · "+local).font(.subheadline.monospacedDigit())
+                        Text(symbol.source+" · "+symbol.quoteCurrency).font(Desk.caption)
+                        Text(s.title).font(Desk.title).foregroundStyle(s.open == true ? LiquidGlassTheme.bullish:Color.primary)
+                        Text(s.zone.identifier+" · "+local).font(Desk.secondary.monospacedDigit())
                         if !symbol.streams,let status {
-                            Text("Twelve Data quote · "+status).font(.subheadline.bold())
+                            Text("Twelve Data quote · "+status).font(Desk.action)
                         }
                         if let next = s.next {
                             Text((s.open == true ? "Closes in ":"Opens in ")+Duration.seconds(max(0,next.timeIntervalSince(tick.date))).formatted(.time(pattern:.hourMinuteSecond))).monospacedDigit()
-                            Text(next.formatted(Date.FormatStyle(date:.complete,time:.shortened,timeZone:s.zone))).font(.caption)
+                            Text(next.formatted(Date.FormatStyle(date:.complete,time:.shortened,timeZone:s.zone))).font(Desk.caption)
                         }
                         GeometryReader { geo in
                             let w = geo.size.width/24
@@ -167,11 +167,11 @@ struct SessionBadge: View {
                         HStack { ForEach([0,6,12,18,24],id:\.self) { n in
                             if n > 0 { Spacer() }
                             Text(String(format:"%02d",n))
-                        }}.font(.caption.monospacedDigit())
-                        Text(symbol.sampled ? "Prices observed while the app runs. No exchange volume, historical backfill or verified market hours. Timestamps indicate provider updates." : symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
+                        }}.font(Desk.caption.monospacedDigit())
+                        Text(symbol.sampled ? "Prices observed while the app runs. No exchange volume, historical backfill or verified market hours. Timestamps indicate provider updates." : symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(Desk.detail).foregroundStyle(.secondary)
                     }.padding(24)
                 }
-            }.lineLimit(nil).deskSurface().presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)
+            }.lineLimit(nil).deskSurface().deskInfoSheet()
         }
     }
 }

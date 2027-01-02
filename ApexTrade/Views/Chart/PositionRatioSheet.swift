@@ -34,7 +34,7 @@ struct PositionRatioSheet:View {
     }
     private func field(_ label:String,_ value:Binding<String>) -> some View {
         VStack(alignment:.leading,spacing:4) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(Desk.caption).foregroundStyle(.secondary)
             TextField(label,text:Binding(get:{value.wrappedValue},set:{value.wrappedValue = $0; changed = true}))
                 .keyboardType(.decimalPad).textFieldStyle(.roundedBorder).monospacedDigit()
         }
@@ -74,7 +74,7 @@ struct PositionRatioSheet:View {
                     }
                 }
             }.deskList().scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Risk : Reward").navigationBarTitleDisplayMode(.inline)
+            .deskTitle("Risk : Reward")
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement:.confirmationAction) {

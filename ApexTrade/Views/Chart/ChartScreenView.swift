@@ -37,11 +37,11 @@ struct ChartScreenView: View {
             VStack(spacing: 2) {
                 if env.layoutMode == .single && (quick || env.selectedDrawingID != nil || env.activeDrawingTool != nil) {
                     HStack(spacing:2) {
-                        Button { showDrawingTools = true } label: { Image(systemName:"pencil.and.ruler").frame(width:44,height:44) }.accessibilityLabel("Drawing tools")
+                        Button { showDrawingTools = true } label: { Image(systemName:"pencil.and.ruler").frame(width:Desk.target,height:Desk.target) }.accessibilityLabel("Drawing tools")
                         QuickDrawingBar { showDrawingTools = true }
                         Button {
                             env.selectedDrawingID = nil; env.activeDrawingTool = nil; quick = false
-                        } label: { Image(systemName:"xmark").frame(width:44,height:44) }.accessibilityLabel("Close drawing controls")
+                        } label: { Image(systemName:"xmark").frame(width:Desk.target,height:Desk.target) }.accessibilityLabel("Close drawing controls")
                     }.frame(height:44)
                 } else {
                     headerCard
@@ -61,10 +61,10 @@ struct ChartScreenView: View {
                     } else if let error = env.lastErrorMessage, env.candles.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.title2)
+                                 .font(Desk.title)
                                 .foregroundStyle(LiquidGlassTheme.warning)
                             Text(error)
-                                .font(.footnote)
+                                 .font(Desk.detail)
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(.secondary)
                             Button("Retry") {
@@ -127,7 +127,7 @@ struct ChartScreenView: View {
             Button { showSymbolPicker = true } label: {
                 VStack(alignment:.leading,spacing:2) {
                     HStack(spacing:3) {
-                        Text(env.selectedSymbol.ticker).font(.subheadline.bold()).minimumScaleFactor(0.7)
+                        Text(env.selectedSymbol.ticker).font(Desk.action).minimumScaleFactor(0.7)
                         Image(systemName:"chevron.down").font(.system(size:8,weight:.heavy))
                     }
                     HStack(spacing:3) {
@@ -135,7 +135,7 @@ struct ChartScreenView: View {
                         TimelineView(.periodic(from:.now,by:10)) { tick in
                             Text(badge(at:tick.date)).foregroundStyle(freshnessColor)
                         }
-                    }.font(.system(size:9,weight:.semibold)).minimumScaleFactor(0.65)
+                    }.font(Desk.badge).minimumScaleFactor(0.65)
                 }.frame(minWidth:66,idealWidth:90,minHeight:44,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("chart.symbol")
             .contextMenu {
@@ -159,10 +159,10 @@ struct ChartScreenView: View {
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text(price.map { PriceFormatter.format($0,precision:env.selectedSymbol.pricePrecision) } ?? "—")
-                    .font(.subheadline.monospacedDigit().weight(.bold))
+                     .font(Desk.secondary.monospacedDigit().weight(.bold))
                 if let q = quote, q.previousClose > 0 {
                     Text(q.period + " " + PriceFormatter.signedPercent(q.changePercent))
-                        .font(.system(size:10,weight:.semibold).monospacedDigit())
+                        .font(Desk.badge.monospacedDigit())
                         .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                 }
             }.minimumScaleFactor(0.65).padding(.horizontal,4)
@@ -175,7 +175,7 @@ struct ChartScreenView: View {
             ChartNews(symbol:env.selectedSymbol)
             if isFullscreen {
                 Button { isFullscreen = false } label: {
-                    Image(systemName:"arrow.down.right.and.arrow.up.left").frame(width:44,height:44)
+                    Image(systemName:"arrow.down.right.and.arrow.up.left").frame(width:Desk.target,height:Desk.target)
                 }.accessibilityLabel("Exit Fullscreen")
             } else { compactTools }
         }.lineLimit(1).frame(height:44).padding(.horizontal,5)
@@ -183,7 +183,7 @@ struct ChartScreenView: View {
 
     private var timeframeBar: some View {
         Button { intervals = true } label: {
-            Text(env.timeframe.rawValue).font(.subheadline.bold()).frame(minWidth:44,minHeight:44).liquidGlassPill()
+            Text(env.timeframe.rawValue).font(Desk.action).frame(minWidth:Desk.target,minHeight:Desk.target).liquidGlassPill()
         }.accessibilityIdentifier("chart.interval").accessibilityLabel(env.timeframe.rawValue).accessibilityValue(env.timeframe.rawValue)
     }
 
@@ -199,14 +199,14 @@ struct ChartScreenView: View {
                             ChartPreference(symbol,tf).store()
                             Task { await env.loadChart(symbol:symbol,timeframe:tf) }
                         } label: {
-                            Text(tf.rawValue).font(.headline.monospacedDigit())
+                            Text(tf.rawValue).font(Desk.heading.monospacedDigit())
                                 .frame(maxWidth:.infinity,minHeight:46)
                                 .background(tf == env.timeframe ? Color.cyan.opacity(0.23):Color.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:14))
                         }.accessibilityIdentifier("interval."+tf.rawValue)
                     }
                 }.padding()
             }
-            .navigationTitle("Timeframe").navigationBarTitleDisplayMode(.inline)
+            .deskTitle("Timeframe")
             .toolbar { Button("Done") { intervals = false } }
         }.deskSurface().presentationDetents([.height(344),.large]).presentationDragIndicator(.visible)
     }
@@ -255,7 +255,7 @@ struct ChartScreenView: View {
                            view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,snapSource:multiple == 1 && ticks == 0 && !env.selectedSymbol.sampled && !env.selectedSymbol.daily,levels:levels,findings:showPatterns && ticks == 0 && multiple == 1 ? env.findings : [])
             .overlay {
                 if env.selectedSymbol.sampled && !rows.isEmpty {
-                      Text("Gold API · Sampled while open · No volume or backfill").font(.caption2).padding(4).background(.thinMaterial,in:Capsule()).frame(maxHeight:.infinity,alignment:.top).allowsHitTesting(false)
+                      Text("Gold API · Sampled while open · No volume or backfill").font(Desk.caption).padding(4).background(.thinMaterial,in:Capsule()).frame(maxHeight:.infinity,alignment:.top).allowsHitTesting(false)
                   }
                   if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
             }
@@ -275,7 +275,7 @@ struct ChartScreenView: View {
                     if !env.selectedSymbol.provider.requiresAPIKey {
                         Stepper(ticks == 0 ? "Tick bars off" : "\(ticks) trades per bar",value:$ticks,in:0...100)
                     }
-                    Text("Custom and tick bars use the loaded sample. Studies use standard intervals. Drag the price scale to stretch it. Long press to inspect. Tap to dismiss, pinch to zoom or double tap to reset.").font(.caption)
+                    Text("Custom and tick bars use the loaded sample. Studies use standard intervals. Drag the price scale to stretch it. Long press to inspect. Tap to dismiss, pinch to zoom or double tap to reset.").font(Desk.caption)
                     LabeledContent("Box size • 0 for auto") {
                         TextField("Auto",value:$box,format:.number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     }
@@ -292,9 +292,9 @@ struct ChartScreenView: View {
                             .disabled(env.candles.isEmpty || env.candles.count >= 40000)
                         if env.loadingHistory { ProgressView() }
                     }
-                    if let message = env.lastErrorMessage { Text(message).font(.caption) }
+                    if let message = env.lastErrorMessage { Text(message).font(Desk.caption) }
                     Button("Replay practice") { queuedPractice = snapshot(); showOptions = false }.disabled(!canPractice)
-                    Text("Choose a starting point before trading. The independent practice ledger ends when you leave. Live alerts and demo orders continue in the background.").font(.caption)
+                    Text("Choose a starting point before trading. The independent practice ledger ends when you leave. Live alerts and demo orders continue in the background.").font(Desk.caption)
                 }
                 Section("Export source candles") {
                     Button("Prepare CSV") { prepareExport(json:false) }
@@ -303,7 +303,7 @@ struct ChartScreenView: View {
                     if !exportError.isEmpty { Text(exportError) }
                 }.disabled(env.candles.isEmpty)
             }.deskList()
-            .navigationTitle("Chart controls")
+            .deskTitle("Chart controls")
             .toolbar { Button("Done") { showOptions = false } }
         }
     }
@@ -355,7 +355,7 @@ struct ChartScreenView: View {
             Button { more = true } label: {
                 Image(systemName:"ellipsis").frame(width:39,height:42).contentShape(Rectangle())
             }.accessibilityLabel("More").accessibilityIdentifier("chart.more")
-        }.font(.body.weight(.medium)).liquidGlassPill()
+        }.font(Desk.action).liquidGlassPill()
     }
 
     private func choose(_ action: @escaping () -> Void) {
@@ -379,7 +379,7 @@ struct ChartScreenView: View {
                             Button(type.rawValue,systemImage:type.iconName) {
                                 env.layoutMode = .single; env.chartType = type; more = false
                             }
-                        }.deskList().navigationTitle("Chart type")
+                        }.deskList().deskTitle("Chart type")
                     } label: { Label(env.chartType.rawValue,systemImage:env.chartType.iconName) }
                     NavigationLink {
                         List {
@@ -391,7 +391,7 @@ struct ChartScreenView: View {
                                 Button(layout.name) { reset(); more = false; Task { await env.restore(layout) } }
                             }
                             Button("Save Layout…") { choose { showSaveLayoutAlert = true } }
-                        }.deskList().navigationTitle("Layout")
+                        }.deskList().deskTitle("Layout")
                     } label: { Label("Layout",systemImage:"rectangle.split.2x2") }
                     Button("Fullscreen",systemImage:"arrow.up.left.and.arrow.down.right") { choose { isFullscreen = true } }
                 }
@@ -401,7 +401,7 @@ struct ChartScreenView: View {
                     Button("Flow",systemImage:"chart.bar.xaxis") { choose { showFlow = true } }
                     Button("Signals",systemImage:"gauge.with.needle") { choose { showAnalysisSheet = true } }
                 }
-            }.deskList().navigationTitle("Chart tools").navigationBarTitleDisplayMode(.inline)
+            }.deskList().deskTitle("Chart tools")
              .toolbar { Button("Done") { more = false } }
         }.presentationDetents([.fraction(0.79),.large]).presentationDragIndicator(.visible)
     }
@@ -420,25 +420,25 @@ struct ChartScreenView: View {
             List {
                 Section("Local guide • rule based") {
                     Toggle("Mark patterns on chart",isOn:$showPatterns)
-                    Text("Uses completed candles. Swings need two bars on each side. Tolerance is the larger of 0.2% of close and half the prior 20-bar average range. Shapes are descriptive, with no probability or forecast.").font(.caption)
+                    Text("Uses completed candles. Swings need two bars on each side. Tolerance is the larger of 0.2% of close and half the prior 20-bar average range. Shapes are descriptive, with no probability or forecast.").font(Desk.caption)
                     ForEach(env.findings) { finding in
                         DisclosureGroup(finding.title + " · " + PriceFormatter.format(finding.price,precision:env.selectedSymbol.pricePrecision)) {
-                            Text(finding.detail).font(.callout)
-                            Text(finding.time.formatted()).font(.caption)
+                            Text(finding.detail).font(Desk.body)
+                            Text(finding.time.formatted()).font(Desk.caption)
                         }
                     }
                     DisclosureGroup("Reading the indicators") {
-                        Text("RSI compares smoothed gains and losses on a 0–100 scale. MACD measures separation between two exponential averages. ATR measures recent ranges including gaps, without implying direction. A moving average lags turning points. The ratings below summarize rules on the latest sample, including the open bar.").font(.callout)
+                        Text("RSI compares smoothed gains and losses on a 0–100 scale. MACD measures separation between two exponential averages. ATR measures recent ranges including gaps, without implying direction. A moving average lags turning points. The ratings below summarize rules on the latest sample, including the open bar.").font(Desk.body)
                     }
                 }
                 if let summary = env.technicalSummary {
                     Section("Composite Rating (\(summary.timeframe.rawValue))") {
                         HStack {
                             Text(summary.overallRating.rawValue)
-                                .font(.title2.bold())
+                                .font(Desk.title)
                             Spacer()
                             Text("Buy \(summary.buyCount) • Neutral \(summary.neutralCount) • Sell \(summary.sellCount)")
-                                .font(.caption)
+                                 .font(Desk.caption)
                                 .foregroundStyle(.secondary)
                         }
                         HStack {
@@ -456,13 +456,13 @@ struct ChartScreenView: View {
                         ForEach(summary.signals) { sig in
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(sig.name).font(.subheadline.weight(.medium))
-                                    Text(sig.category).font(.caption2).foregroundStyle(.secondary)
+                                    Text(sig.name).font(Desk.action)
+                                    Text(sig.category).font(Desk.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(sig.valueText).font(.caption.monospacedDigit())
+                                Text(sig.valueText).font(Desk.caption.monospacedDigit())
                                 Text(sig.action.rawValue)
-                                    .font(.caption2.bold())
+                                    .font(Desk.badge)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(signalColor(sig.action).opacity(0.2), in: Capsule())
@@ -478,7 +478,7 @@ struct ChartScreenView: View {
                     )
                 }
             }.deskList()
-            .navigationTitle("Technical Analysis")
+            .deskTitle("Technical Analysis")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { showAnalysisSheet = false }
@@ -532,17 +532,17 @@ struct SymbolSearchSheetContent: View {
                 HStack {
                     MarketIcon(symbol:sym)
                     VStack(alignment: .leading) {
-                        Text(sym.ticker).font(.headline)
-                        Text("\(sym.displayName) • \(sym.exchange)").font(.caption).foregroundStyle(.secondary)
+                        Text(sym.ticker).font(Desk.heading)
+                        Text("\(sym.displayName) • \(sym.exchange)").font(Desk.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     if sym.provider.requiresAPIKey {
-                        Text("API KEY").font(.system(size: 9, weight: .bold))
+                        Text("API KEY").font(Desk.badge)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Color.orange.opacity(0.2), in: Capsule())
                             .foregroundStyle(.orange)
                     } else {
-                        Text("PUBLIC").font(.system(size: 9, weight: .bold))
+                        Text("PUBLIC").font(Desk.badge)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(LiquidGlassTheme.bullish.opacity(0.2), in: Capsule())
                             .foregroundStyle(LiquidGlassTheme.bullish)
@@ -552,7 +552,7 @@ struct SymbolSearchSheetContent: View {
             .buttonStyle(.plain)
         }.deskList()
         .searchable(text: $query, prompt: "Search ticker or asset…")
-        .navigationTitle("Symbols")
+        .deskTitle("Symbols")
         .toolbar {
             ToolbarItem(placement:.topBarTrailing) {
                 Menu(selectedCategory?.rawValue ?? "All markets") {

@@ -41,7 +41,7 @@ struct ToolsHubView: View {
                     }
                 }
             }.deskList().symbolRenderingMode(.hierarchical).imageScale(.medium).tint(LiquidGlassTheme.actionInk)
-            .navigationTitle("Tools")
+            .deskTitle("Tools")
         }
     }
 }
@@ -59,9 +59,9 @@ private struct SavedLayoutsListView: View {
                         Task { await env.restore(layout) }
                     } label: {
                         VStack(alignment: .leading) {
-                            Text(layout.name).font(.headline)
+                            Text(layout.name).font(Desk.heading)
                             Text("\(layout.layoutMode.rawValue) • \(layout.isSynchronized ? "Synchronized" : "Independent")")
-                                .font(.caption).foregroundStyle(.secondary)
+                                 .font(Desk.caption).foregroundStyle(.secondary)
                         }
                     }
                     .buttonStyle(.plain)
@@ -72,6 +72,6 @@ private struct SavedLayoutsListView: View {
                 }
             }
         }.deskList()
-        .navigationTitle("Saved Layouts")
+        .deskTitle("Saved Layouts")
     }
 }

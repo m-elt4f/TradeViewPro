@@ -29,8 +29,8 @@ struct TechnicalScan: View {
                 }.disabled(job != nil)
                 TextField("Filter",text:$filter,axis:.vertical).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 DisclosureGroup("Criteria and saved filters") {
-                    Text("Use > < >= <= with AND or OR. " + MarketMetrics.names.joined(separator:", ")).font(.caption)
-                    Text("Change vs previous candle. MACD histogram, trend above EMA20 (+1) or below (−1), breakout vs prior 20 bars (+1/−1), RSI and ATR over 14 bars.").font(.caption)
+                    Text("Use > < >= <= with AND or OR. " + MarketMetrics.names.joined(separator:", ")).font(Desk.caption)
+                    Text("Change vs previous candle. MACD histogram, trend above EMA20 (+1) or below (−1), breakout vs prior 20 bars (+1/−1), RSI and ATR over 14 bars.").font(Desk.caption)
                     Button("Save filter") {
                         let expr = MarketMetrics.normalize(filter).replacingOccurrences(of:"\n",with:" ")
                         if !saved.components(separatedBy:"\n").contains(expr) { saved += expr+"\n" }
@@ -46,7 +46,7 @@ struct TechnicalScan: View {
                         Button("Scan \(env.timeframe.rawValue)") { scan() }
                     } else { Text("Check your filter").foregroundStyle(.orange) }
                 } else { Button("Stop scan") { job?.cancel() } }
-                if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
+                if !status.isEmpty { Text(status).font(Desk.caption).foregroundStyle(.secondary) }
             }
             ForEach(matching) { sym in
                 Button { onSelect(sym) } label: {

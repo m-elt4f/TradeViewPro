@@ -31,15 +31,15 @@ struct SpotView: View {
                             if let price = env.freshPrice(lot.id) {
                                 Text("Open P&L "+PriceFormatter.currency(price*lot.units-lot.cost))
                             } else { Text("Awaiting recent trade") }
-                        }.font(.subheadline.monospacedDigit())
+                        }.font(Desk.secondary.monospacedDigit())
                     }
                 } else {
                     ForEach(page == 1 ? book.orders:book.history) { order in
                         HStack {
                             VStack(alignment:.leading) {
-                                Text(order.side.rawValue+" "+order.ticker+" · "+order.status.rawValue).font(.subheadline.bold())
-                                Text("\(String(order.quantity)) @ \(PriceFormatter.format(order.filledPrice ?? order.limitPrice ?? 0))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                Text((order.filledAt ?? order.createdAt).formatted()).font(.caption)
+                                Text(order.side.rawValue+" "+order.ticker+" · "+order.status.rawValue).font(Desk.action)
+                                Text("\(String(order.quantity)) @ \(PriceFormatter.format(order.filledPrice ?? order.limitPrice ?? 0))").font(Desk.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text((order.filledAt ?? order.createdAt).formatted()).font(Desk.caption)
                             }
                             if page == 1 {
                                 Spacer()
@@ -84,7 +84,7 @@ private struct SpotTicket: View {
                     Text("Available units "+String((book.lots[s.id]?.units ?? 0)-book.reserved(s.id)))
                 }
                 Text("10 bp per fill · 2 bp market slippage. Full quantities only. Resting limits reserve cash or units. USD and USDT are equal demo units. No borrowing.")
-                    .font(.footnote)
+                     .font(Desk.detail)
                 if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
                 DemoSubmit(title:"Submit demo "+side.rawValue,summary:s.ticker+" · "+amount+" · "+(kind == .limit ? limit:"Market")) {
                     do {
@@ -94,7 +94,7 @@ private struct SpotTicket: View {
                         dismiss()
                     } catch { issue = error.localizedDescription }
                 }.disabled(env.freshPrice(s.id) == nil)
-            }.deskList().navigationTitle("DEMO · Spot").navigationBarTitleDisplayMode(.inline)
+            }.deskList().deskTitle("DEMO · Spot")
              .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }

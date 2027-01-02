@@ -29,7 +29,7 @@ struct IndicatorPickerView: View {
                         ForEach(env.activeIndicators) { indicator in
                             VStack(alignment:.leading) {
                             if indicator.script != nil {
-                                Button("Edit "+indicator.displayLabel) { editor = indicator }.buttonStyle(.borderless).frame(minHeight:44).foregroundStyle(LiquidGlassTheme.actionInk)
+                                Button("Edit "+indicator.displayLabel) { editor = indicator }.buttonStyle(.borderless).frame(minHeight:Desk.target).foregroundStyle(LiquidGlassTheme.actionInk)
                             }
                             ActiveIndicatorRow(config: Binding(
                                 get: { env.activeIndicators.first { $0.id == indicator.id } ?? indicator },
@@ -58,10 +58,10 @@ struct IndicatorPickerView: View {
                                 dismiss()
                             } label: {
                                 HStack {
-                                    Text(tmpl.name).font(.subheadline.weight(.semibold))
+                                    Text(tmpl.name).font(Desk.action)
                                     Spacer()
                                     Text("\(tmpl.indicators.count) indicators")
-                                        .font(.caption)
+                                         .font(Desk.caption)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -83,7 +83,7 @@ struct IndicatorPickerView: View {
                                 Text(type.rawValue)
                                 Spacer()
                                 Text(type.isOverlay ? "Overlay" : "Pane")
-                                    .font(.caption2.weight(.semibold))
+                                    .font(Desk.badge)
                                     .foregroundStyle(.secondary)
                                 Image(systemName: "plus.circle.fill")
                                     .foregroundStyle(LiquidGlassTheme.accent)
@@ -94,7 +94,7 @@ struct IndicatorPickerView: View {
                 }
             }.deskList()
             .searchable(text: $searchText, prompt: "Search indicators…")
-            .navigationTitle("Indicators")
+            .deskTitle("Indicators")
             .sheet(item:$editor) { item in ScriptEditor(config:item) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -126,7 +126,7 @@ private struct ActiveIndicatorRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Toggle(config.displayLabel, isOn: $config.isEnabled)
-                    .font(.subheadline.weight(.semibold))
+                    .font(Desk.action)
             }
             Picker("Color",selection:$config.colorHex) {
                 ForEach(Array(Set([config.type.defaultColorHex,"#38BDF8","#F59E0B","#F43F5E","#10B981","#C084FC"])).sorted(),id:\.self) { hex in
@@ -144,7 +144,7 @@ private struct ActiveIndicatorRow: View {
             if config.type == .custom && config.script == nil {
                 TextField("Formula",text:Binding(get:{config.formula ?? "C RSI14 EMA5"},set:{ config.formula = $0 }))
                     .autocorrectionDisabled().textInputAutocapitalization(.characters)
-                Text("Postfix • O H L C V, numbers, + − * /, SMA20 EMA12 RSI14 WMA9 LAG1. Chain studies with C RSI14 EMA5.").font(.caption)
+                Text("Postfix • O H L C V, numbers, + − * /, SMA20 EMA12 RSI14 WMA9 LAG1. Chain studies with C RSI14 EMA5.").font(Desk.caption)
                 if (try? Formula.evaluate(config.formula ?? "C RSI14 EMA5",on:[])) == nil {
                     Text("Check the formula").foregroundStyle(.orange)
                 }
@@ -174,7 +174,7 @@ struct ParameterControl: View {
             let next = (value + (up ? step : -step)) * 100
             value = min(range.upperBound,max(range.lowerBound,next.rounded()/100))
         } label: {
-            Image(systemName:up ? "plus":"minus").font(.body.weight(.medium))
+            Image(systemName:up ? "plus":"minus").font(Desk.action)
                 .frame(width:46,height:46).contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
@@ -188,12 +188,12 @@ struct ParameterControl: View {
             VStack(alignment:.leading,spacing:6) { title; controls }
         }.padding(.vertical,3).accessibilityElement(children:.contain)
     }
-    private var title:some View { Text(name).font(.subheadline.weight(.medium)) }
+    private var title:some View { Text(name).font(Desk.action) }
     private var controls:some View {
         HStack(spacing:0) {
             adjust(false)
             Text(value.formatted(.number.precision(.fractionLength(0...2))))
-                .font(.body.monospacedDigit().weight(.semibold)).frame(minWidth:58)
+                 .font(Desk.body.monospacedDigit().weight(.semibold)).frame(minWidth:58)
                 .accessibilityIdentifier("param."+name+".value")
             adjust(true)
         }.background(Color.primary.opacity(0.06),in:Capsule())

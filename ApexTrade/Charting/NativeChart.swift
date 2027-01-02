@@ -192,7 +192,7 @@ struct NativeChart: View {
     @AppStorage("chart.scale") private var scale = "Linear"
     @AppStorage("chart.up") private var up = "#13BB94"
     @AppStorage("chart.down") private var down = "#F43F5E"
-    @AppStorage("drawing.fullCandle") private var fullCandle = false
+    @AppStorage(CandlePreference.key) private var fullCandle = CandlePreference.defaultFull
     @AppStorage("drawing.wicks") private var wickSnap = true
     @AppStorage("drawing.snap") private var magnet = false
 
@@ -204,6 +204,15 @@ struct NativeChart: View {
             let selected = editable ? env.selectedDrawingID : nil
             let prices = PriceLayer(f:frame,outputs:outputs,type:type,precision:precision,findings:findings,up:up,down:down)
             ZStack {
+                if positionAxis {
+                    Canvas { g,_ in
+                        guard !frame.rows.isEmpty else { return }
+                        g.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
+                        for item in drawings where item.isPosition {
+                            g.positionWash(working?.id == item.id ? working ?? item:item,in:frame)
+                        }
+                    }.allowsHitTesting(false)
+                }
                 prices
                     .equatable()
                 Canvas { context, _ in
@@ -224,19 +233,19 @@ struct NativeChart: View {
                     }
                 }
                 let active = working
-                func inks(_ context: GraphicsContext) {
+                func inks(_ context: GraphicsContext, underpainted:Bool = false) {
                     var layer = context
                     layer.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
                     for item in drawings {
                         let actual = active?.id == item.id ? active ?? item : item
-                        layer.paint(actual,in:frame,selected:item.id == selected)
+                        layer.paint(actual,in:frame,selected:item.id == selected,underpainted:underpainted)
                     }
                     if let p = dot {
                         layer.fill(Path(ellipseIn:CGRect(x:p.x-5,y:p.y-5,width:10,height:10)),with:.color(.cyan))
                     }
                     if let pending { layer.paint(pending,in:frame,selected:true) }
                 }
-                inks(context)
+                inks(context,underpainted:true)
                 for value in levels {
                     let y = frame.y(value)
                     guard y >= 0,y <= frame.bottom else { continue }
@@ -343,6 +352,12 @@ struct NativeChart: View {
             object.anchors[2].time = end
             let unit = pow(10.0,Double(precision))
             for i in 1...2 { object.anchors[i].price = (draft[i].price*unit).rounded()/unit }
+        }
+        // Accept either order when the two taps straddle entry.
+        if object.isPosition,object.anchors.count == 3,PositionPlan(object) == nil {
+            var reversed = object
+            reversed.anchors.swapAt(1,2)
+            if PositionPlan(reversed) != nil { object = reversed }
         }
         env.editDrawings { $0.append(object) }
         env.selectDrawing(object)
@@ -502,7 +517,7 @@ struct NativeChart: View {
 }
 
 /// Keep the price canvas intact during pointer, crosshair and drawing-only changes.
-private struct PriceLayer: View, Equatable {
+struct PriceLayer: View, Equatable {
     let f: ChartFrame
     let outputs: [IndicatorOutput]
     let type: ChartType
@@ -571,8 +586,13 @@ private struct PriceLayer: View, Equatable {
         plot.clip(to:Path(CGRect(x:0,y:0,width:f.width,height:f.bottom)))
         var rising = Path(), falling = Path(), positive = Path(), negative = Path()
         var previous: CGPoint?
-        for i in f.rows.indices {
-            if let lensX,abs(f.x(i)-lensX) > half+2*f.dx { continue }
+        var indices = f.rows.indices
+        if let lensX, f.dx > 0 {
+            let center = f.origin+lensX/f.dx-0.5
+            let radius = half/f.dx+2
+            indices = indices.clamped(to:Int(ceil(center-radius))..<(Int(floor(center+radius))+1))
+        }
+        for i in indices {
             let c = f.rows[i], x = f.x(i), y = f.y(c.close), o = f.y(c.open)
             let color = c.isBullish ? green : red
             let ratio = maxVolume > 0 ? c.volume/maxVolume : 0

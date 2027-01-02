@@ -1,5 +1,9 @@
 # Trade World development log
 
+## Beta 11
+
+Restored minimum position span and separated zone fills from foreground marks. Versioned Full Candle preference. Baseline from run 53306513741. Verification pending.
+
 ## Beta 10
 
 Released [v1.0.0-beta.10](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.10) from 9766d39f74b73a549e1bb38f64c4b3d121219a22. [Run 53306513741](https://github.com/m-elt4f/TradeViewPro/actions/runs/53306513741) passed 70 unit/integration and 13 UI tests without failures, skips or retries. Node access tests also passed. Downloaded TradeWorld-v1.0-Beta10.ipa from the public release to Windows Downloads. Local SHA-256 matches CI, GitHub and SHA256SUMS.txt at 0916b3beaa51c103733077213f5610ee6107d48b4da11174afeec16360b13ef9. Verified 3,280,039 bytes, all nine CRCs, unsigned arm64 Mach-O 100755, 1.0.0 build 10, com.apextrade.personal.app and unchanged Beta 9 icons, deployment target, production origin configuration and file permissions.

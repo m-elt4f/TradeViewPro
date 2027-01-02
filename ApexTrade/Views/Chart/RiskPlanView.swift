@@ -42,11 +42,11 @@ struct RiskPlanView:View {
                             LabeledContent("At stop",value:PriceFormatter.currency(-result.loss))
                             LabeledContent("At target",value:PriceFormatter.currency(result.gain))
                             LabeledContent("Fees at stop",value:PriceFormatter.currency(result.fees))
-                            Text("Drawing prices, independent of live quotes. Includes both fill fees. Excludes gaps, slippage and funding. Assumes one unit per contract.").font(.footnote)
+                            Text("Drawing prices, independent of live quotes. Includes both fill fees. Excludes gaps, slippage and funding. Assumes one unit per contract.").font(Desk.detail)
                         } else { Text("Check balance and risk (0–100%). Reduce leverage if liquidation precedes the stop.") }
                     }
                 } else { Text("Use positive prices. Place the stop below entry for long or above for short. Put the target on the opposite side.") }
-            }.deskList().navigationTitle("Demo risk").navigationBarTitleDisplayMode(.inline)
+            }.deskList().deskTitle("Demo risk")
                 .toolbar { Button("Done") { dismiss() } }
         }
     }

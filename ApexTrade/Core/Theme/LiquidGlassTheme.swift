@@ -54,7 +54,7 @@ enum LiquidGlassTheme {
 
 struct LiquidGlassCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
-    var cornerRadius: CGFloat = 20
+    var cornerRadius: CGFloat = Desk.card
     var material: Material = .ultraThinMaterial
 
     func body(content: Content) -> some View {
@@ -102,6 +102,32 @@ struct LiquidGlassPillModifier: ViewModifier {
     }
 }
 
+enum Desk {
+    static let target:CGFloat = 44, row:CGFloat = 48, inset:CGFloat = 16
+    static let gap:CGFloat = 8, card:CGFloat = 20, sheet:CGFloat = 26
+    static let title = Font.system(.title3,design:.rounded,weight:.semibold)
+    static let heading = Font.system(.headline,design:.rounded,weight:.semibold)
+    static let body = Font.system(.callout,design:.rounded)
+    static let action = Font.system(.subheadline,design:.rounded,weight:.semibold)
+    static let secondary = Font.system(.subheadline,design:.rounded)
+    static let detail = Font.system(.footnote,design:.rounded)
+    static let caption = Font.system(.caption,design:.rounded)
+    static let badge = Font.system(.caption,design:.rounded,weight:.semibold)
+}
+
+extension View {
+    func deskTitle(_ title:String) -> some View {
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .environment(\.defaultMinListRowHeight,Desk.row)
+            .font(Desk.body)
+            .presentationCornerRadius(Desk.sheet)
+    }
+    func deskInfoSheet() -> some View {
+        presentationDetents([.medium,.large]).presentationCornerRadius(Desk.sheet)
+            .presentationDragIndicator(.visible).presentationBackground(.ultraThinMaterial)
+    }
+}
+
 private struct DeskSurface: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     func body(content:Content) -> some View {
@@ -115,9 +141,9 @@ extension View {
 
     func deskList() -> some View {
         self.scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight,52)
+            .environment(\.defaultMinListRowHeight,Desk.row)
             .scrollDismissesKeyboard(.interactively)
-            .listSectionSpacing(18)
+            .listSectionSpacing(Desk.inset)
             .fontDesign(.rounded)
             .deskSurface()
     }
@@ -131,9 +157,10 @@ extension View {
     }
 
     func filterPill(_ selected:Bool = false) -> some View {
-        self.foregroundStyle(selected ? Color.black:Color.primary)
+        self.font(Desk.action).padding(.horizontal,12).padding(.vertical,7)
+            .foregroundStyle(selected ? Color.black:Color.primary)
             .background(selected ? LiquidGlassTheme.accent:Color.primary.opacity(0.08),in:Capsule())
-            .frame(minHeight:44).contentShape(Capsule())
+            .frame(minHeight:Desk.target).contentShape(Capsule())
             .accessibilityAddTraits(selected ? .isSelected:[])
     }
 

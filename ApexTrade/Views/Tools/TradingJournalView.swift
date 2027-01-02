@@ -29,22 +29,22 @@ struct TradingJournalView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("\(entry.side.rawValue.uppercased()) \(entry.symbolTicker) • \(entry.setupTag)")
-                                .font(.headline)
+                                 .font(Desk.heading)
                             Spacer()
                             if let pnl = entry.pnl {
                                 Text(PriceFormatter.currency(pnl))
-                                    .font(.subheadline.monospacedDigit().bold())
+                                     .font(Desk.secondary.monospacedDigit().bold())
                                     .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                             }
                         }
                         if !entry.thesis.isEmpty {
-                            Text(entry.thesis).font(.caption).foregroundStyle(.secondary)
+                            Text(entry.thesis).font(Desk.caption).foregroundStyle(.secondary)
                         }
                         if !entry.lessonsLearned.isEmpty {
-                            Text("Lesson: \(entry.lessonsLearned)").font(.caption2).italic()
+                            Text("Lesson: \(entry.lessonsLearned)").font(Desk.caption).italic()
                         }
                         Text(PriceFormatter.shortDateTime(entry.createdAt))
-                            .font(.caption2).foregroundStyle(.secondary)
+                             .font(Desk.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
                 }
@@ -54,7 +54,7 @@ struct TradingJournalView: View {
                 }
             }
         }.deskList()
-        .navigationTitle("Trading Journal")
+        .deskTitle("Trading Journal")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -81,7 +81,7 @@ struct TradingJournalView: View {
                     TextField("Trade Thesis", text: $thesis, axis: .vertical)
                     TextField("Lessons Learned", text: $lessons, axis: .vertical)
                 }.deskList()
-                .navigationTitle("New Entry")
+                .deskTitle("New Entry")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showAdd = false } }
                     ToolbarItem(placement: .confirmationAction) {

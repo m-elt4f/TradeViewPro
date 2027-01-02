@@ -24,7 +24,7 @@ struct AlertsView: View {
             Section("Active & Saved Rules") {
                 if env.alertRules.isEmpty {
                     Text("No alerts configured yet. Tap + to add a price, percentage, indicator, or custom alert.")
-                        .font(.caption)
+                         .font(Desk.caption)
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(env.alertRules) { rule in
@@ -40,13 +40,13 @@ struct AlertsView: View {
                         )) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(rule.symbolTicker) • \(rule.condition.rawValue)")
-                                    .font(.subheadline.weight(.semibold))
-                                if retired { Text("Venue unavailable. Create a new rule on an active pair.").font(.caption).foregroundStyle(.orange) }
+                                    .font(Desk.action)
+                                if retired { Text("Venue unavailable. Create a new rule on an active pair.").font(Desk.caption).foregroundStyle(.orange) }
                                 if let custom = rule.customCondition, rule.condition == .customExpression {
-                                    Text(custom).font(.caption).foregroundStyle(.secondary)
+                                    Text(custom).font(Desk.caption).foregroundStyle(.secondary)
                                 } else {
                                     Text("Threshold: \(PriceFormatter.format(rule.threshold, precision: 2))")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                         .font(Desk.caption).foregroundStyle(.secondary)
                                 }
                             }
                         }.disabled(retired)
@@ -62,9 +62,9 @@ struct AlertsView: View {
                 Section("Triggered History") {
                     ForEach(env.alertHistory) { evt in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(evt.message).font(.subheadline.weight(.medium))
+                            Text(evt.message).font(Desk.action)
                             Text("\(PriceFormatter.shortDateTime(evt.triggeredAt)) • Price \(PriceFormatter.format(evt.triggerPrice))")
-                                .font(.caption2).foregroundStyle(.secondary)
+                                 .font(Desk.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -72,11 +72,11 @@ struct AlertsView: View {
 
             Section("iOS Background Limitations") {
                 Text("While active, selected crypto prices use observed trades. Other crypto rules are polled about once per minute. Technical rules use the current chart interval. Background refresh is opportunistic and can be suspended. Repeat alerts have a minimum 60 second cooldown. Cached and delayed quotes do not trigger.")
-                    .font(.caption2)
+                     .font(Desk.caption)
                     .foregroundStyle(.secondary)
             }
         }.deskList()
-        .navigationTitle("Price Alerts")
+        .deskTitle("Price Alerts")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showCreateAlert = true } label: { Image(systemName: "plus") }
@@ -95,7 +95,7 @@ struct AlertsView: View {
                             }
                         }
                         if condition == .customExpression {
-                            Text("Try “Alert me when price is above 50000” or PRICE > RESISTANCE AND VOLUME > 100. Also supported • " + MarketMetrics.names.joined(separator:", ")).font(.caption)
+                            Text("Try “Alert me when price is above 50000” or PRICE > RESISTANCE AND VOLUME > 100. Also supported • " + MarketMetrics.names.joined(separator:", ")).font(Desk.caption)
                             TextField("Expression", text: $customConditionText)
                                 .textInputAutocapitalization(.characters)
                         } else {
@@ -107,7 +107,7 @@ struct AlertsView: View {
                         Toggle("Repeat after trigger", isOn: $repeatAlert)
                     }
                 }.deskList()
-                .navigationTitle("New Alert")
+                .deskTitle("New Alert")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showCreateAlert = false } }
                     ToolbarItem(placement: .confirmationAction) {

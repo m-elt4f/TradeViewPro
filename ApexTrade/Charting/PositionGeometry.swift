@@ -58,10 +58,11 @@ extension DrawingObject {
 struct PositionBounds {
     let target,stop:CGRect
     let entryY:CGFloat
-    init(_ entry:CGPoint,_ sl:CGPoint,_ tp:CGPoint) {
-        let x = min(entry.x,sl.x,tp.x)
-        let w = max(entry.x,sl.x,tp.x)-x
-        let width = w < 0.5 ? 44:w
+    init(_ entry:CGPoint,_ sl:CGPoint,_ tp:CGPoint,plotWidth:CGFloat = .infinity) {
+        let left = min(entry.x,sl.x,tp.x), right = max(entry.x,sl.x,tp.x)
+        let width = max(right-left,min(84,plotWidth))
+        // Expand only on screen. Never change saved prices, time or drag anchors.
+        let x = right < 0 ? right-width : left > plotWidth ? left : min(left,max(right-width,plotWidth-width))
         entryY = entry.y
         target = CGRect(x:x,y:min(tp.y,entry.y),width:width,height:abs(tp.y-entry.y))
         stop = CGRect(x:x,y:min(sl.y,entry.y),width:width,height:abs(sl.y-entry.y))
