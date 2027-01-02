@@ -8,11 +8,11 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
-## Beta 5 · activation pending
+## Beta 5 · invite service live
 
 [Unsigned Beta 5 IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.5/TradeWorld-v1.0-Beta5.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.5/SHA256SUMS.txt) · [51 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53213482575)
 
-The welcome waits for Continue. The [access service](docs/ACCESS.md) is deployed. Activation requires a valid invitation and an internet connection. Keep Beta 4 installed until the owner invitation is verified. Trade World AI runs bilingual chart analysis on device. Tap the globe on Charts to analyze the current market, enter a symbol or read labels from Photos. Drag the globe to either edge. Tap a range to show its measurements and tap empty space to hide them.
+The welcome waits for Continue. The [access service](docs/ACCESS.md) is deployed. Activation requires a valid invitation and an internet connection. Production activation and session validation have been verified over HTTPS. Trade World AI runs bilingual chart analysis on device. Tap the globe on Charts to analyze the current market, enter a symbol or read labels from Photos. Drag the globe to either edge. Tap a range to show its measurements and tap empty space to hide them.
 
 ## Verified Beta 4
 

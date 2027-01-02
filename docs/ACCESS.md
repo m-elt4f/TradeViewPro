@@ -1,6 +1,6 @@
 # Beta 5 access operations
 
-The production Worker and signed discovery record are live. An authorized owner must configure an invitation before it can be used. The steps below document initial setup and recovery. Do not replace an existing catalog or reinitialize keys when adding a tester.
+The production Worker and signed discovery record are live. The owner invite has been configured and verified through the production HTTPS endpoint. Use the local list command to check expiration. The verification session was logged out. The steps below document initial setup and recovery. Do not replace an existing catalog or reinitialize keys when adding a tester.
 
 ## Owner account and deployment
 
