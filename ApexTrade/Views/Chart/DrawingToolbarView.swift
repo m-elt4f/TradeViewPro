@@ -26,12 +26,16 @@ struct QuickDrawingBar: View {
     @Environment(AppEnvironment.self) private var env
     @AppStorage("drawing.favorites") var favorites = "Trend Line|Horizontal Line|Rectangle"
     @AppStorage("drawing.snap") var magnet = false
+    @State private var sizing:DrawingObject?
     let edit: () -> Void
 
     var body: some View {
         ScrollView(.horizontal,showsIndicators:false) {
             HStack(spacing:0) {
                 if let id = env.selectedDrawingID, let item = env.drawings.first(where:{ $0.id == id }) {
+                    if [.longPosition,.shortPosition].contains(item.type) {
+                        Button("Demo risk",systemImage:"percent") { sizing = item }.accessibilityIdentifier("drawing.risk")
+                    }
                     Button("Edit",systemImage:"slider.horizontal.3",action:edit)
                     Button(item.isLocked ? "Unlock" : "Lock",systemImage:item.isLocked ? "lock.open" : "lock") {
                         env.editDrawings { list in
@@ -71,12 +75,13 @@ struct QuickDrawingBar: View {
                     .foregroundStyle(magnet ? Color.orange : Color.secondary)
                 Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
                 Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
-            }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(.body.weight(.medium)).padding(.horizontal,6)
+            }.sheet(item:$sizing) { RiskPlanView(item:$0) }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(.body.weight(.medium)).padding(.horizontal,6)
         }.liquidGlassPill()
     }
 }
 
 struct DrawingToolbarView: View {
+    @AppStorage("drawing.wicks") private var wicks = true
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
 
@@ -128,6 +133,8 @@ struct DrawingToolbarView: View {
                 Section("Pen & selection") {
                     @Bindable var model = env
                     Toggle("Snap to OHLC",isOn:$magnet)
+                    Toggle("One-tap candle range",isOn:$wicks)
+                    Text("Tap a wick or body with a range tool for the complete high and low. Drag for a manual range.").font(.caption)
                     TextField("Annotation",text:$model.penText)
                     Picker("Ink",selection:$model.penColor) {
                         ForEach(["#38BDF8","#10B981","#F43F5E","#FBBF24","#C084FC"],id:\.self) { value in

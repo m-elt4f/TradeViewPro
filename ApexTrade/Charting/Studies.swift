@@ -117,12 +117,7 @@ extension DrawingObject {
 
 extension GraphicsContext {
     func panel(_ lines: [String],at a: CGPoint,in f: ChartFrame,color: Color) {
-        let width = min(f.width,CGFloat(lines.map(\.count).max() ?? 0)*6.3+14)
-        let height = CGFloat(lines.count)*14+6
-        let x = max(0,min(f.width-width,a.x+6))
-        let y = max(0,min(f.bottom-height,a.y > height+10 ? a.y-height-8:a.y+8))
-        fill(Path(roundedRect:CGRect(x:x,y:y,width:width,height:height),cornerRadius:6),with:.color(.black.opacity(0.83)))
-        for (i,label) in lines.enumerated() { note(label,x:x+5,y:y+10+CGFloat(i)*14,color:.white) }
+        f.labels.add(lines.joined(separator:"\n"),CGPoint(x:min(f.width,max(0,a.x)),y:min(f.bottom,max(0,a.y))),color,3)
     }
     func paintStudy(_ item: DrawingObject,_ f: ChartFrame,_ points: [CGPoint],_ color: Color,selected: Bool) {
         func panel(_ lines: [String],at p: CGPoint,in frame: ChartFrame,color tint: Color) {
@@ -202,7 +197,7 @@ extension GraphicsContext {
                     }
                 }
                 stroke(path,with:.color(color),style:style)
-                if !selected { note("Manual",x:max(2,c.x),y:max(8,c.y-8),color:color) }
+                if !selected { f.labels.add("Manual",c,color,1) }
                 panel(["Manual · "+item.type.rawValue],at:c,in:f,color:color)
             }
         default: break

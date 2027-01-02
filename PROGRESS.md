@@ -1,5 +1,9 @@
 # Trade World development log
 
+## Beta 9
+
+Checkpoint from Beta 8. Baseline run 53259403275 averages 5 ms viewport math, 12 ms large viewport, 115710 kB peak, 2.483 s Markets drag/deceleration. Found independent text passes, full plot loupe candle generation and repeated study work. Added priority layout, source wick placement, directional TP/SL and drawing-based risk sheet. Pending analysis, replay, tests and verification.
+
 ## Beta 8
 
 Published [Beta 8](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.8) from 8bda35753d539374eb212dd02434e5dfefe33f08. [Final CI](https://github.com/m-elt4f/TradeViewPro/actions/runs/53259403275) passed 56 core and 11 UI tests with zero failures, retries or skips, plus the Node access regression. Reviewed all 34 captures including the rotated chart, onboarding, controls, symbol search, status, Markets sections, Watchlist, Tools, Settings, both tickets, script preview, drawing selection, chat in both languages and keyboard. Corrected order action size, sheet wrapping and language test confirmed.

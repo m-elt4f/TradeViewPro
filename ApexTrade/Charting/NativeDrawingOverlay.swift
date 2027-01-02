@@ -78,7 +78,7 @@ extension GraphicsContext {
         let b = points.count >= 2 ? points[1] : a
         let c = points.count >= 3 ? points[2] : b
         let color = Color(hex:object.colorHex).opacity(object.opacity)
-        let w = object.lineWidth
+        let w = max(1,object.lineWidth)
         let dash = object.inkStyle?.dash ?? []
         func line(_ p: CGPoint,_ q: CGPoint,_ tint: Color,_ width: CGFloat) {
             self.line(p,q,tint,width,dash:dash)
@@ -93,19 +93,28 @@ extension GraphicsContext {
             fill(Path(box),with:.color(color.opacity(0.16)))
             stroke(Path(box),with:.color(color),style:StrokeStyle(lineWidth:w,dash:dash))
         case .longPosition, .shortPosition:
-            let sign = object.type == .longPosition ? 1.0 : -1.0
-            let entry = object.anchors[0].price
-            let risk = sign * (entry-object.anchors[1].price)
-            let profit = sign * (object.anchors[2].price-entry)
-            let left = min(a.x,b.x,c.x)
-            let right = max(a.x+45,b.x,c.x)
-            for (p,tint) in [(b,Color.red),(c,Color.green)] {
-                fill(Path(CGRect(x:left,y:min(p.y,a.y),width:right-left,height:abs(p.y-a.y))),with:.color(tint.opacity(0.18*object.opacity)))
-            }
+            let left = min(a.x,b.x,c.x), right = max(a.x+45,b.x,c.x)
+            let labelX = min(f.width,max(0,right))
             line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w)
-            let rr = risk > 0 && profit > 0 ? String(format:"R/R %.2f",profit/risk) : "Check stop & target"
-            let labels = ["Entry "+Study.price(entry)+" · "+rr,"Stop "+Study.change(entry,object.anchors[1].price),"Target "+Study.change(entry,object.anchors[2].price)]
-            if selected { panel(labels,at:a,in:f,color:color) }
+            guard let plan = PositionPlan(object) else {
+                line(a,b,.orange,w); line(a,c,.orange,w)
+                f.labels.add(object.type == .longPosition ? "Long · SL < Entry < TP":"Short · TP < Entry < SL",a,.orange,selected ? 3:1)
+                if selected { for p in points { fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.orange)) } }
+                return
+            }
+            for (p,tint) in [(b,Color(hex:"#E63951")),(c,Color(hex:"#00AB64"))] {
+                let zone = Path(CGRect(x:left,y:min(p.y,a.y),width:right-left,height:abs(p.y-a.y)))
+                fill(zone,with:.color(tint.opacity(0.22*object.opacity)))
+                stroke(zone,with:.color(tint.opacity(object.opacity)),style:StrokeStyle(lineWidth:w,dash:dash))
+            }
+            line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w+0.5)
+            if right >= 0 && left <= f.width {
+                let rank = selected ? 3:1
+                let rr = selected ? String(format:" · 1 : %.2f",plan.ratio):""
+                f.labels.add("Entry "+Study.price(plan.entry)+rr,CGPoint(x:labelX,y:a.y),color,rank)
+                f.labels.add("TP "+Study.price(plan.target)+(selected ? String(format:"  +%.2f%%",plan.reward/plan.entry*100):""),CGPoint(x:labelX,y:c.y),.green,rank)
+                f.labels.add("SL "+Study.price(plan.stop)+(selected ? String(format:"  −%.2f%%",plan.risk/plan.entry*100):""),CGPoint(x:labelX,y:b.y),.red,rank)
+            }
         case .fibRetracement, .fibExtension, .fibChannel:
             for ratio in DrawingObject.ratios {
                 if object.type == .fibChannel {
@@ -114,7 +123,7 @@ extension GraphicsContext {
                 } else {
                     let y = object.type == .fibExtension ? c.y+(b.y-a.y)*ratio : b.y+(a.y-b.y)*ratio
                     line(CGPoint(x:rect.minX,y:y),CGPoint(x:f.width,y:y),color,w)
-                    note(String(format:"%.3f",ratio),x:max(2,rect.minX),y:y-7,color:color)
+                    f.labels.add(String(format:"%.3f",ratio),CGPoint(x:max(2,rect.minX),y:y),color,selected ? 3:0)
                 }
             }
         case .fibTime:
@@ -122,7 +131,7 @@ extension GraphicsContext {
                 let x = a.x+Double(n)*(b.x-a.x)
                 line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.bottom),color,w)
             }
-        case .textAnnotation: note(object.text,x:a.x,y:max(7,min(f.bottom-7,a.y)),color:color,anchor:a.x>f.width/2 ? .trailing : .leading)
+        case .textAnnotation: f.labels.add(object.text,a,color,selected ? 3:1)
         case .datePrice,.dateRange,.priceRange,.positionForecast,.sector,.barsPattern,.ghostFeed,.anchoredVWAP,.fixedProfile,.anchoredProfile:
             paintStudy(object,f,points,color,selected:selected)
         case .trendLine: line(a,b,color,w)
@@ -144,6 +153,7 @@ extension GraphicsContext {
         }
         if selected && !object.isLocked {
             for p in points where !object.type.free || p == a || p == points.last {
+                fill(Path(ellipseIn:CGRect(x:p.x-7,y:p.y-7,width:14,height:14)),with:.color(.black))
                 fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.white))
                 fill(Path(ellipseIn:CGRect(x:p.x-4,y:p.y-4,width:8,height:8)),with:.color(color))
             }

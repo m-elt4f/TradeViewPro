@@ -74,8 +74,8 @@ final class AppEnvironment {
     var selectedDrawingID: UUID?
 
     var penColor = "#38BDF8"
-    var penWidth = 1.8
-    var penOpacity = 0.9
+    var penWidth = 2.1
+    var penOpacity = 0.96
     var penStyle: InkStyle = .solid
     var penText = "Note"
     var undoStack: [[DrawingObject]] = []
