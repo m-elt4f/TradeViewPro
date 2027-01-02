@@ -425,7 +425,9 @@ final class NavigationTests: XCTestCase {
         let preset = app.buttons["ratio.1:2"].firstMatch
         XCTAssertTrue(preset.waitForExistence(timeout:8))
         preset.tap()
-        app.switches["ratio.lock"].firstMatch.tap()
+        let lock = app.switches["ratio.lock"].firstMatch
+        lock.coordinate(withNormalizedOffset:CGVector(dx:0.93,dy:0.5)).tap()
+        XCTAssertEqual(lock.value as? String,"1")
         capture("Ratio")
         let apply = app.buttons["ratio.apply"].firstMatch
         XCTAssertTrue(apply.isEnabled)
@@ -468,7 +470,11 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(plot.waitForExistence(timeout:8))
         capture("ShortWide")
         XCUIDevice.shared.orientation = .portrait
-        app.buttons["Close drawing controls"].firstMatch.tap()
+        // Leave the shared simulator chart exactly as it was for the range and pan journeys.
+        let remove = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout:10))
+        remove.tap()
+        XCTAssertTrue(app.buttons["chart.draw"].firstMatch.waitForExistence(timeout:10))
         app.tabBars.buttons["Tools"].tap()
         if !app.buttons["Liquid Dark"].firstMatch.waitForExistence(timeout:3) {
             app.descendants(matching:.any)["Settings & API Keys"].firstMatch.tap()

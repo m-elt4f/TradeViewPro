@@ -1,5 +1,27 @@
 # Implementation report
 
+## Beta 10
+
+### Measuring one candle
+
+In Drawings → Style, enable One-tap candle range and choose Body (the default) or Full Candle (includes both wicks). Tap the price bar with Date and Price Range, Price Range or Date Range. The two prices come from the same bar. For a doji the body has zero height. Use Full Candle to see the wick span. Drag instead of tapping to draw freely. The shortcut stays off on grouped, tick, synthetic, sampled and daily reference charts.
+
+The measurement stores the source opening time, the true interval end and a snapshot of the prices when tapped. On that interval the chart projects both handles onto the rendered candle edges. The price snapshot stays fixed if the live candle changes. Other intervals display the stored time span. Moving or adjusting a snapped range converts it to manual geometry. Pre-existing manual and Beta 9 ranges retain their original anchors because older data cannot reliably distinguish a manual measurement from an automatic one.
+
+### Positions
+
+Place entry, stop and target in that order. Drag the stop or target horizontally to change the shared width. The green and red zones share one entry line. Select a position for handles and details. Crowded axis badges give the selection priority. Off-screen levels remain accessible through the % risk panel.
+
+R:R uses risk first, reward second. Choose Keep stop or Keep target, tap a preset or enter both positive numbers, review the resulting prices and tap Apply. The opposite level is rounded to the chart's decimal price increment. This is a chart estimate based on symbol precision. An exchange may enforce different order increments. Entry and the fixed leg stay unchanged. Tick rounding can make the effective ratio differ from the request. When locked, dragging either leg adjusts the other. Dragging entry uses the chosen fixed leg. Invalid changes are rejected. Whole-position moves remain available. All changes are local drawing edits. No orders are placed.
+
+### Chart chat and navigation
+
+Baymax explains closed candles using the last close, two 20-bar ranges, exponential averages, RSI, MACD and available volume. It distinguishes a wick crossing from a close beyond a level. Try “Where is support?”, “What about volume?”, “What invalidates this?”, “چرا؟”, “مقاومت کجاست؟” or “حجم معاملات”. Follow-ups reuse the last requested symbol, venue and interval with a refreshed data snapshot. The current-chart shortcut returns to the visible market. Local rules support a bounded set of requests. No remote AI service is used. Press a message for copying. Long-press the chart symbol for Jump to latest candle, which retains zoom.
+
+### Rendering and verification
+
+A single viewport snapshot can be reused while moving a crosshair or drawing. A change in the candle buffer, extent, oscillator split, viewport, scale or pinned levels invalidates it. Same-bar RSI and EMA revisions use closed-bar state. The full-series implementation remains the reference and handles changes of history, settings and candle. The repeatable dense benchmark measures coordinate conversion, label collision checks and four EMA line projections over 20 viewport positions. It excludes GPU work and text rasterization.
+
 ## Beta 9
 
 - Tap the waveform beside the quote for Smart analysis. It reports a snapshot of up to 300 closed source candles, EMA 20/50 direction, successive 20-bar ranges, RSI, MACD, volume and conditional break levels. The last close confirms a break of the previous 20 highs or lows. A wick returning inside is only a possible rejection. Current and Compare use source candles even on transformed charts. Tap a level to show a temporary orange line. The clear button restores ordinary scaling. The Chart labels disclosure lists patterns, study levels and personal drawings.

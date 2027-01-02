@@ -53,8 +53,8 @@ struct ChartNarrative {
     private func evidence(_ rsi:Double,_ spread:Double) -> String {
         let reading = isolate("RSI "+decimal(rsi))
         let macd = isolate("MACD")
-        let pressure = rsi > 55 ? t("Gains outweighed losses","در مجموع، افزایش قیمت بیشتر از کاهش آن بوده است") :
-            rsi < 45 ? t("Losses outweighed gains","در مجموع، کاهش قیمت بیشتر از افزایش آن بوده است") :
+        let pressure = rsi > 55 ? t("Gains outweighed losses","مجموع افزایش قیمت از کاهش آن بیشتر بوده است") :
+            rsi < 45 ? t("Losses outweighed gains","مجموع کاهش قیمت از افزایش آن بیشتر بوده است") :
             t("Gains and losses were close","اندازهٔ افزایش و کاهش قیمت نزدیک به هم بوده است")
         let first = t("\(pressure) over 14 bars (\(reading)). ","در ۱۴ کندل اخیر، \(pressure) (\(reading)). ")
         if spread == 0 { return first+t("MACD sits on its signal line, with no clear bias.","خط \(macd) با خط سیگنال برابر است و جهت روشنی نشان نمی‌دهد.") }
@@ -82,7 +82,7 @@ struct ChartNarrative {
                       "روند: هنوز جهت روشنی ندارد. آخرین قیمت بسته‌شدن، \(c)، و میانگین‌های ۲۰ و ۵۰ کندل هم‌سو نیستند.")
         }
         let shape = structure > 0 ? t("Both ends of the previous 20-bar range rose versus the 20 bars before it.","در مقایسه با دورهٔ ۲۰ کندلی پیش‌تر، هم سقف و هم کف قیمت بالاتر رفته‌اند.") :
-            structure < 0 ? t("The prior 20 bars made a lower high and a lower low than the preceding 20.","در دو دورهٔ پیاپی ۲۰ کندلی، هم سقف و هم کف قیمت پایین‌تر آمده‌اند.") :
+            structure < 0 ? t("The previous 20 candles formed a lower high and a lower low than the 20 before them.","در دو دورهٔ پیاپی ۲۰ کندلی، هم سقف و هم کف قیمت پایین‌تر آمده‌اند.") :
             t("The last two 20-bar ranges show no consistent shift.","مقایسهٔ دو دورهٔ اخیر ۲۰ کندلی، جابه‌جایی روشنی در یک جهت نشان نمی‌دهد.")
         let support = t("Support: \(l)","حمایت: \(l)")
         let resistance = t("Resistance: \(h)","مقاومت: \(h)")
@@ -94,7 +94,7 @@ struct ChartNarrative {
         } else { event = t("These are the low and high of the previous 20 candles. The close stayed within them.","این دو سطح، کف و سقف ۲۰ کندل پیشین‌اند. قیمت هنوز در همین محدوده بسته شده است.") }
         let levels = t("Support and resistance","حمایت و مقاومت:")+"\n• "+support+"\n• "+resistance+"\n"+event
         let bull = above ? t("Another close above \(h) would support the breakout. A close below it would undo that confirmation.","اگر کندل بعدی هم بالای \(h) بسته شود، شکست مقاومت اعتبار بیشتری می‌گیرد. بسته‌شدن زیر آن، این برداشت را بی‌اعتبار می‌کند.") :
-            t("A close above \(h) would favor buyers. Closing back below it would invalidate that break.","اگر قیمت بالای \(h) بسته شود، احتمال ادامهٔ حرکت صعودی بیشتر می‌شود. بسته‌شدن دوباره زیر آن، این سناریو را بی‌اعتبار می‌کند.")
+            t("A close above \(h) would favor buyers. Closing back below it would invalidate that break.","اگر قیمت بالای \(h) بسته شود، احتمال حرکت صعودی بیشتر می‌شود. بسته‌شدن دوباره زیر آن، این سناریو را بی‌اعتبار می‌کند.")
         let bear = below ? t("Another close below \(l) would reinforce the breakdown. A close above it would undo that confirmation.","اگر کندل بعدی هم زیر \(l) بسته شود، شکست حمایت اعتبار بیشتری می‌گیرد. بسته‌شدن بالای آن، این برداشت را بی‌اعتبار می‌کند.") :
             t("A close below \(l) would favor sellers. Closing back above it would invalidate that break.","اگر قیمت زیر \(l) بسته شود، سناریوی نزولی قوت می‌گیرد. بسته‌شدن دوباره بالای آن، این سناریو را بی‌اعتبار می‌کند.")
         let volumeText = flow(volume)

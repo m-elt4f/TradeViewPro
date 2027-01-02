@@ -341,6 +341,8 @@ struct NativeChart: View {
             let end = abs(draft[1].time-draft[0].time) > abs(draft[2].time-draft[0].time) ? draft[1].time:draft[2].time
             object.anchors[1].time = end
             object.anchors[2].time = end
+            let unit = pow(10.0,Double(precision))
+            for i in 1...2 { object.anchors[i].price = (draft[i].price*unit).rounded()/unit }
         }
         env.editDrawings { $0.append(object) }
         env.selectDrawing(object)

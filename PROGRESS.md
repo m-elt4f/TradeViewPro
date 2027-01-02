@@ -2,6 +2,8 @@
 
 ## Beta 10
 
+Run 53304153345 passed all 70 core tests. UI range deselection failed because the rotation test left a short position at the later tap location. Confirmed via the drawing.ratio accessibility element. Added test cleanup and explicit ratio-lock verification. Reviewed both languages, unavailable replies, light landscape and dense position screenshots. Baseline 53300240331 averaged 61 ms dense, 5 ms viewport and 16 ms EMA.
+
 The first candidate failed compilation in Formula.swift. Restored the original signature and kept close-state capture in the private implementation. Full CI required.
 
 Added structured bilingual responses and direct topics, selected controls and contrast updates, adaptive axis slots, a single-frame cache, same-bar RSI updates and tests. Access Node suite passed locally. Beta 9 baseline run 53300240331 and first build 10 simulator pass pending.

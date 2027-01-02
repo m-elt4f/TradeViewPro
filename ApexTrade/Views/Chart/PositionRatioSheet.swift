@@ -27,7 +27,8 @@ struct PositionRatioSheet:View {
             guard let adjusted = item.adjusted(ratio:ratio,fixedTarget:targetFixed,tick:tick) else { return nil }
             updated = adjusted
         } else if PositionPlan(item) == nil { return nil }
-        updated.lockedRewardPerRisk = lock ? ratio:nil
+        let requested = changed ? ratio:(item.lockedRewardPerRisk ?? PositionPlan(item)?.ratio ?? ratio)
+        updated.lockedRewardPerRisk = lock ? requested:nil
         updated.keepTarget = targetFixed
         return updated
     }
@@ -53,7 +54,7 @@ struct PositionRatioSheet:View {
                                 risk = parts[0]; reward = parts[1]; changed = true
                             } label: {
                                 Text(pair).monospacedDigit().frame(maxWidth:.infinity,minHeight:44)
-                                    .background(Color.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
+                                    .background(risk+":"+reward == pair ? LiquidGlassTheme.actionInk.opacity(0.19):Color.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
                             }.buttonStyle(.borderless).accessibilityIdentifier("ratio."+pair)
                         }
                     }
