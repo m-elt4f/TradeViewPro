@@ -1,6 +1,6 @@
 # Beta 5 access operations
 
-Production activation is pending owner authorization. With no signed origin the device app reports that the server is unconfigured and stays locked. Installing this build before setup prevents use of the main interface. Keep Beta 4 installed until the service is live.
+The production Worker and signed discovery record are live. An authorized owner must configure an invitation before it can be used. The steps below document initial setup and recovery. Do not replace an existing catalog or reinitialize keys when adding a tester.
 
 ## Owner account and deployment
 

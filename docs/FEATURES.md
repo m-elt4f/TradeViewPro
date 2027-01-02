@@ -2,7 +2,7 @@
 
 ## Beta 5
 
-Continue is required on the first Beta 5 launch. Skip animation and Reduce Motion leave the final composition in place indefinitely. Replay in Settings returns to the authorized interface. [Access and privacy](ACCESS.md) describes server validation and pending production setup.
+Continue is required on the first Beta 5 launch. Skip animation and Reduce Motion leave the final composition in place indefinitely. Replay in Settings returns to the authorized interface. [Access and privacy](ACCESS.md) describes server validation and production setup.
 
 Trade World AI appears over Charts. Tap to open, drag to dock and use Switch side with VoiceOver. Five idle seconds start a fade to 30 percent. The panel defaults to Dari. Try “Analyze Bitcoin”, “BTC-USD 1h” or “بیت کوین را تحلیل کن”. Calculations use source OHLCV, not synthetic chart transforms. The panel analyzes the primary symbol in a grid. At least 55 closed bars are required. It shows venue, interval, bar start, data status, gaps, EMA, RSI, MACD, selected indicator samples where aligned, volume relative to the prior 20 bars and conditional range scenarios. Old data, including old replay selections and some closed sessions, can suppress the report. No trading actions.
 
