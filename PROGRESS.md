@@ -2,6 +2,24 @@
 
 ## Beta 9
 
+Released v1.0.0-beta.9 at 53c0c367d120c51977cb6d1af792a71883369047. [Final run](https://github.com/m-elt4f/TradeViewPro/actions/runs/53274987493) passed all 63 core/integration and 12 UI tests on iPhone 17 Pro Max simulator without retries. Node access check passed. Reviewed same-revision screenshots including dense drawings, risk, practice, comparison, English and Dari chat and landscape. No physical device, full VoiceOver or exhaustive light-mode verification.
+
+Verified public TradeWorld-v1.0-Beta9.ipa in Windows Downloads against CI, published checksum and GitHub digest. 3,221,195 bytes, SHA-256 41230927db6fd0742cb9f9aa7e0cc4c9593baad715a4f44eeac668d19de27f33. Checked all nine archive CRCs, 1.0.0 build 9, unsigned arm64 executable 100755, production configuration and Beta 8 bundle, icons and platform compatibility.
+
+| Simulator workload | Beta 8 · 53259403275 | Beta 9 · 53271736718 | Beta 9 · 53274987493 |
+|---|---:|---:|---:|
+| 500 viewport steps, ms | 5 | 9 | 7 |
+| EMA40 over 40k closes, ms | 12 | 16 | 16 |
+| Peak physical memory in EMA test, kB | 115710 | 113334 | 111958 |
+| Markets drag/deceleration, s | 2.483 | 2.477 | 2.489 |
+| Markets two-swipe test, s | 7.726 | 7.271 | 6.365 |
+| Pinch, pan and crosshair automation, s | 7.901 | 17.552 | 6.842 |
+| Chat to accessible result, s | 1.877 | 1.989 | 1.762 |
+| Display callback gaps over 50 ms | unmeasured | 101/1482 | 61/1347 |
+| Longest interval, ms | unmeasured | 3294 | 833 |
+
+The first run of this revision passed 74 with one external feed skip after network timeouts. The repeat recovered live coverage. Hosted runners vary substantially. Callback sampling spans the UI journey including automation and sheets. It cannot isolate dropped frames during gestures. CPU microbenchmarks were slower than Beta 8. Next profile dense gestures with Instruments on a physical phone before drawing conclusions about sustained smoothness or energy. See docs/FEATURES.md for practice assumptions and data limits.
+
 Run 53269125567 passed 63 core and 12 UI tests. Verified unsigned device package and reviewed screenshots. Viewport average 8 ms vs 5 ms baseline. Removed redundant frame allocations, tightened visible extent and label collision loops, and added a simulator-only cadence probe for the gesture test. Recheck before publishing.
 
 Run 53268199113 stopped during compilation in SmartAnalysis. Split SwiftUI expressions and async loaders. No tests or archive from that run.

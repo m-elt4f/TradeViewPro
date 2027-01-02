@@ -1,6 +1,6 @@
 # Trade World
 
-Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 8 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
+Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 9 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
 
 - [Build and signing](docs/INSTALLATION.md)
 - [Provider coverage and sample boundaries](docs/API_KEYS_AND_LICENSING.md)
@@ -8,7 +8,13 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
-## Trade World 1.0 Beta 8
+## Trade World 1.0 Beta 9
+
+[Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.9/TradeWorld-v1.0-Beta9.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.9/SHA256SUMS.txt) · [75 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53274987493)
+
+Tap the chart waveform to compare closed candles across intervals. Select a long or short drawing and tap % to explore demo sizing. Open Replay practice under More to trade a historical sample in a separate temporary ledger.
+
+## Previous · Trade World 1.0 Beta 8
 
 [Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.8/TradeWorld-v1.0-Beta8.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.8/SHA256SUMS.txt) · [67 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53259403275)
 
