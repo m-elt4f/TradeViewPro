@@ -119,7 +119,7 @@ enum TechnicalIndicators {
         case .rsi:
             let period = max(2, Int(p["period"] ?? 14))
             var seed:RSICloseState?
-            let values = rsi(closes, period:period) { seed = $0 }
+            let values = rsiSeries(closes, period:period) { seed = $0 }
             var output = IndicatorOutput(config:config,series:["main":zipSeries(times,values)])
             output.closedRSI = seed
             return output
@@ -262,7 +262,11 @@ enum TechnicalIndicators {
     }
 
     // MARK: - 5. RSI (Wilder's Smoothing)
-    static func rsi(_ values: [Double], period: Int = 14, closed:(RSICloseState)->Void = { _ in }) -> [Double?] {
+    static func rsi(_ values:[Double],period:Int = 14) -> [Double?] {
+        rsiSeries(values,period:period) { _ in }
+    }
+
+    private static func rsiSeries(_ values:[Double],period:Int,closed:(RSICloseState)->Void) -> [Double?] {
         guard values.count > period else {
             return Array(repeating: nil, count: values.count)
         }

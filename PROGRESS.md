@@ -2,6 +2,8 @@
 
 ## Beta 10
 
+The first candidate failed compilation in Formula.swift. Restored the original signature and kept close-state capture in the private implementation. Full CI required.
+
 Added structured bilingual responses and direct topics, selected controls and contrast updates, adaptive axis slots, a single-frame cache, same-bar RSI updates and tests. Access Node suite passed locally. Beta 9 baseline run 53300240331 and first build 10 simulator pass pending.
 
 Implemented Body and Full Candle modes using real interval anchors and chart-space handle projection. Added shared TP/SL geometry, axis collision slots and a per-drawing ratio editor with optional lock. Pending unit/UI checks, responses and benchmark comparison.
