@@ -1,5 +1,9 @@
 # Trade World development log
 
+## Beta 10
+
+Baseline uses released code, 96 anchors, four EMA overlays and 20 viewport steps. Running the full existing workflow with one additional benchmark.
+
 ## Beta 9
 
 Released v1.0.0-beta.9 at 53c0c367d120c51977cb6d1af792a71883369047. [Final run](https://github.com/m-elt4f/TradeViewPro/actions/runs/53274987493) passed all 63 core/integration and 12 UI tests on iPhone 17 Pro Max simulator without retries. Node access check passed. Reviewed same-revision screenshots including dense drawings, risk, practice, comparison, English and Dari chat and landscape. No physical device, full VoiceOver or exhaustive light-mode verification.
