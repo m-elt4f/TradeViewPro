@@ -1,6 +1,10 @@
 # Trade World development log
 
-## Resume here · Beta 6 published
+## Beta 7
+
+Local checkpoint. Keychain receipt migrates legacy tokens on successful validation. Five-minute recency guard, immediate foreground validation, hard expiry timer and online denial retained. Persist indicator configs on mutation. Added handle loupe and original robot. Awaiting simulator validation.
+
+## Previous · Beta 6 published
 
 [Release](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.6) at 5587e62fbf4623c1cca48a328dd03005660ed41c. [Final CI](https://github.com/m-elt4f/TradeViewPro/actions/runs/53239955635) passed 49 unit/integration and 8 UI tests on iPhone 17 Pro Max simulator without retries or skips. Reviewed portrait and landscape captures and compiled icon. Tests include 5m tab/resume and 15m cold relaunch, all 13 interval round trips, local invite integration and session restoration. Production discovery signature verified and empty session denied with HTTP 401. No production invite used for these tests.
 

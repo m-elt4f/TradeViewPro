@@ -33,6 +33,7 @@ struct ApexTradeApp: App {
                 } else if let model = access.model {
                     ContentView()
                         .environment(model)
+                        .task { await access.enforceExpiry() }
                         .preferredColorScheme(model.resolvedColorScheme)
                         .task(id:phase) {
                             guard phase == .active else { return }
@@ -48,7 +49,7 @@ struct ApexTradeApp: App {
                 else { InviteView(access:access) }
             }
             .overlay { if phase == .background { Color.black.ignoresSafeArea() } }
-            .onChange(of:phase) { if phase == .background { access.suspend() } }
+            .onChange(of:phase) { if phase == .background { access.suspend() } else if phase == .active { access.resume() } }
             .task(id:phase) {
                 guard phase == .active else { return }
                 await access.monitor()

@@ -41,8 +41,14 @@ struct ChartAssistant: View {
                 Color.clear.glassEffect(.regular.tint(.cyan.opacity(0.13)).interactive(),in:Circle())
             }
             Circle().strokeBorder(.linearGradient(colors:[.white.opacity(0.8),.cyan.opacity(0.35)],startPoint:.topLeading,endPoint:.bottomTrailing))
-            Text("AI").font(.system(size:16,weight:.bold,design:.rounded))
-                .foregroundStyle(.linearGradient(colors:[.white,.cyan],startPoint:.top,endPoint:.bottom))
+            RoundedRectangle(cornerRadius:10).fill(.white.gradient).frame(width:29,height:24)
+                .overlay {
+                    Capsule().fill(Color(red:0.03,green:0.17,blue:0.23)).frame(width:23,height:13)
+                    HStack(spacing:6) {
+                        ForEach(0..<2,id:\.self) { _ in Capsule().fill(.cyan).frame(width:4,height:7) }
+                    }
+                }
+                .overlay(alignment:.top) { Capsule().fill(.white).frame(width:7,height:3).offset(y:-4) }
         }.frame(width:44,height:44).contentShape(Circle())
     }
 
@@ -207,7 +213,7 @@ private struct ResearchPanel: View {
                 }
                 let report = await withTaskCancellationHandler { await analysis.value } onCancel: { analysis.cancel() }
                 try Task.checkCancellation()
-                reply(prefix+(current && replay != nil ? "REPLAY":source.badgeText)+" · "+report)
+                reply(t("Baymax · Let’s check the evidence first.\n","بیمکس · نخست شواهد چارت را ببینیم.\n")+prefix+(current && replay != nil ? "REPLAY":source.badgeText)+" · "+report)
             } catch {
                 if !Task.isCancelled { reply(t("Image or market data unavailable. Check the source and retry.","تصویر یا دادهٔ بازار در دسترس نیست. دوباره تلاش کنید.")) }
             }
@@ -258,7 +264,7 @@ private struct ResearchPanel: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing:12) {
-                            Text(t("On-device chart analysis · Photos stay private. Use an interval like 15m to follow up.","تحلیل چارت در دستگاه · عکس‌ها خصوصی می‌مانند. برای ادامه بازه‌ای مثل 15m بفرستید."))
+                            Text(t("Baymax · Let’s review the chart one step at a time. Photos stay private. Use an interval like 15m to follow up.","بیمکس · چارت را گام‌به‌گام بررسی کنیم · عکس‌ها خصوصی می‌مانند. برای ادامه بازه‌ای مثل 15m بفرستید."))
                                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                             ForEach(thread.messages) { item in MessageBubble(item:item).id(item.id) }
                         }.padding(14)

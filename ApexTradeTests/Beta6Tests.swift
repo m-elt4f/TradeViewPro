@@ -13,6 +13,7 @@ final class Beta6Tests: XCTestCase {
             XCTAssertTrue(AccessModel.onboarded(defaults))
             defaults.removeObject(forKey:old)
         }
+        SessionVault.clear()
         let access = AccessModel()
         if access.seen { XCTAssertEqual(access.page,.checking) }
         else { XCTAssertEqual(access.page,.welcome) }
@@ -27,12 +28,13 @@ final class Beta6Tests: XCTestCase {
         let initial = try XCTUnwrap(access.model)
         defer { SessionVault.clear(); initial.stopWork() }
         access.suspend()
-        XCTAssertEqual(access.page,.checking)
-        XCTAssertNil(access.model)
+        access.resume()
+        XCTAssertEqual(access.page,.app)
+        XCTAssertTrue(access.model === initial)
         await access.check()
         XCTAssertTrue(access.model === initial)
         let cold = AccessModel()
-        XCTAssertEqual(cold.page,.checking)
+        XCTAssertEqual(cold.page,.app)
         let token = try XCTUnwrap(SessionVault.read())
         var request = URLRequest(url:URL(string:"http://localhost:18475/logout")!)
         request.httpMethod = "POST"

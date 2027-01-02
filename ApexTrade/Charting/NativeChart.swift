@@ -145,11 +145,13 @@ struct NativeChart: View {
             let frame = chartFrame(geo.size)
             let drawings = editable ? env.drawings.filter { $0.symbolID == env.selectedSymbol.id && $0.hidden != true } : []
             let selected = editable ? env.selectedDrawingID : nil
+            let prices = PriceLayer(f:frame,outputs:outputs,type:type,precision:precision,findings:findings,up:up,down:down)
             ZStack {
-                PriceLayer(f:frame,outputs:outputs,type:type,precision:precision,findings:findings,up:up,down:down)
+                prices
                     .equatable()
                 Canvas { context, _ in
                 guard !frame.rows.isEmpty else { return }
+                func inks(_ context: GraphicsContext) {
                 var layer = context
                 layer.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
                 for item in drawings {
@@ -168,7 +170,31 @@ struct NativeChart: View {
                         if tool.requiredAnchorCount == 1 { layer.paint(make(tool,anchors),in:frame,selected:true) }
                     }
                 }
+                }
+                inks(context)
                 drawCursor(&context,frame)
+                if let anchor = focus,frame.width > 98,frame.bottom > 70 {
+                    let p = frame.point(anchor)
+                    let side = min(114,frame.width*0.47,frame.bottom-12)
+                    let box = CGRect(x:p.x > frame.width/2 ? 6 : frame.width-side-6,y:6,width:side,height:side)
+                    let lens = Path(roundedRect:box,cornerRadius:18)
+                    var glass = context
+                    glass.clip(to:lens)
+                    glass.fill(lens,with:.color(Color(uiColor:.systemBackground)))
+                    glass.translateBy(x:box.midX,y:box.midY)
+                    glass.scaleBy(x:2.3,y:2.3)
+                    glass.translateBy(x:-p.x,y:-p.y)
+                    prices.render(&glass,frame)
+                    inks(glass)
+                    glass.line(CGPoint(x:p.x-28,y:p.y),CGPoint(x:p.x+28,y:p.y),.cyan,0.55,dash:[2,2])
+                    glass.line(CGPoint(x:p.x,y:p.y-28),CGPoint(x:p.x,y:p.y+28),.cyan,0.55,dash:[2,2])
+                    context.stroke(lens,with:.color(.cyan.opacity(0.85)),lineWidth:1.5)
+                }
+                }
+            }
+            .overlay {
+                if focus != nil {
+                    Color.clear.accessibilityElement().accessibilityIdentifier("drawing.loupe").allowsHitTesting(false)
                 }
             }
             .overlay { ChartTouch(drawing:editable && env.activeDrawingTool != nil) { handle($0,frame) } }
@@ -202,6 +228,12 @@ struct NativeChart: View {
                       text:env.penText,inkStyle:env.penStyle)
     }
 
+    private var focus: DrawingAnchor? {
+        guard start != nil else { return nil }
+        if let i = moving,let item = working ?? original,item.anchors.indices.contains(i) { return item.anchors[i] }
+        return preview ?? (drawingStroke ? draft.last:nil)
+    }
+
     private func clearGesture() {
         if drawingStroke { draft = [] }
         drawingStroke = false; start = nil; moving = nil; original = nil; working = nil; preview = nil
@@ -229,6 +261,17 @@ struct NativeChart: View {
         switch action {
         case .cancel: clearGesture()
         case .reset: clearGesture(); draft = []; view = Viewport()
+        case .hold(let p):
+            if tool == nil {
+                guard editable,let item = env.drawings.first(where:{
+                    $0.id == env.selectedDrawingID && !$0.isLocked && $0.hidden != true
+                }),item.anchors.indices.contains(where:{ i in
+                    (!item.type.free || i == 0 || i == item.anchors.count-1) && distance(f.point(item.anchors[i]),p) < 24
+                }) else { return false }
+            }
+            _ = handle(.start(p),f)
+            if tool != nil && draft.isEmpty { preview = f.anchor(p,magnet:magnet) }
+            return true
         case .inspect(let p):
             if tool == nil {
                 let i = min(f.rows.endIndex-1,max(f.rows.startIndex,Int(f.origin+p.x/f.dx)))
@@ -367,7 +410,7 @@ private struct PriceLayer: View, Equatable {
         Canvas { context,_ in render(&context,f) }
     }
 
-    private func render(_ g: inout GraphicsContext, _ f: ChartFrame) {
+    func render(_ g: inout GraphicsContext, _ f: ChartFrame) {
         guard let first = f.rows.first, let last = f.rows.last else { return }
         let green = Color(hex:up), red = Color(hex:down)
         let grid = Color.secondary.opacity(0.16)

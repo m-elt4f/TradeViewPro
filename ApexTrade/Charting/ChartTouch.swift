@@ -3,7 +3,7 @@ import UIKit
 
 enum ChartInput {
     case start(CGPoint), move(CGPoint), finish(CGPoint), cancel, tap(CGPoint), reset
-    case inspect(CGPoint), zoom(CGPoint,CGFloat), coast(CGFloat)
+    case hold(CGPoint), inspect(CGPoint), zoom(CGPoint,CGFloat), coast(CGFloat)
 }
 
 struct ChartTouch: UIViewRepresentable {
@@ -52,14 +52,16 @@ struct ChartTouch: UIViewRepresentable {
         }
         @objc private func hit(_ g: UITapGestureRecognizer) { _ = send?(.tap(g.location(in:self))) }
         @objc private func reset(_ g: UITapGestureRecognizer) { _ = send?(.reset) }
+        private var editing = false
         @objc private func hold(_ g: UILongPressGestureRecognizer) {
             let p = g.location(in:self)
-            if drawing {
+            if g.state == .began { editing = send?(.hold(p)) == true }
+            if editing {
                 switch g.state {
-                case .began: _ = send?(.start(p))
+                case .began: break
                 case .changed: _ = send?(.move(p))
-                case .ended: _ = send?(.finish(p))
-                default: _ = send?(.cancel)
+                case .ended: editing = false; _ = send?(.finish(p))
+                default: editing = false; _ = send?(.cancel)
                 }
             } else if g.state == .began || g.state == .changed { _ = send?(.inspect(p)) }
         }

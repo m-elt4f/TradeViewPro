@@ -35,20 +35,34 @@ enum SessionVault {
         kSecAttrAccount as String:"session"
     ]
     static func read() -> String? { try? load() }
-    static func load() throws -> String? {
+    struct Receipt: Codable {
+        let token: String
+        let checked: Date
+        let until: Date
+        func usable(_ now: Date) -> Bool {
+            token.count == 64 && checked <= now && now < until && now.timeIntervalSince(checked) < 300
+        }
+    }
+    static func load() throws -> String? { try receipt()?.token }
+    static func receipt() throws -> Receipt? {
         var q = query
         q[kSecReturnData as String] = true
         var result: CFTypeRef?
         let status = SecItemCopyMatching(q as CFDictionary,&result)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess,let bytes = result as? Data, let token = String(data:bytes,encoding:.utf8) else { throw AccessError.storage }
-        return token
+        guard status == errSecSuccess,let bytes = result as? Data else { throw AccessError.storage }
+        if let record = try? JSONDecoder().decode(Receipt.self,from:bytes) { return record }
+        guard let legacy = String(data:bytes,encoding:.utf8), legacy.count == 64 else { throw AccessError.storage }
+        return Receipt(token:legacy,checked:.distantPast,until:.distantPast)
     }
     static func clear() { SecItemDelete(query as CFDictionary) }
-    static func save(_ token: String) throws {
-        clear()
+    static func save(_ token: String, until: Date) throws {
+        let data = try JSONEncoder().encode(Receipt(token:token,checked:Date(),until:until))
+        let result = SecItemUpdate(query as CFDictionary,[kSecValueData as String:data] as CFDictionary)
+        if result == errSecSuccess { return }
+        guard result == errSecItemNotFound else { throw AccessError.storage }
         var q = query
-        q[kSecValueData as String] = Data(token.utf8)
+        q[kSecValueData as String] = data
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         guard SecItemAdd(q as CFDictionary,nil) == errSecSuccess else { throw AccessError.storage }
     }
@@ -115,7 +129,10 @@ enum AccessAPI {
         }
         #endif
         seen = Self.onboarded(.standard)
-        if seen { UserDefaults.standard.set(true,forKey:"intro.completed") }
+        if seen {
+            UserDefaults.standard.set(true,forKey:"intro.completed")
+            resume()
+        }
     }
     private(set) var busy = false
     private(set) var message = ""
@@ -128,9 +145,20 @@ enum AccessAPI {
     }
     func suspend() {
         epoch += 1
-        if let model { parked = model; restoring = true }
-        model = nil
         busy = false
+    }
+    func resume() {
+        guard seen else { return }
+        if let record = try? SessionVault.receipt(),record.usable(Date()) {
+            deadline = record.until
+            if model == nil { model = parked ?? AppEnvironment() }
+            parked = nil
+            restoring = false
+        } else if let model {
+            parked = model
+            self.model = nil
+            restoring = true
+        }
     }
     private func invalidate() {
         model?.stopWork(); parked?.stopWork()
@@ -150,11 +178,9 @@ enum AccessAPI {
             }
             let result = try await AccessAPI.send(code == nil ? "validate":"activate",value:value)
             guard epoch == generation,!Task.isCancelled else { return }
-            if code != nil {
-                guard let token = result.token,token.count == 64 else { throw AccessError.offline }
-                try SessionVault.save(token)
-            }
+            guard let token = code == nil ? value : result.token, token.count == 64 else { throw AccessError.offline }
             deadline = Date(timeIntervalSince1970:result.expiry/1000)
+            try SessionVault.save(token,until:deadline)
             if model == nil { model = parked ?? AppEnvironment() }
             parked = nil; restoring = false
         } catch {
@@ -167,8 +193,21 @@ enum AccessAPI {
             message = problem.rawValue
         }
     }
+    func enforceExpiry() async {
+        while model != nil && !Task.isCancelled {
+            let seconds = deadline.timeIntervalSinceNow
+            if seconds <= 0 {
+                epoch += 1
+                busy = false
+                invalidate()
+                message = AccessError.denied.rawValue
+                return
+            }
+            do { try await Task.sleep(for:.seconds(min(30,seconds))) } catch { return }
+        }
+    }
     func monitor() async {
-        if seen { await check() }
+        if seen { resume(); await check() }
         while !Task.isCancelled {
             let wait = model == nil ? 30.0:min(30.0,max(0,deadline.timeIntervalSinceNow))
             do { try await Task.sleep(for:.seconds(wait)) } catch { return }
@@ -184,7 +223,7 @@ struct SessionCheckView: View {
     let access: AccessModel
     var body: some View {
         VStack(spacing:16) {
-            if access.message.isEmpty || access.busy { ProgressView("Checking access…") }
+            if access.message.isEmpty || access.busy { ProgressView().accessibilityLabel("Restoring session") }
             else {
                 Text(access.message).multilineTextAlignment(.center)
                 Button("Retry") { Task { await access.check() } }.buttonStyle(.borderedProminent)

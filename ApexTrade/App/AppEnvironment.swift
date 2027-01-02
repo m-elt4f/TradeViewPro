@@ -55,10 +55,14 @@ final class AppEnvironment {
     var savedLayouts: [SavedChartLayout] = []
 
     // Indicators & Templates
-    var activeIndicators: [IndicatorConfig] = [
-        IndicatorConfig(type: .ema),
-        IndicatorConfig(type: .rsi)
-    ]
+    @ObservationIgnored private let indicatorDefaults: UserDefaults
+    var activeIndicators: [IndicatorConfig] {
+        didSet {
+            if let bytes = try? JSONEncoder().encode(activeIndicators) {
+                indicatorDefaults.set(bytes,forKey:"chart.indicators.v1")
+            }
+        }
+    }
     var indicatorOutputs: [IndicatorOutput] = []
     var indicatorTemplates: [IndicatorTemplate] = []
     var findings: [Finding] = []
@@ -194,7 +198,11 @@ final class AppEnvironment {
         static let theme = "preferred_scheme"
     }
 
-    init(automatic: Bool = true) {
+    init(automatic: Bool = true, indicatorDefaults: UserDefaults = .standard) {
+        self.indicatorDefaults = indicatorDefaults
+        activeIndicators = indicatorDefaults.data(forKey:"chart.indicators.v1").flatMap {
+            try? JSONDecoder().decode([IndicatorConfig].self,from:$0)
+        } ?? [IndicatorConfig(type:.ema),IndicatorConfig(type:.rsi)]
         if let selection = ChartPreference.restore() {
             selectedSymbol = selection.symbol
             timeframe = selection.timeframe
