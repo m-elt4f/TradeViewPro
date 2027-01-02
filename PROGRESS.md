@@ -1,16 +1,26 @@
 # Trade World development log
 
-## Beta 7
+## Beta 7 · published and downloaded
+
+[Release](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.7) points to eaba88fa3b6c31100dd553fe3941b48ae1f64c06. [CI](https://github.com/m-elt4f/TradeViewPro/actions/runs/53251970103) completed the iPhone 17 Pro Max simulator run with 56 unit/integration and 9 UI passes, no failures, skips or retries. The local Node gate test passed separately. Reviewed captures of the main chart, measurement, editor preview over 350 bars with crossover labels, both demo modes, Markets, Watchlist and Dari chat. The UI test drags a range handle and checks release dismissal. The live lens appearance during contact still needs hands-on verification.
+
+Markets scrolling/deceleration averaged 2.498 s over three swipe pairs versus 2.478 s on Beta 6. Wall time averaged 8.091 s versus 6.330 s. Viewport math averaged 0.008 s versus 0.005 s. The 40,000-bar benchmark averaged 0.016 s with 109,140 kB peak physical memory. The median More automation sequence took 3.261 s, the combined pinch/pan/hold took 14.455 s and chat submission through accessibility response took 2.546 s. Simulator host variability and XCTest waits prevent a device FPS or improvement claim.
+
+The public IPA saved in Windows Downloads is 3,041,440 bytes. SHA-256 4e5334b7bd63a4e3857289e29129d30812fdb83f2b95be4814e46405a5f0b065 matched the CI artifact, GitHub asset digest and published SHA256SUMS.txt. Verified all nine ZIP entry sizes and CRCs, arm64 device Mach-O, executable 0755, unsigned state, 1.0.0 build 7 and com.apextrade.personal.app. Matched Beta 6 archive paths and permissions, minimum OS, device family and compiled icon PNGs. The production Worker and discovery files remain unchanged. No owner code or session was used.
+
+Next hands-on checks after a same-identity upgrade are actual local library and Keychain continuity, long-running streams, loupe positioning near screen edges and energy and frame pacing. Optional Twelve Data entitlements were not tested. See [features](docs/FEATURES.md), [sources](docs/API_KEYS_AND_LICENSING.md) and [access](docs/ACCESS.md).
+
+### Implementation checkpoints
 
 Run 53251286586 failed type checking a chained mark label. Split the futures row from the activity list. Documented code limits, data provenance and online validation. Checked 12 Kraken FX ticker keys, 250 Treasury observations in the 2026 feed and 523 Valet observation rows. Local invite handler suite passed. Production signed URL verified and returned HTTP 401 to an empty validation request.
 
-Run 53250708573 caught an actor-isolated property access in the loupe. Moved draft generation outside the rendering helper. Gold API XAU and XAG snapshots verified over HTTPS. Kept sampled history distinct from exchange bars and excluded it from order fills and AI. Strengthened malformed price rejection, edited script controls and locked cached validation after online failures. Next inspect simulator logs and verify the device build.
+Run 53250708573 caught an actor-isolated property access in the loupe. Moved draft generation outside the rendering helper. Gold API XAU and XAG snapshots verified over HTTPS. Kept sampled history distinct from exchange bars and excluded it from order fills and AI. Strengthened malformed price rejection, edited script controls and locked cached validation after online failures.
 
-Implemented chart rule editor, chart markers, spot reservations, separate futures ledger using the existing paper_v2 store, per-position margin, funding and loss caps. Added regression tests for persistence, validation, market mapping, accounting, scripts, editor and trading UI, and long press handles. CI pending.
+Implemented chart rule editor, chart markers, spot reservations, separate futures ledger using the existing paper_v2 store, per-position margin, funding and loss caps. Added regression tests for persistence, validation, market mapping, accounting, scripts, editor and trading UI, and long press handles.
 
 Added verified Kraken FX pair keys, group filters in shared symbol search, optional Twelve Data identity checks, Treasury XML and Bank of Canada Valet. Checked real API payloads for EUR/USD, CEER and yields. Daily publications use line view. International benchmarks require matching data and may be unavailable.
 
-Local checkpoint. Keychain receipt migrates legacy tokens on successful validation. Five-minute recency guard, immediate foreground validation, hard expiry timer and online denial retained. Persist indicator configs on mutation. Added handle loupe and original robot. Awaiting simulator validation.
+Local checkpoint. Keychain receipt migrates legacy tokens on successful validation. Five-minute recency guard, immediate foreground validation, hard expiry timer and online denial retained. Persist indicator configs on mutation. Added handle loupe and original robot.
 
 ## Previous · Beta 6 published
 

@@ -1,6 +1,6 @@
 # Trade World
 
-Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 6 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
+Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 7 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
 
 - [Build and signing](docs/INSTALLATION.md)
 - [Provider coverage and sample boundaries](docs/API_KEYS_AND_LICENSING.md)
@@ -8,7 +8,15 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
-## Trade World 1.0 Beta 6
+## Trade World 1.0 Beta 7
+
+[Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.7/TradeWorld-v1.0-Beta7.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.7/SHA256SUMS.txt) · [65 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53251970103)
+
+Use Indicators to reorder and persist studies or try Custom Indicator for chart-only rule scripts. Hold a selected drawing handle for the loupe. The white robot opens bilingual on-device Trade World AI. Recent authorizations restore during online validation. Open Trade for Spot or Futures simulations. Beta 6 paper balances and positions remain in Futures.
+
+Kraken spot FX, sampled gold and silver, Canadian currency indices and government yields are available without a market data key. Benchmark, energy, ETF and equity listings can be unavailable. See [data limits](docs/API_KEYS_AND_LICENSING.md) and [test evidence](PROGRESS.md).
+
+## Previous · Trade World 1.0 Beta 6
 
 [Unsigned Beta 6 IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.6/TradeWorld-v1.0-Beta6.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.6/SHA256SUMS.txt) · [57 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53239955635)
 
