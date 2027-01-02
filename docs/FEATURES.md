@@ -22,6 +22,9 @@ Baymax explains closed candles using the last close, two 20-bar ranges, exponent
 
 A single viewport snapshot can be reused while moving a crosshair or drawing. A change in the candle buffer, extent, oscillator split, viewport, scale or pinned levels invalidates it. Same-bar RSI and EMA revisions use closed-bar state. The full-series implementation remains the reference and handles changes of history, settings and candle. The repeatable dense benchmark measures coordinate conversion, label collision checks and four EMA line projections over 20 viewport positions. It excludes GPU work and text rasterization.
 
+
+[Final simulator run](https://github.com/m-elt4f/TradeViewPro/actions/runs/53306513741) passed 70 core/integration and 13 UI tests. Dense calculations, viewport math and full EMA averaged 24, 2 and 9 ms respectively, compared with 61, 5 and 16 ms on the [same workload with Beta 9](https://github.com/m-elt4f/TradeViewPro/actions/runs/53300240331). Callback sampling still recorded gaps during automation. See [the complete comparison](../PROGRESS.md#beta-10) for run variation and device limitations.
+
 ## Beta 9
 
 - Tap the waveform beside the quote for Smart analysis. It reports a snapshot of up to 300 closed source candles, EMA 20/50 direction, successive 20-bar ranges, RSI, MACD, volume and conditional break levels. The last close confirms a break of the previous 20 highs or lows. A wick returning inside is only a possible rejection. Current and Compare use source candles even on transformed charts. Tap a level to show a temporary orange line. The clear button restores ordinary scaling. The Chart labels disclosure lists patterns, study levels and personal drawings.

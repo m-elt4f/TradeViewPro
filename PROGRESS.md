@@ -2,6 +2,23 @@
 
 ## Beta 10
 
+Released [v1.0.0-beta.10](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.10) from 9766d39f74b73a549e1bb38f64c4b3d121219a22. [Run 53306513741](https://github.com/m-elt4f/TradeViewPro/actions/runs/53306513741) passed 70 unit/integration and 13 UI tests without failures, skips or retries. Node access tests also passed. Downloaded TradeWorld-v1.0-Beta10.ipa from the public release to Windows Downloads. Local SHA-256 matches CI, GitHub and SHA256SUMS.txt at 0916b3beaa51c103733077213f5610ee6107d48b4da11174afeec16360b13ef9. Verified 3,280,039 bytes, all nine CRCs, unsigned arm64 Mach-O 100755, 1.0.0 build 10, com.apextrade.personal.app and unchanged Beta 9 icons, deployment target, production origin configuration and file permissions.
+
+| iPhone 17 Pro Max simulator | Beta 9 release 53274987493 | Beta 9 reprofile 53300240331 | Beta 10 final 53306513741 |
+|---|---:|---:|---:|
+| 20 dense chart steps, ms | not sampled | 61 | 24 |
+| 500 viewport operations, ms | 7 | 5 | 2 |
+| EMA40 on 40,000 closes, ms | 16 | 16 | 9 |
+| Peak physical memory during EMA test, kB | 111958 | 115792 | 112400 |
+| Markets drag/deceleration, s | 2.489 | 2.495 | 2.473 |
+| Two-swipe automation, s | 6.365 | 7.345 | 6.032 |
+| Pinch, pan and crosshair automation, s | 6.842 | 10.881 | 8.590 |
+| Chat to accessible reply, s | 1.762 | 1.787 | 1.849 |
+| Display callback gaps over 50 ms | 61/1347 | 92/1295 | 101/1367 |
+| Longest callback interval, ms | 833 | 1269 | 1093 |
+
+The reprofile used unchanged app sources and added the same 96-anchor, four-series calculation benchmark as Beta 10. It skipped one live news/calendar source check. Final Beta 10 passed that check. Hosted runners vary. The viewport measurement had 52% relative standard deviation. The probe covers the automation journey including menus, system work and idle time. It cannot attribute UI stalls to individual gestures. No device FPS or battery measurement. Next investigate remaining gaps on hardware with Instruments. Reviewed dark and light positions, lock, measurement selection, landscape, market and trade views, English/Dari responses, missing data and follow-ups. Automatic candle placement was checked with geometry tests. No exhaustive VoiceOver or physical-device validation. See docs/FEATURES.md for migration, chart tick and rule-based language limits.
+
 Run 53304153345 passed all 70 core tests. UI range deselection failed because the rotation test left a short position at the later tap location. Confirmed via the drawing.ratio accessibility element. Added test cleanup and explicit ratio-lock verification. Reviewed both languages, unavailable replies, light landscape and dense position screenshots. Baseline 53300240331 averaged 61 ms dense, 5 ms viewport and 16 ms EMA.
 
 The first candidate failed compilation in Formula.swift. Restored the original signature and kept close-state capture in the private implementation. Full CI required.

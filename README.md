@@ -1,6 +1,6 @@
 # Trade World
 
-Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 9 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
+Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 10 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
 
 - [Build and signing](docs/INSTALLATION.md)
 - [Provider coverage and sample boundaries](docs/API_KEYS_AND_LICENSING.md)
@@ -8,7 +8,15 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
-## Trade World 1.0 Beta 9
+## Trade World 1.0 Beta 10
+
+[Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.10/TradeWorld-v1.0-Beta10.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.10/SHA256SUMS.txt) · [83 passing iPhone 17 Pro Max simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53306513741)
+
+Tap a candle to measure its body, or select Full Candle in Drawings → Style. Choose R:R on a position drawing to fix one leg and adjust the other. Ask Baymax a follow-up in English or Dari about levels, momentum or invalidation.
+
+The 20-step dense overlay calculation averaged 24 ms against 61 ms on the repeated Beta 9 baseline. Simulator callback gaps remain. Physical-device performance has not been measured. See [measurements and limitations](PROGRESS.md#beta-10).
+
+## Previous · Trade World 1.0 Beta 9
 
 [Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.9/TradeWorld-v1.0-Beta9.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.9/SHA256SUMS.txt) · [75 passing simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53274987493)
 
