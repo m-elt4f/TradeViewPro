@@ -282,8 +282,9 @@ private struct ResearchPanel: View {
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     }
                     Spacer(minLength:0)
-                    Button(english ? "دری":"EN") { english.toggle() }
-                        .font(.subheadline.bold()).frame(minWidth:44,minHeight:44)
+                    Button { english.toggle() } label: {
+                        Text(english ? "دری":"EN").font(.subheadline.bold()).frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+                    }
                         .disabled(work != nil).accessibilityIdentifier("research.language")
                     Button { thread.messages = []; thread.previous = nil } label: {
                         Image(systemName:"trash").frame(width:44,height:44)

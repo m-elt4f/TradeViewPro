@@ -79,7 +79,7 @@ struct WatchlistView: View {
                             }
                         }
                     }
-                }.deskList()
+                }.scrollContentBackground(.hidden).fontDesign(.rounded)
                 .refreshable { await env.refreshWatchlistQuotes() }
             }
             .deskSurface().navigationTitle("Watchlist")

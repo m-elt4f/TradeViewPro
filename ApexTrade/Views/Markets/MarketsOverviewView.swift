@@ -60,7 +60,7 @@ struct MarketsOverviewView: View {
                     }
                 }
             }
-        }.deskList()
+        }.scrollContentBackground(.hidden).fontDesign(.rounded)
     }
 
     private var heatmapGrid: some View {

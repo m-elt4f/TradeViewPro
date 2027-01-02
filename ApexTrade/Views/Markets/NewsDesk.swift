@@ -13,7 +13,7 @@ struct ChartNews: View {
                 NewsDesk(symbol:symbol,calendar:false,focused:true).id(symbol.id)
                     .navigationTitle(symbol.ticker+" · Headlines").navigationBarTitleDisplayMode(.inline)
                     .toolbar { Button("Done") { open = false } }
-            }.presentationDetents([.medium,.large]).presentationDragIndicator(.visible).presentationBackground(.ultraThinMaterial)
+            }.lineLimit(nil).presentationDetents([.medium,.large]).presentationDragIndicator(.visible).presentationBackground(.ultraThinMaterial)
         }
     }
 }

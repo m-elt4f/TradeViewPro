@@ -1,6 +1,12 @@
 # Implementation report
 
-## Beta 7
+## Beta 8
+
+The study editor and custom script preview use independent minus and plus buttons around each value. Controls move below the parameter name when space is tight. The account summary, activity counts and empty states share one design in both paper modes. Scroll the account header with its activity list in landscape. Confirm each new paper order after reviewing its side, quantity and price or market type. Quotes can change before submission. Existing simulator fill rules apply at submission.
+
+Chart chat has a black canvas, a glass header with the current market, a language switch and a separate composer. The white robot blinks while awake and rests after five idle seconds. Touch or drag to wake it. Reduce Motion disables blinking and animated sleep transitions. The onboarding artwork still waits for an explicit Continue. This update keeps the same app icon, local storage formats and access origin.
+
+## Continuing features
 
 The first welcome waits for Continue even with Reduce Motion. Completion migrates from Beta 4 or 5. A recently validated session restores silently during the online check. Older sessions can require a brief neutral wait. Network failures offer retry. Invalid, expired or revoked sessions require activation. See [access and privacy](ACCESS.md).
 
@@ -75,4 +81,4 @@ The strategy lab tests long/cash allocation with last-bar exclusion, next-open f
 
 The private library merges watchlists, journal, templates, layouts, drawings, strategies, scans and rules by ID or text. Imported alerts start disabled. Paper state, trigger history, credentials, preferences and market caches stay local. Source bars also export as CSV or JSON.
 
-No reliable unrestricted source was configured for options chains, tradable bonds or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity and supplemental Finnhub coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 7 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
+No reliable unrestricted source was configured for options chains, tradable bonds or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity and supplemental Finnhub coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 8 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.

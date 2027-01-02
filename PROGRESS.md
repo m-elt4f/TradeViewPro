@@ -2,6 +2,8 @@
 
 ## Beta 8
 
+First CI run 53257028800 passed 56 core tests. Chat follow-up failed twice because the test supplied a launch-domain override for the language preference. The hierarchy confirmed two Dari replies. Removed the override and check both language labels. Visual review caught an oversized order button in list layout and single-line news and market status text inherited from the chart. Fixed and added button sizing checks. Rerun required.
+
 Local access regression passed. Added two UI cases plus assertions and screenshots across existing navigation tests. Next check this commit’s macOS run, review captures and verify the unsigned archive before publishing.
 
 Build 8 UI checkpoint. Shared surfaces, tokens, adaptive trade header, confirmation dialogs, adjustable indicator rows, sleeping robot, chat and first-install choreography are in place. Pending simulator tests, screenshot review and archive verification. No session, data schema or icon changes.

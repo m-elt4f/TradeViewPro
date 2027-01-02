@@ -171,7 +171,7 @@ struct SessionBadge: View {
                         Text(symbol.sampled ? "Prices observed while the app runs. No exchange volume, historical backfill or verified market hours. Timestamps indicate provider updates." : symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
                     }.padding(24)
                 }
-            }.deskSurface().presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)
+            }.lineLimit(nil).deskSurface().presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)
         }
     }
 }

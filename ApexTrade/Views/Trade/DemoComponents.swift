@@ -14,16 +14,16 @@ struct DemoHeader: View {
     let order:()->Void
     private var amount: some View {
         VStack(alignment:.leading,spacing:4) {
-            Text(title).font(.caption2.bold()).tracking(1).foregroundStyle(.secondary)
+            Text(title).font(.caption.bold()).tracking(0.5).foregroundStyle(.secondary)
             Text(balance.map { PriceFormatter.currency($0) } ?? "Awaiting quotes")
                 .font(.title.bold().monospacedDigit()).minimumScaleFactor(0.72)
         }
     }
     private var newOrder: some View {
         Button(action:order) {
-            Label("New Order",systemImage:"plus").font(.subheadline.bold())
-                .padding(.horizontal,14).frame(minHeight:44).liquidGlassPill(isActive:true)
-        }.buttonStyle(.plain).accessibilityIdentifier("demo.order")
+            HStack(spacing:6) { Image(systemName:"plus"); Text("New Order") }.font(.subheadline.bold())
+                .padding(.horizontal,14).frame(height:46).liquidGlassPill(isActive:true)
+        }.buttonStyle(.plain).accessibilityLabel("New Order").accessibilityIdentifier("demo.order")
     }
     private func metric(_ label:String,_ value:String,_ pnl:Double? = nil) -> some View {
         VStack(alignment:.leading,spacing:4) {
@@ -44,12 +44,12 @@ struct DemoHeader: View {
         VStack(spacing:14) {
             VStack(alignment:.leading,spacing:16) {
                 ViewThatFits(in:.horizontal) {
-                    HStack { amount.fixedSize(); Spacer(); newOrder.fixedSize() }
+                    HStack { amount.fixedSize(); Spacer(minLength:6); newOrder.fixedSize(horizontal:true,vertical:false) }
                     VStack(alignment:.leading,spacing:10) { amount; newOrder }
                 }
                 Divider()
                 ViewThatFits(in:.horizontal) {
-                    HStack(spacing:12) { metrics }
+                    HStack(spacing:12) { metrics }.fixedSize(horizontal:false,vertical:true)
                     LazyVGrid(columns:[GridItem(.adaptive(minimum:140))],alignment:.leading,spacing:12) { metrics }
                 }
             }.padding(16).frame(maxWidth:.infinity,alignment:.leading)

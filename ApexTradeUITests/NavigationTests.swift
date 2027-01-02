@@ -69,6 +69,8 @@ final class NavigationTests: XCTestCase {
         func ticket(_ mode:String) {
             let newOrder = app.buttons["demo.order"].firstMatch
             XCTAssertTrue(newOrder.waitForExistence(timeout:10))
+            XCTAssertEqual(newOrder.label,"New Order")
+            XCTAssertLessThan(newOrder.frame.height,70)
             newOrder.tap()
             let title = app.navigationBars["DEMO · "+mode].firstMatch
             XCTAssertTrue(title.waitForExistence(timeout:12))
@@ -123,7 +125,6 @@ final class NavigationTests: XCTestCase {
     @MainActor func testResearchPanel() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-research.english","NO"]
         app.launchAuthorized()
         let button = app.descendants(matching:.any)["chart.assistant"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout:10))
@@ -142,6 +143,9 @@ final class NavigationTests: XCTestCase {
         let analyze = app.buttons["research.current"].firstMatch
         XCTAssertTrue(analyze.waitForExistence(timeout:10))
         XCTAssertTrue(app.staticTexts["Baymax"].firstMatch.exists)
+        let language = app.buttons["research.language"].firstMatch
+        if language.label != "EN" { language.tap() }
+        XCTAssertEqual(language.label,"EN")
         capture("Chat")
         let analysisStart = ProcessInfo.processInfo.systemUptime
         analyze.tap()
@@ -156,7 +160,8 @@ final class NavigationTests: XCTestCase {
         button.tap()
         XCTAssertTrue(app.staticTexts["research.result"].firstMatch.waitForExistence(timeout:15))
         let input = app.descendants(matching:.any)["research.prompt"].firstMatch
-        app.buttons["research.language"].firstMatch.tap()
+        language.tap()
+        XCTAssertEqual(language.label,"دری")
         input.tap()
         input.typeText("15m")
         capture("Composer")
@@ -268,6 +273,7 @@ final class NavigationTests: XCTestCase {
         app.buttons["Screener"].firstMatch.tap()
         capture("Screener")
         app.buttons["News"].firstMatch.tap()
+        _ = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Checked'")).firstMatch.waitForExistence(timeout:12)
         capture("News")
         app.buttons["Calendar"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Upcoming"].firstMatch.waitForExistence(timeout:10))
