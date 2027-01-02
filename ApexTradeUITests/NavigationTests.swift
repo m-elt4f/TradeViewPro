@@ -1,6 +1,50 @@
 import XCTest
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testStudyControlsAreIndependent() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchAuthorized()
+        app.buttons["chart.indicators"].firstMatch.tap()
+        let width = app.buttons["param.Width.plus"].firstMatch
+        let period = app.buttons["param.Period.plus"].firstMatch
+        XCTAssertTrue(width.waitForExistence(timeout:15))
+        XCTAssertTrue(period.waitForExistence(timeout:10))
+        XCTAssertGreaterThanOrEqual(period.frame.minY,width.frame.maxY)
+        let w = app.staticTexts["param.Width.value"].firstMatch
+        let p = app.staticTexts["param.Period.value"].firstMatch
+        let start = w.label, initial = p.label
+        width.tap()
+        XCTAssertNotEqual(w.label,start)
+        XCTAssertEqual(p.label,initial)
+        period.tap()
+        XCTAssertNotEqual(p.label,initial)
+        capture("Parameters")
+        app.buttons["param.Width.minus"].firstMatch.tap()
+        app.buttons["param.Period.minus"].firstMatch.tap()
+        XCTAssertEqual(w.label,start)
+        XCTAssertEqual(p.label,initial)
+    }
+
+    @MainActor func testAnimatedIntroWaitsForContinue() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-testIntro"]
+        app.launch()
+        let finish = app.buttons["intro.finish"]
+        XCTAssertTrue(finish.waitForExistence(timeout:20))
+        let next = XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:app.secureTextFields["access.code"])
+        next.isInverted = true
+        wait(for:[next],timeout:5)
+        capture("Cinematic")
+        XCTAssertTrue(finish.isHittable)
+        XCTAssertFalse(app.tabBars.buttons["Trade"].exists)
+        finish.tap()
+        XCTAssertTrue(app.secureTextFields["access.code"].waitForExistence(timeout:15))
+        app.submitInvite("Simulator Access")
+        XCTAssertTrue(app.tabBars.buttons["Charts"].waitForExistence(timeout:25))
+    }
+
     @MainActor func testCustomEditorAndDemoModes() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -22,10 +66,22 @@ final class NavigationTests: XCTestCase {
         let futures = app.buttons["Futures"].firstMatch
         XCTAssertTrue(futures.waitForExistence(timeout:10))
         futures.tap()
+        func ticket(_ mode:String) {
+            let newOrder = app.buttons["demo.order"].firstMatch
+            XCTAssertTrue(newOrder.waitForExistence(timeout:10))
+            newOrder.tap()
+            let title = app.navigationBars["DEMO · "+mode].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout:12))
+            capture(mode+" ticket")
+            app.buttons["Cancel"].firstMatch.tap()
+            XCTAssertTrue(title.waitForNonExistence(timeout:12))
+        }
         capture("Futures")
+        ticket("Futures")
         app.buttons["Spot"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["SPOT · VIRTUAL PORTFOLIO"].firstMatch.waitForExistence(timeout:10))
         capture("Spot")
+        ticket("Spot")
     }
 
     @MainActor func testRangeAndUndo() throws {
@@ -67,21 +123,26 @@ final class NavigationTests: XCTestCase {
     @MainActor func testResearchPanel() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["-research.english","NO"]
         app.launchAuthorized()
         let button = app.descendants(matching:.any)["chart.assistant"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout:10))
         let start = button.frame.midX
+        capture("Awake")
         let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
         XCTAssertTrue(plot.waitForExistence(timeout:20))
         let target = plot.coordinate(withNormalizedOffset:CGVector(dx:start > 200 ? 0.32:0.76,dy:0.82))
         button.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.35,thenDragTo:target,withVelocity:.slow,thenHoldForDuration:0.2)
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == 'Idle'"),object:button)],timeout:12) == .completed)
+        capture("Sleeping")
         XCTAssertGreaterThan(abs(button.frame.midX-start),70)
         XCTAssertEqual(button.frame.midX,target.screenPoint.x,accuracy:26)
         XCTAssertEqual(button.frame.midY,target.screenPoint.y,accuracy:26)
         button.tap()
         let analyze = app.buttons["research.current"].firstMatch
         XCTAssertTrue(analyze.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Baymax"].firstMatch.exists)
+        capture("Chat")
         let analysisStart = ProcessInfo.processInfo.systemUptime
         analyze.tap()
         XCTAssertTrue(app.staticTexts["research.result"].firstMatch.waitForExistence(timeout:25))
@@ -90,14 +151,21 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["research.photo"].firstMatch.exists)
         app.buttons["research.close"].firstMatch.tap()
         XCTAssertTrue(button.waitForExistence(timeout:12))
+        XCTAssertEqual(button.value as? String,"Active")
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == 'Idle'"),object:button)],timeout:14) == .completed)
         button.tap()
         XCTAssertTrue(app.staticTexts["research.result"].firstMatch.waitForExistence(timeout:15))
         let input = app.descendants(matching:.any)["research.prompt"].firstMatch
+        app.buttons["research.language"].firstMatch.tap()
         input.tap()
         input.typeText("15m")
+        capture("Composer")
         app.buttons["research.send"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == '15m'")).firstMatch.waitForExistence(timeout:15))
+        let followup = app.staticTexts.matching(NSPredicate(format:"identifier == 'research.result' AND label CONTAINS 'Baymax · Let' OR label CONTAINS 'Image or market data unavailable' OR label CONTAINS 'Chart commands only'")).firstMatch
+        XCTAssertTrue(followup.waitForExistence(timeout:30))
+        capture("Followup")
+        app.buttons["research.language"].firstMatch.tap()
     }
 
     @MainActor func testAccessWelcomeAndSession() throws {
@@ -197,6 +265,10 @@ final class NavigationTests: XCTestCase {
             XCTAssertTrue(app.buttons["pending.SOL-USD"].exists)
         }
         capture("Markets")
+        app.buttons["Screener"].firstMatch.tap()
+        capture("Screener")
+        app.buttons["News"].firstMatch.tap()
+        capture("News")
         app.buttons["Calendar"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Upcoming"].firstMatch.waitForExistence(timeout:10))
         _ = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Checked'")).firstMatch.waitForExistence(timeout:15)
@@ -231,6 +303,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching:.any)["chart.assistant"].firstMatch.exists)
         app.descendants(matching:.any)["Settings & API Keys"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:10))
+        capture("Settings")
         XCTAssertFalse(app.buttons["Replay welcome"].exists)
         app.tabBars.buttons["Charts"].tap()
         app.more("Chart controls")
@@ -268,8 +341,13 @@ final class NavigationTests: XCTestCase {
         app.terminate()
         app.launch()
         verify("15m")
+        app.buttons["chart.symbol"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Symbols"].waitForExistence(timeout:12))
+        capture("Symbols")
+        app.buttons["Close"].firstMatch.tap()
         app.buttons["chart.draw"].tap()
         XCTAssertTrue(app.navigationBars["Drawings"].waitForExistence(timeout:10))
+        capture("Drawings")
         app.buttons["Done"].firstMatch.tap()
         app.buttons["chart.indicators"].tap()
         XCTAssertTrue(app.navigationBars["Indicators"].waitForExistence(timeout:10))

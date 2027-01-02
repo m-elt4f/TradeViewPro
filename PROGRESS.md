@@ -2,6 +2,8 @@
 
 ## Beta 8
 
+Local access regression passed. Added two UI cases plus assertions and screenshots across existing navigation tests. Next check this commit’s macOS run, review captures and verify the unsigned archive before publishing.
+
 Build 8 UI checkpoint. Shared surfaces, tokens, adaptive trade header, confirmation dialogs, adjustable indicator rows, sleeping robot, chat and first-install choreography are in place. Pending simulator tests, screenshot review and archive verification. No session, data schema or icon changes.
 
 ## Beta 7 · published and downloaded
