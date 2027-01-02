@@ -682,6 +682,14 @@ struct PriceLayer: View, Equatable {
             }
         }
         let x = a.f, y = b.f
+        if x.rows.isEmpty && y.rows.isEmpty && !x.data.isEmpty && !y.data.isEmpty &&
+            x.timeline === y.timeline && x.timeline != nil && x.data.count == y.data.count &&
+            x.origin == y.origin && x.dx == y.dx && x.bottom == y.bottom && x.width == y.width &&
+            x.height == y.height && x.low == y.low && x.span == y.span && x.scale == y.scale &&
+            x.base == y.base && x.axisPrecision == y.axisPrecision && x.light == y.light && a.precision == b.precision {
+            // Ticks behind a blank planning window cannot affect its grid.
+            return true
+        }
         return x.origin == y.origin && x.dx == y.dx && x.bottom == y.bottom &&
             x.width == y.width && x.height == y.height && x.low == y.low && x.span == y.span &&
             x.timeline === y.timeline && x.scale == y.scale && x.axisPrecision == y.axisPrecision && x.light == y.light && a.up == b.up && a.down == b.down && a.type == b.type &&

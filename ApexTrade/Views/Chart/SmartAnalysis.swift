@@ -87,7 +87,7 @@ struct SmartAnalysis:View {
                     }
                 } else { Text(row.text).foregroundStyle(.secondary) }
             } else { ProgressView() }
-        }
+        }.listRowBackground(Desk.menuCard)
     }
     private var context:String {
         let venue = symbol.exchange.caseInsensitiveCompare(symbol.source) == .orderedSame ? symbol.source : symbol.exchange+" · "+symbol.source
@@ -102,7 +102,7 @@ struct SmartAnalysis:View {
             Text(context).font(Desk.action)
             if let updated { Text("Snapshot \(updated.formatted(date:.omitted,time:.standard))").font(Desk.caption) }
             if !levels.isEmpty { Button("Clear highlights") { pin([]) } }
-        }
+        }.listRowBackground(Desk.menuCard)
     }
     private var labels:some View {
         let values:[HorizontalLevel] = env.indicatorOutputs.flatMap { $0.horizontalLevels }
@@ -135,7 +135,7 @@ struct SmartAnalysis:View {
                     Button("Highlight both levels") { pin(row.levels) }
                 }
                 Text(row.text).font(Desk.body).lineSpacing(3).textSelection(.enabled)
-            }
+            }.listRowBackground(Desk.menuCard)
             labels
         } else { ProgressView("Checking closed candles") }
     }

@@ -2,7 +2,7 @@
 
 ## Beta 12
 
-Based on 8ba1fa2. Added independent planning time coordinates, bounded panning, scale pinning, ProMotion policy and a simulator cadence histogram. Beta 11 baseline run 53340439434. Adopted Chart tools detents, compact row insets and a shared charcoal background. Added future-space, menu geometry and detent interaction tests. Verification pending.
+Based on 8ba1fa2. Added independent planning time coordinates, bounded panning, scale pinning, ProMotion policy and a simulator cadence histogram. Beta 11 baseline run 53340439434. Adopted Chart tools detents, compact row insets and a shared charcoal background. Added future-space, menu geometry and detent interaction tests. First test run 53349038638 passed 74 core tests, planning edits and both detents. The session tap failed during initial feed loading. Repeated simulator login attempts hit the local rate limiter. Kept the limiter unchanged, stabilized the status control and wait for keyboard readiness. Added clearance around active indicator switches after visual review. Verification pending.
 
 ## Beta 11
 

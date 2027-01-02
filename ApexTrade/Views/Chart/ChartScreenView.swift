@@ -136,7 +136,7 @@ struct ChartScreenView: View {
                             Text(badge(at:tick.date)).foregroundStyle(freshnessColor)
                         }
                     }.font(Desk.badge).minimumScaleFactor(0.65)
-                }.frame(minWidth:66,idealWidth:90,minHeight:44,alignment:.leading).contentShape(Rectangle())
+                }.frame(minWidth:66,idealWidth:90,maxWidth:90,minHeight:44,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("chart.symbol")
             .contextMenu {
                 Button("Jump to latest candle",systemImage:"forward.end") {
@@ -301,7 +301,7 @@ struct ChartScreenView: View {
                     Button("Prepare JSON") { prepareExport(json:true) }
                     if let export { ShareLink(item:export) }
                     if !exportError.isEmpty { Text(exportError) }
-                }.disabled(env.candles.isEmpty)
+                }.disabled(env.candles.isEmpty).listRowBackground(Desk.menuCard)
             }.deskList()
             .deskTitle("Chart controls")
             .toolbar { Button("Done") { showOptions = false } }

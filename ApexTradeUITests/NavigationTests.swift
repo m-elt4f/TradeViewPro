@@ -63,6 +63,11 @@ final class NavigationTests: XCTestCase {
         func point(_ x:CGFloat,_ y:CGFloat) -> XCUICoordinate {
             plot.coordinate(withNormalizedOffset:CGVector(dx:x,dy:y))
         }
+        point(0.66,0.35).press(forDuration:0.05,thenDragTo:point(0.29,0.35),withVelocity:.slow,thenHoldForDuration:0.45)
+        capture("FutureEdge")
+        point(0.70,0.28).press(forDuration:0.6)
+        XCTAssertEqual(plot.value as? String,"Inspecting candle")
+        capture("FutureCursor")
         for _ in 0..<3 {
             point(0.77,0.35).press(forDuration:0.05,thenDragTo:point(0.08,0.35),withVelocity:.slow,thenHoldForDuration:0.35)
             if plot.value as? String == "Future space" { break }
@@ -296,8 +301,10 @@ final class NavigationTests: XCTestCase {
         app.submitInvite("Simulator Access")
         let session = app.buttons["chart.session"].firstMatch
         XCTAssertTrue(session.waitForExistence(timeout:30))
+        _ = app.staticTexts["LIVE"].waitForExistence(timeout:12)
+        XCTAssertTrue(session.isHittable)
         session.tap()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout:15))
         capture("Session")
         app.buttons["Done"].tap()
         app.buttons["chart.news"].firstMatch.tap()
@@ -608,6 +615,8 @@ extension XCUIApplication {
         let field = secureTextFields["access.code"]
         XCTAssertTrue(field.waitForExistence(timeout:10))
         field.tap()
+        // Wait for the secure keyboard before sending the simulator fixture.
+        _ = keyboards.firstMatch.waitForExistence(timeout:4)
         field.typeText(code)
         let activate = buttons["Activate"].firstMatch
         if !activate.isHittable { swipeUp() }

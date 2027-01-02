@@ -126,13 +126,13 @@ private struct ActiveIndicatorRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Toggle(config.displayLabel, isOn: $config.isEnabled)
-                    .font(Desk.action)
+                    .font(Desk.action).frame(minHeight:Desk.target)
             }
             Picker("Color",selection:$config.colorHex) {
                 ForEach(Array(Set([config.type.defaultColorHex,"#38BDF8","#F59E0B","#F43F5E","#10B981","#C084FC"])).sorted(),id:\.self) { hex in
                     Text(hex).foregroundStyle(Color(hex:hex)).tag(hex)
                 }
-            }
+            }.frame(minHeight:36)
             if config.script != nil {
                 Picker("Second plot",selection:$config.secondaryColorHex) {
                     ForEach(["#38BDF8","#F59E0B","#F43F5E","#10B981","#C084FC"],id:\.self) { hex in
@@ -160,7 +160,7 @@ private struct ActiveIndicatorRow: View {
                 }
             }
         }
-        .padding(.vertical, 4).accessibilityElement(children:.contain)
+        .padding(.vertical, 5).accessibilityElement(children:.contain)
     }
 }
 

@@ -104,14 +104,15 @@ struct SessionBadge: View {
     @State private var showing = false
     @State private var status: String?
     var body: some View {
-        TimelineView(.periodic(from:.now,by:30)) { tick in
-            let s = MarketDay.session(symbol,tick.date,status)
-            Button { showing = true } label: {
+        Button { showing = true } label: {
+            TimelineView(.periodic(from:.now,by:30)) { tick in
+                let s = MarketDay.session(symbol,tick.date,status)
                 Image(systemName:s.open == nil ? "clock.badge.questionmark":"clock.fill")
                     .foregroundStyle(s.open == true ? Color.green : s.open == false ? Color.orange : Color.secondary)
-                    .font(compact ? .caption : .body).frame(width:compact ? 22:32,height:compact ? 22:40).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(s.title).accessibilityIdentifier("chart.session")
-        }
+                    .font(compact ? .caption : .body).frame(width:compact ? 22:32,height:compact ? 22:44).contentShape(Rectangle())
+                    .accessibilityLabel(s.title)
+            }
+        }.buttonStyle(.plain).accessibilityIdentifier("chart.session")
         .task(id:symbol.id) {
             status = nil
             guard symbol.streams else { return }
@@ -140,7 +141,6 @@ struct SessionBadge: View {
                 let h = Double(parts.hour ?? 0)+Double(parts.minute ?? 0)/60
                 ScrollView {
                     VStack(alignment:.leading,spacing:Desk.inset) {
-
                         Text(symbol.source+" · "+symbol.quoteCurrency).font(Desk.caption)
                         Text(s.title).font(Desk.title).foregroundStyle(s.open == true ? LiquidGlassTheme.bullish:Color.primary)
                         Text(s.zone.identifier+" · "+local).font(Desk.secondary.monospacedDigit())
