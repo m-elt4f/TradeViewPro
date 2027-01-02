@@ -213,7 +213,9 @@ private struct ResearchPanel: View {
                 }
                 let report = await withTaskCancellationHandler { await analysis.value } onCancel: { analysis.cancel() }
                 try Task.checkCancellation()
-                reply(t("Baymax · Let’s check the evidence first.\n","بیمکس · نخست شواهد چارت را ببینیم.\n")+prefix+(current && replay != nil ? "REPLAY":source.badgeText)+" · "+report)
+                let introduction = t("Baymax · Let’s check the evidence first.\n","بیمکس · نخست شواهد چارت را ببینیم.\n")
+                let badge = current && replay != nil ? "REPLAY":source.badgeText
+                reply("\(introduction)\(prefix)\(badge) · \(report)")
             } catch {
                 if !Task.isCancelled { reply(t("Image or market data unavailable. Check the source and retry.","تصویر یا دادهٔ بازار در دسترس نیست. دوباره تلاش کنید.")) }
             }

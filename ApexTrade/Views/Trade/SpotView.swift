@@ -24,8 +24,8 @@ struct SpotView: View {
                     Spacer()
                     Button("New Order") { ticket = true }.buttonStyle(.borderedProminent)
                 }
-                Text("Cash "+PriceFormatter.currency(book.cash)+" · Fees "+PriceFormatter.currency(book.fees))
-                Text("Realized "+PriceFormatter.currency(book.realized)+" · Open "+openPnL)
+                Text("Cash \(PriceFormatter.currency(book.cash)) · Fees \(PriceFormatter.currency(book.fees))")
+                Text("Realized \(PriceFormatter.currency(book.realized)) · Open \(openPnL)")
             }.font(.caption.monospacedDigit()).padding().liquidGlassCard(cornerRadius:18).padding(.horizontal)
             Picker("Activity",selection:$page) {
                 Text("Holdings").tag(0); Text("Orders").tag(1); Text("History").tag(2)
@@ -47,7 +47,7 @@ struct SpotView: View {
                         HStack {
                             VStack(alignment:.leading) {
                                 Text(order.side.rawValue+" "+order.ticker+" · "+order.status.rawValue).bold()
-                                Text(String(order.quantity)+" @ "+PriceFormatter.format(order.filledPrice ?? order.limitPrice ?? 0))
+                                Text("\(String(order.quantity)) @ \(PriceFormatter.format(order.filledPrice ?? order.limitPrice ?? 0))")
                                 Text((order.filledAt ?? order.createdAt).formatted()).font(.caption)
                             }
                             if page == 1 {

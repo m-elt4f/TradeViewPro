@@ -2,6 +2,8 @@
 
 ## Beta 7
 
+Run 53251286586 failed type checking a chained mark label. Split the futures row from the activity list. Documented code limits, data provenance and online validation. Checked 12 Kraken FX ticker keys, 250 Treasury observations in the 2026 feed and 523 Valet observation rows. Local invite handler suite passed. Production signed URL verified and returned HTTP 401 to an empty validation request.
+
 Run 53250708573 caught an actor-isolated property access in the loupe. Moved draft generation outside the rendering helper. Gold API XAU and XAG snapshots verified over HTTPS. Kept sampled history distinct from exchange bars and excluded it from order fills and AI. Strengthened malformed price rejection, edited script controls and locked cached validation after online failures. Next inspect simulator logs and verify the device build.
 
 Implemented chart rule editor, chart markers, spot reservations, separate futures ledger using the existing paper_v2 store, per-position margin, funding and loss caps. Added regression tests for persistence, validation, market mapping, accounting, scripts, editor and trading UI, and long press handles. CI pending.

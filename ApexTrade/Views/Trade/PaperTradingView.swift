@@ -77,45 +77,7 @@ struct PaperTradingView: View {
                         if env.paperEngine.positions.isEmpty {
                             ContentUnavailableView("No Open Positions", systemImage: "chart.bar.xaxis", description: Text("Place a simulated order to track PnL, SL/TP, and risk/reward."))
                         } else {
-                            ForEach(env.paperEngine.positions) { pos in
-                                let current = env.freshPrice(pos.symbolID) ?? pos.entryPrice
-                                let pnl = pos.unrealizedPnL(currentPrice: current)
-                                let pct = pos.unrealizedPnLPercent(currentPrice: current)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack {
-                                        Text("\(pos.side == .buy ? "LONG":"SHORT") \(pos.ticker)".uppercased()).font(.headline)
-                                        Spacer()
-                                        Text(env.freshPrice(pos.symbolID) == nil ? "Awaiting live price" : "\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
-                                            .font(.subheadline.monospacedDigit().bold())
-                                            .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
-                                    }
-                                    Text("Mark "+(env.freshPrice(pos.symbolID).map { PriceFormatter.format($0) } ?? "—")+" · "+String(Int(pos.leverage ?? 1))+"× · Margin "+PriceFormatter.currency(pos.margin))
-                                        .font(.caption.monospacedDigit())
-                                    Text("Est. liquidation "+PriceFormatter.format(pos.liquidation())+" · Funding "+PriceFormatter.currency(pos.funding()))
-                                        .font(.caption.monospacedDigit())
-                                    Text("SL "+(pos.stopLoss.map { PriceFormatter.format($0) } ?? "—")+" · TP "+(pos.takeProfit.map { PriceFormatter.format($0) } ?? "—"))
-                                        .font(.caption)
-                                    if SymbolCatalog.symbol(forID:pos.symbolID)?.id != pos.symbolID {
-                                        Text("Original venue unavailable. Simulation paused.").font(.caption).foregroundStyle(.orange)
-                                    }
-                                    HStack {
-                                        Text("Qty \(PriceFormatter.format(pos.quantity, precision: 4)) @ \(PriceFormatter.format(pos.entryPrice))")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                        Spacer()
-                                        if let rr = pos.riskRewardRatio {
-                                            Text("R:R \(String(format: "%.2f", rr))").font(.caption2.bold())
-                                        }
-                                        Button("Close") {
-                                            if let current = env.freshPrice(pos.symbolID), let _ = try? env.paperEngine.closePosition(id: pos.id, at: current) {
-                                                Task { await env.persistPaperState() }
-                                            }
-                                        }
-                                        .font(.caption.bold())
-                                        .buttonStyle(.bordered)
-                                        .disabled(env.freshPrice(pos.symbolID) == nil)
-                                    }
-                                }
-                            }
+                            ForEach(env.paperEngine.positions) { pos in FuturesPositionRow(pos:pos) }
                         }
                     } else if selectedSegment == 1 {
                         ForEach(env.paperEngine.openOrders) { ord in
@@ -141,7 +103,7 @@ struct PaperTradingView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text("\(trade.side.rawValue) \(trade.ticker) • \(trade.exitReason)").font(.subheadline.bold())
-                                    Text("Fees "+PriceFormatter.currency(trade.fees ?? 0)+" · Funding "+PriceFormatter.currency(trade.fundingCost ?? 0)).font(.caption2)
+                                    Text("Fees \(PriceFormatter.currency(trade.fees ?? 0)) · Funding \(PriceFormatter.currency(trade.fundingCost ?? 0))").font(.caption2)
                                     Text("Entry \(PriceFormatter.format(trade.entryPrice)) → Exit \(PriceFormatter.format(trade.exitPrice))")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
@@ -289,5 +251,50 @@ struct OrderEntrySheet: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+private struct FuturesPositionRow: View {
+    @Environment(AppEnvironment.self) private var env
+    let pos: PaperPosition
+    private func display(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        let digits = SymbolCatalog.symbol(forID:pos.symbolID)?.pricePrecision ?? 2
+        return PriceFormatter.format(value,precision:digits)
+    }
+    var body: some View {
+        let mark = env.freshPrice(pos.symbolID)
+        let direction = pos.side == .buy ? "LONG":"SHORT"
+        let leverage = Int(pos.leverage ?? 1)
+        VStack(alignment:.leading,spacing:6) {
+            HStack {
+                Text("\(direction) \(pos.ticker)").font(.headline)
+                Spacer()
+                if let mark {
+                    let pnl = pos.unrealizedPnL(currentPrice:mark)
+                    let pct = pos.unrealizedPnLPercent(currentPrice:mark)
+                    Text("\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
+                        .font(.subheadline.monospacedDigit().bold())
+                        .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
+                } else { Text("Awaiting live price") }
+            }
+            Text("Mark \(display(mark)) · \(leverage)× · Margin \(PriceFormatter.currency(pos.margin))")
+            Text("Est. liquidation \(display(pos.liquidation())) · Funding \(PriceFormatter.currency(pos.funding()))")
+            Text("SL \(display(pos.stopLoss)) · TP \(display(pos.takeProfit))")
+            if SymbolCatalog.symbol(forID:pos.symbolID)?.id != pos.symbolID {
+                Text("Original venue unavailable. Simulation paused.").foregroundStyle(.orange)
+            }
+            HStack {
+                Text("Qty \(PriceFormatter.format(pos.quantity,precision:6)) @ \(display(pos.entryPrice))").foregroundStyle(.secondary)
+                Spacer()
+                if let rr = pos.riskRewardRatio { Text("R:R \(PriceFormatter.format(rr))").bold() }
+                Button("Close") {
+                    guard let current = env.freshPrice(pos.symbolID) else { return }
+                    if let _ = try? env.paperEngine.closePosition(id:pos.id,at:current) {
+                        Task { await env.persistPaperState() }
+                    }
+                }.buttonStyle(.bordered).disabled(mark == nil)
+            }
+        }.font(.caption.monospacedDigit())
     }
 }

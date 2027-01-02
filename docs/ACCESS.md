@@ -1,4 +1,6 @@
-# Beta 5 access operations
+# Access operations
+
+Beta 7 leaves the deployed invite service, signed origin and Keychain identity intact. A successful online response updates the token, validation time and server expiry together in device-only Keychain. A Beta 6 raw token is validated online before migration. For returning users with an unexpired receipt less than five minutes old, the interface can be visible while the foreground check is pending. The check begins immediately and repeats about every 30 seconds while active. A recent revocation can therefore be detected after the UI is visible. A rejected session clears the token and requires activation. Transport failure parks the model for retry. Older receipts, clock rollback and legacy tokens wait for online confirmation with a neutral spinner. A separate task enforces the server expiry while using the app. No offline renewal exists.
 
 The production Worker and signed discovery record are live. The owner invite has been configured and verified through the production HTTPS endpoint. Use the local list command to check expiration. The verification session was logged out. The steps below document initial setup and recovery. Do not replace an existing catalog or reinitialize keys when adding a tester.
 

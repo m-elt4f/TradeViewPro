@@ -1,12 +1,12 @@
 # Implementation report
 
-## Beta 6
+## Beta 7
 
-The first welcome waits for Continue even with Reduce Motion. Completion migrates from Beta 4 or 5. Session checks hide protected views while preserving the live app environment. Network failures offer retry. Invalid, expired or revoked sessions require activation. See [access and privacy](ACCESS.md).
+The first welcome waits for Continue even with Reduce Motion. Completion migrates from Beta 4 or 5. A recently validated session restores silently during the online check. Older sessions can require a brief neutral wait. Network failures offer retry. Invalid, expired or revoked sessions require activation. See [access and privacy](ACCESS.md).
 
 The compact chart strip groups market, interval, status, news, drawing, indicators and More. Editing reuses the strip. Changing interval or market saves the selection before loading. Beta 5 did not persist the active interval, so the first upgrade can still start at 1h. Subsequent selections persist independently of feed reconnection.
 
-Trade World AI floats across the entire chart screen including panes. Drag freely or use VoiceOver position actions. The normalized position survives rotation and relaunch. The chat retains up to 40 messages including local image previews in memory across panel dismissal. Clear it with the trash button. A cold launch clears the transcript. Follow up with “15m” for the last analyzed instrument or “دوباره” to repeat. Five idle seconds start a fade to 30 percent. The panel defaults to Dari. Try “Analyze Bitcoin”, “BTC-USD 1h” or “بیت کوین را تحلیل کن”. Calculations use source OHLCV, not synthetic chart transforms. The panel analyzes the primary symbol in a grid. At least 55 closed bars are required. It shows venue, interval, bar start, data status, gaps, EMA, RSI, MACD, selected indicator samples where aligned, volume relative to the prior 20 bars and conditional range scenarios. Old data, including old replay selections and some closed sessions, can suppress the report. No trading actions.
+Trade World AI uses an original white robot with a calm Baymax persona and floats across the entire chart screen including panes. Drag freely or use VoiceOver position actions. The normalized position survives rotation and relaunch. The chat retains up to 40 messages including local image previews in memory across panel dismissal. Clear it with the trash button. A cold launch clears the transcript. Follow up with “15m” for the last analyzed instrument or “دوباره” to repeat. Five idle seconds start a fade to 30 percent. The panel defaults to Dari. Try “Analyze Bitcoin”, “BTC-USD 1h” or “بیت کوین را تحلیل کن”. Calculations use source OHLCV, not synthetic chart transforms. The panel analyzes the primary symbol in a grid. At least 55 closed bars are required. It shows venue, interval, bar start, data status, gaps, EMA, RSI, MACD, selected indicator samples where aligned, volume relative to the prior 20 bars and conditional range scenarios. Old data, including old replay selections and some closed sessions, can suppress the report. No trading actions.
 
 Photos are read locally with Apple Vision, downsampled to 2100 pixels. The app looks for supported tickers, exact timeframe tokens and possible decimal labels at the right edge. It cannot infer full candles, authenticate a screenshot or reliably detect every venue. Compare the reported venue with the original. Market requests use existing providers and can fall back to an alternate venue with the same quote currency. No image or prompt goes to a hosted AI model. Automated tests exercise label parsing, not end-to-end Photos capture or OCR accuracy.
 
@@ -22,7 +22,7 @@ Native SwiftUI Canvas, standard glass controls on supported systems, light/dark 
 
 Candles, hollow candles, OHLC bars, line, area, baseline, volume-width candles, Heikin Ashi and close-derived Renko, range, Kagi and point-and-figure views are available. The latter views approximate price movement from sampled OHLC. They cannot recover intrabar paths. Spread uses same-currency closes with matching timestamps. Grouped intervals use an integer multiple of the selected fixed interval. Tick bars are a rolling sample. Replay scopes the chart only, hiding live indicators. Alerts, order fills and the strategy lab keep using the current source feed.
 
-Twenty-nine drawing modes in six groups support persistent time and price anchors. Drag a tool over the chart to preview, or tap individual anchors. Select a drawing to edit, duplicate, lock, hide or delete it. Drag a handle to adjust one point. Use the quick bar to toggle OHLC snapping, undo or redo. Draw offers favorites, object management, color, width, line style, opacity, annotation text and one pen preset. There is no drawing count limit in the model. Large drawing libraries consume memory.
+Twenty-nine drawing modes in six groups support persistent time and price anchors. Drag a tool over the chart to preview, or tap individual anchors. Select a drawing to edit, duplicate, lock, hide or delete it. Select an unlocked drawing and hold or drag an editable handle to see a 2.3× loupe in the opposite corner. The clipped lens uses the same chart frame, drawings and snapped coordinates. Tiny plots omit the lens. Release or cancel to dismiss. Use the quick bar to toggle OHLC snapping, undo or redo. Draw offers favorites, object management, color, width, line style, opacity, annotation text and one pen preset. There is no drawing count limit in the model. Large drawing libraries consume memory.
 
 ### Forecasting and Measurement
 
@@ -32,7 +32,28 @@ Twenty-nine drawing modes in six groups support persistent time and price anchor
 - Sector takes a center, radius and end direction. Price Range, Date Range and Date and Price Range use two points.
 - Anchored VWAP uses volume-weighted typical prices from one anchor through the displayed history. Fixed Range Volume Profile uses two endpoints. Anchored Volume Profile runs from an anchor to the latest loaded bar. Each profile assigns volume to 24 bins by bar typical price. This approximates volume at price. It cannot recover exchange transactions. Use ordinary candles for volume and pattern tools. Missing ranges or volume are flagged.
 
-Tap the purple bolt for headline mentions of the chart symbol. Broader context is explicitly separated. The clock opens the session timeline. Markets provides feed and calendar filters. See [coverage and privacy](API_KEYS_AND_LICENSING.md). The welcome screen uses the supplied square JPEG, a separate Earth plate, 12 source candle cutouts and the original wordmark. The 1024 opaque AppIcon is compiled into device sizes by Xcode. Replay the animation in Settings. Reduce Motion uses a static Continue screen.
+Tap the purple bolt for headline mentions of the chart symbol. Broader context is explicitly separated. The clock opens the session timeline. Markets provides feed and calendar filters. See [coverage and privacy](API_KEYS_AND_LICENSING.md). The welcome screen uses the supplied square JPEG, a separate Earth plate, 12 source candle cutouts and the original wordmark. The 1024 opaque AppIcon is compiled into device sizes by Xcode. Reduce Motion uses a static Continue screen.
+
+## Custom Indicator
+
+Charts → Indicators stores the full ordered list on each change, including visibility, styles, inputs, scripts and an empty list. Use Edit to reorder or remove rows. A Beta 6 layout or template can restore studies, but the old app did not persist unsaved active changes.
+
+Choose Custom Indicator. Validate & Preview evaluates the draft on local chart bars. Save & Run enables it on the main plot or a study pane. Tap Edit beside the saved study to revise or delete it. Start with this crossover rule.
+
+```
+input fast 9
+input slow 21
+let a C SMA:fast
+let b C SMA:slow
+plot a
+plot b
+buy a b crossover
+sell a b crossunder
+```
+
+Each expression puts operands first. O H L C V read the current bar. C LAG1 reads the previous close. Use C RSI14 30 < or C EMA12 C EMA26 > with AND, OR or NOT. Inputs are integers 1–500. Changing the source resets input overrides. Results over zero draw BUY at the low or SELL at the high. An open bar can change. A label records the rule, with no trade or guarantee.
+
+Execution is local and bounded to the latest 3,000 bars, 3,072 source bytes, 18 statements, 140 tokens and 48 tokens per expression. Each script allows two lines and one of each marker. No loops, future lookups, network, filesystem or system calls. This is an original language. Existing single-expression Formula studies continue to work.
 
 ## Local analysis
 
@@ -44,8 +65,14 @@ Scans support a finite catalog, live or cached history, saved comparison express
 
 ## Simulation, storage and limits
 
-Paper trading covers long/short positions, orders, stop/target triggers, fees, market slippage, P&L, sizing and a journal. Limits fill entirely at their limit on an eligible observed price with enough cash. No queue position, funding, currency conversion, partial fills, liquidation or missing-tick reconstruction is modeled. USD and USDT use equal virtual units. The strategy lab tests long/cash allocation with last-bar exclusion, next-open fills, final liquidation, costs, mark-to-market drawdown, win rate, profit factor and an equity curve.
+Spot and Futures are independent local simulations. Both accept eligible USD or USDT instruments with recent exact-venue trades under 60 seconds old. Each starts with 100,000 virtual units. USD and USDT use equal demo units. No conversion, partial fills, price queue, real borrowing, wallet or broker access. Unobserved ticks while suspended cannot trigger orders.
+
+Spot reserves cash or holdings for resting limits. It charges 10 basis points per fill and models two basis points of market slippage. Average entry includes acquisition fees. Sells release proportional cost. Open P&L uses recent marks. Stale marks suppress valuation.
+
+Futures retains Beta 6 paper cash, history, pending orders and positions at 1× by default. New trades allow 1–20× isolated margin and optional stops and targets. Entry margin equals notional divided by leverage. The mark is the spot trade. Maintenance is 0.5% of marked value. Liquidation is an estimate before exit costs. Simulated fixed funding applies to entry notional per completed eight-hour holding period, with positive rates paid by longs. It accrues into P&L and settles on close. Collateral caps losses excluding entry fees. Limits require sufficient funds at fill time. This is a teaching model independent of any futures venue.
+
+The strategy lab tests long/cash allocation with last-bar exclusion, next-open fills, final liquidation, costs, mark-to-market drawdown, win rate, profit factor and an equity curve.
 
 The private library merges watchlists, journal, templates, layouts, drawings, strategies, scans and rules by ID or text. Imported alerts start disabled. Paper state, trigger history, credentials, preferences and market caches stay local. Source bars also export as CSV or JSON.
 
-No reliable unrestricted source was configured for options chains, bonds, yield curves, or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity and supplemental Finnhub coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 4 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
+No reliable unrestricted source was configured for options chains, tradable bonds or market capitalization. No options analytics, bond screener, market-cap filter or broker orders are exposed. Optional equity, ETF, forex, index, commodity and supplemental Finnhub coverage depends on provider entitlements. The owner reported a successful Beta 1 installation on iPhone 17 Pro Max. No Beta 7 physical iPhone performance measurement, 120 Hz guarantee, long-running stream soak test or full 16-pane / 200-subscriber stress certification is claimed. See [PROGRESS.md](../PROGRESS.md) for actual CI evidence.
