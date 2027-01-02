@@ -90,7 +90,7 @@ struct SmartAnalysis:View {
         }
     }
     private var context:String {
-        let venue = symbol.exchange == symbol.source ? symbol.source : symbol.exchange+" · "+symbol.source
+        let venue = symbol.exchange.caseInsensitiveCompare(symbol.source) == .orderedSame ? symbol.source : symbol.exchange+" · "+symbol.source
         return symbol.ticker+" · "+venue
     }
     private var header:some View {

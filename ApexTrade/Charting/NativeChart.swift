@@ -36,9 +36,13 @@ struct ChartFrame {
     let width, height, dx, bottom: CGFloat
     let low, span, base: Double
     let scale: String
-    var labels = ChartLabels()
+    var labels: ChartLabels?
     var light = false
-    var analysis = StudyCache()
+    private var cachedStudies: StudyCache?
+    var analysis: StudyCache {
+        get { cachedStudies ?? StudyCache() }
+        set { cachedStudies = newValue }
+    }
     var synthetic = false
 
     init(_ data: [Candle], _ view: Viewport, _ size: CGSize, _ mode: String, oscillator: Bool, levels:[Double] = []) {
@@ -53,7 +57,12 @@ struct ChartFrame {
         bottom = max(4, height * (oscillator ? 0.74 : 1))
         dx = width * (view.projection ? 0.74 : 1) / max(1,visible)
         var minP = slice.first?.low ?? 0, maxP = slice.first?.high ?? 1
-        for bar in slice { minP = min(minP,bar.low); maxP = max(maxP,bar.high) }
+        slice.withUnsafeBufferPointer { buffer in
+            for index in buffer.indices {
+                if buffer[index].low < minP { minP = buffer[index].low }
+                if buffer[index].high > maxP { maxP = buffer[index].high }
+            }
+        }
         for level in levels where level.isFinite { minP = min(minP,level); maxP = max(maxP,level) }
         let useLog = mode == "Log" && minP > 0
         scale = useLog ? "Log" : (mode == "Log" ? "Linear" : mode)
@@ -191,11 +200,11 @@ struct NativeChart: View {
                     let y = frame.y(value)
                     guard y >= 0,y <= frame.bottom else { continue }
                     context.line(CGPoint(x:0,y:y),CGPoint(x:frame.width,y:y),.orange,1.6,dash:[5,3])
-                    frame.labels.add(Study.price(value),CGPoint(x:frame.width,y:y),.orange,2)
+                    frame.labels?.add(Study.price(value),CGPoint(x:frame.width,y:y),.orange,2)
                 }
                 prices.annotate(frame)
                 drawCursor(&context,frame)
-                frame.labels.paint(context,frame)
+                frame.labels?.paint(context,frame)
                 if let anchor = focus,frame.width > 98,frame.bottom > 70 {
                     let p = frame.point(anchor)
                     let side = min(114,frame.width*0.47,frame.bottom-12)
@@ -208,6 +217,7 @@ struct NativeChart: View {
                     glass.scaleBy(x:2.3,y:2.3)
                     glass.translateBy(x:-p.x,y:-p.y)
                     prices.render(&glass,frame,lensX:p.x,half:side/4.6)
+                    frame.labels = nil
                     inks(glass)
                     glass.line(CGPoint(x:p.x-28,y:p.y),CGPoint(x:p.x+28,y:p.y),.cyan,0.55,dash:[2,2])
                     glass.line(CGPoint(x:p.x,y:p.y-28),CGPoint(x:p.x,y:p.y+28),.cyan,0.55,dash:[2,2])
@@ -216,6 +226,11 @@ struct NativeChart: View {
                 }
             }
             .overlay {
+                #if DEBUG && targetEnvironment(simulator)
+                if editable && ChartCadence.enabled {
+                    ChartCadence().frame(width:2,height:2).allowsHitTesting(false)
+                }
+                #endif
                 if focus != nil {
                     Color.clear.accessibilityElement().accessibilityIdentifier("drawing.loupe").allowsHitTesting(false)
                 }
@@ -401,7 +416,7 @@ struct NativeChart: View {
                     let stamp = c.timestamp.formatted(date:.abbreviated,time:.standard)
                     let price = PriceFormatter.format(view.cursorPrice ?? c.close,precision:precision)
                     let top: CGFloat = y < 68 ? max(0,f.bottom-56) : 0
-                    f.labels.reserve(CGRect(x:0,y:top,width:f.width,height:54))
+                    f.labels?.reserve(CGRect(x:0,y:top,width:f.width,height:54))
                     g.fill(Path(roundedRect:CGRect(x:3,y:top,width:f.width-6,height:54),cornerRadius:9),with:.color(.black.opacity(0.8)))
                     g.note(stamp+" · "+price,x:10,y:top+10,color:.white)
                     g.note("O "+values[0]+"   H "+values[1],x:10,y:top+27,color:.white)
@@ -443,7 +458,7 @@ private struct PriceLayer: View, Equatable {
         guard let first = f.rows.first,let last = f.rows.last else { return }
         for out in outputs {
             for level in out.horizontalLevels {
-                f.labels.add(level.label,CGPoint(x:2,y:f.y(level.price)),Color(hex:level.colorHex),1)
+                f.labels?.add(level.label,CGPoint(x:2,y:f.y(level.price)),Color(hex:level.colorHex),1)
             }
             for name in ["BUY","SELL"] {
                 guard let points = out.series[name] else { continue }
@@ -456,14 +471,14 @@ private struct PriceLayer: View, Equatable {
                     if p.time < first.timestamp.timeIntervalSince1970 { break }
                     let i = f.index(p.time)
                     if f.rows.indices.contains(i),f.data[i].timestamp.timeIntervalSince1970 == p.time {
-                        f.labels.add(name,CGPoint(x:f.x(i),y:f.y(p.value)),name == "BUY" ? .green:.red,1)
+                        f.labels?.add(name,CGPoint(x:f.x(i),y:f.y(p.value)),name == "BUY" ? .green:.red,1)
                     }
                 }
             }
         }
         for finding in findings.prefix(5) {
             let i = f.index(finding.time.timeIntervalSince1970)
-            if f.rows.indices.contains(i) { f.labels.add(finding.title,CGPoint(x:f.x(i),y:f.y(finding.price)),.orange,0) }
+            if f.rows.indices.contains(i) { f.labels?.add(finding.title,CGPoint(x:f.x(i),y:f.y(finding.price)),.orange,0) }
         }
     }
 

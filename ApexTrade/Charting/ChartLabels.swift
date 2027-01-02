@@ -22,7 +22,8 @@ final class ChartLabels {
             let y = min(bounds.maxY-size.height,max(bounds.minY,p.y-size.height/2 + CGFloat(offset)*(size.height+4)))
             for x in xs {
                 let r = CGRect(x:min(bounds.maxX-size.width,max(bounds.minX,x)),y:y,width:size.width,height:size.height)
-                if !used.contains(where:{ $0.intersects(r.insetBy(dx:-3,dy:-3)) }) {
+                let padded = r.insetBy(dx:-3,dy:-3)
+                if !used.contains(where:{ $0.intersects(padded) }) {
                     used.append(r)
                     return r
                 }

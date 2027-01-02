@@ -224,6 +224,7 @@ final class NavigationTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
+        app.launchArguments.append("-profileChart")
         app.launchAuthorized()
         let trend = app.buttons["quick.Trend Line"]
         XCTAssertTrue(app.buttons["chart.draw"].waitForExistence(timeout:25))
@@ -252,6 +253,8 @@ final class NavigationTests: XCTestCase {
         location(0.25,0.45).press(forDuration:0.05,thenDragTo:location(0.35,0.39))
         duplicate.tap()
         capture("Drawing")
+        let probe = app.descendants(matching:.any)["chart.cadence"].firstMatch
+        if probe.exists { print("UI elapsed cadence sample",probe.value as? String ?? "") }
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.buttons["chart.draw"].waitForExistence(timeout:10))
     }

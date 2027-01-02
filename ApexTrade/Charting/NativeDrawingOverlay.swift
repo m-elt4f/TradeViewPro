@@ -108,7 +108,7 @@ extension GraphicsContext {
             line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w)
             guard let plan = PositionPlan(object) else {
                 line(a,b,.orange,w); line(a,c,.orange,w)
-                f.labels.add(object.type == .longPosition ? "Long · SL < Entry < TP":"Short · TP < Entry < SL",a,.orange,selected ? 3:1)
+                f.labels?.add(object.type == .longPosition ? "Long · SL < Entry < TP":"Short · TP < Entry < SL",a,.orange,selected ? 3:1)
                 if selected { for p in points { fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.orange)) } }
                 return
             }
@@ -121,9 +121,9 @@ extension GraphicsContext {
             if right >= 0 && left <= f.width {
                 let rank = selected ? 3:1
                 let rr = selected ? String(format:" · 1 : %.2f",plan.ratio):""
-                f.labels.add("Entry "+Study.price(plan.entry)+rr,CGPoint(x:labelX,y:a.y),color,rank)
-                f.labels.add("TP "+Study.price(plan.target)+(selected ? String(format:"  +%.2f%%",plan.reward/plan.entry*100):""),CGPoint(x:labelX,y:c.y),.green,rank)
-                f.labels.add("SL "+Study.price(plan.stop)+(selected ? String(format:"  −%.2f%%",plan.risk/plan.entry*100):""),CGPoint(x:labelX,y:b.y),.red,rank)
+                f.labels?.add("Entry "+Study.price(plan.entry)+rr,CGPoint(x:labelX,y:a.y),color,rank)
+                f.labels?.add("TP "+Study.price(plan.target)+(selected ? String(format:"  +%.2f%%",plan.reward/plan.entry*100):""),CGPoint(x:labelX,y:c.y),.green,rank)
+                f.labels?.add("SL "+Study.price(plan.stop)+(selected ? String(format:"  −%.2f%%",plan.risk/plan.entry*100):""),CGPoint(x:labelX,y:b.y),.red,rank)
             }
         case .fibRetracement, .fibExtension, .fibChannel:
             for ratio in DrawingObject.ratios {
@@ -133,7 +133,7 @@ extension GraphicsContext {
                 } else {
                     let y = object.type == .fibExtension ? c.y+(b.y-a.y)*ratio : b.y+(a.y-b.y)*ratio
                     line(CGPoint(x:rect.minX,y:y),CGPoint(x:f.width,y:y),color,w)
-                    f.labels.add(String(format:"%.3f",ratio),CGPoint(x:max(2,rect.minX),y:y),color,selected ? 3:0)
+                    f.labels?.add(String(format:"%.3f",ratio),CGPoint(x:max(2,rect.minX),y:y),color,selected ? 3:0)
                 }
             }
         case .fibTime:
@@ -141,7 +141,7 @@ extension GraphicsContext {
                 let x = a.x+Double(n)*(b.x-a.x)
                 line(CGPoint(x:x,y:0),CGPoint(x:x,y:f.bottom),color,w)
             }
-        case .textAnnotation: f.labels.add(object.text,a,color,selected ? 3:1)
+        case .textAnnotation: f.labels?.add(object.text,a,color,selected ? 3:1)
         case .datePrice,.dateRange,.priceRange,.positionForecast,.sector,.barsPattern,.ghostFeed,.anchoredVWAP,.fixedProfile,.anchoredProfile:
             paintStudy(object,f,points,color,selected:selected)
         case .trendLine: line(a,b,color,w)

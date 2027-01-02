@@ -117,7 +117,7 @@ extension DrawingObject {
 
 extension GraphicsContext {
     func panel(_ lines: [String],at a: CGPoint,in f: ChartFrame,color: Color) {
-        f.labels.add(lines.joined(separator:"\n"),CGPoint(x:min(f.width,max(0,a.x)),y:min(f.bottom,max(0,a.y))),color,3)
+        f.labels?.add(lines.joined(separator:"\n"),CGPoint(x:min(f.width,max(0,a.x)),y:min(f.bottom,max(0,a.y))),color,3)
     }
     func paintStudy(_ item: DrawingObject,_ f: ChartFrame,_ points: [CGPoint],_ color: Color,selected: Bool) {
         func panel(_ lines: [String],at p: CGPoint,in frame: ChartFrame,color tint: Color) {
@@ -197,7 +197,7 @@ extension GraphicsContext {
                     }
                 }
                 stroke(path,with:.color(color),style:style)
-                if !selected { f.labels.add("Manual",c,color,1) }
+                if !selected { f.labels?.add("Manual",c,color,1) }
                 panel(["Manual · "+item.type.rawValue],at:c,in:f,color:color)
             }
         default: break

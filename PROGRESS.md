@@ -2,6 +2,8 @@
 
 ## Beta 9
 
+Run 53269125567 passed 63 core and 12 UI tests. Verified unsigned device package and reviewed screenshots. Viewport average 8 ms vs 5 ms baseline. Removed redundant frame allocations, tightened visible extent and label collision loops, and added a simulator-only cadence probe for the gesture test. Recheck before publishing.
+
 Run 53268199113 stopped during compilation in SmartAnalysis. Split SwiftUI expressions and async loaders. No tests or archive from that run.
 
 Added seven focused core tests and a combined UI journey for analysis, comparison, replay, ledger and dense position editing. Improved light-mode contrast, adaptive quote typography and chart label access. Local Node access test passed. Awaiting GitHub Actions and screenshot review.
