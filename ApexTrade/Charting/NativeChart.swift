@@ -500,6 +500,15 @@ private struct PriceLayer: View, Equatable {
                     let m = (a+b)/2
                     if points[m].time < first.timestamp.timeIntervalSince1970 { a = m+1 } else { b = m }
                 }
+                if name == "BUY" || name == "SELL" {
+                    let buy = name == "BUY"
+                    for point in points[a...].prefix(while:{ $0.time <= last.timestamp.timeIntervalSince1970 }) {
+                        let index = f.index(point.time)
+                        guard f.rows.indices.contains(index),f.data[index].timestamp.timeIntervalSince1970 == point.time else { continue }
+                        plot.note(name,x:f.x(index),y:min(f.bottom-7,max(7,f.y(point.value)+(buy ? 10:-10))),color:buy ? green:red,anchor:.center)
+                    }
+                    continue
+                }
                 visible.append(points[a...].prefix { $0.time <= last.timestamp.timeIntervalSince1970 })
             }
             var minV = Double.infinity, maxV = -Double.infinity

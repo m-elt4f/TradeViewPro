@@ -5,6 +5,9 @@ import Foundation
 enum TechnicalIndicators {
 
     static func compute(config: IndicatorConfig, candles: [Candle]) -> IndicatorOutput {
+        if config.type == .custom,config.script != nil {
+            return (try? ChartScript.run(config,on:candles).output) ?? IndicatorOutput(config:config)
+        }
         guard !candles.isEmpty else {
             return IndicatorOutput(config: config)
         }

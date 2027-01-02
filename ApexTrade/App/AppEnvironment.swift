@@ -174,7 +174,8 @@ final class AppEnvironment {
     var alertHistory: [AlertTriggerEvent] = []
 
     // Paper Trading
-    var paperEngine = PaperTradingEngine(account: PaperAccount())
+    var paperEngine = PaperTradingEngine(account: PaperAccount(feeBps:5,slippageBps:2))
+    var paperReady = false
 
     // Journal, News, Calendar
     var journalEntries: [JournalEntry] = []
@@ -262,6 +263,7 @@ final class AppEnvironment {
         }
 
         if let state = await LocalStore.shared.load(PaperTradingEngine.self,key:"paper_v2") { paperEngine = state }
+        paperReady = true
         if !isLoadingChart && candles.isEmpty {
             if ChartPreference.restore() == nil, let id = recentSymbolIDs.first, let symbol = SymbolCatalog.symbol(forID:id) { selectedSymbol = symbol }
             await loadChart(symbol:selectedSymbol,timeframe:timeframe)
@@ -371,8 +373,7 @@ final class AppEnvironment {
         }
 
         // Process all price crossings in the batch, including markets outside the visible list.
-        let tracked = Set(alertRules.filter(\.isEnabled).map(\.symbolID) +
-                          paperEngine.openOrders.map(\.symbolID) + paperEngine.positions.map(\.symbolID))
+        let tracked = monitored(alertRules.filter(\.isEnabled))
         for key in tracked {
             guard let q = current[key], let trades = batch.trades[key] else { continue }
             for trade in trades where abs(now.timeIntervalSince(trade.time)) < 60 {
@@ -526,9 +527,17 @@ final class AppEnvironment {
     private var lastStudyCheck: [String:Date] = [:]
     private var crossedBars: [UUID:Date] = [:]
 
+    private func monitored(_ enabled: [PriceAlertRule]) -> Set<String> {
+        var ids = Set(enabled.map(\.symbolID))
+        ids.formUnion(paperEngine.positions.map(\.symbolID))
+        ids.formUnion(paperEngine.openOrders.map(\.symbolID))
+        ids.formUnion(paperEngine.spot.orders.map(\.symbolID))
+        return ids
+    }
+
     func refreshMonitored() async {
         let enabled = alertRules.filter(\.isEnabled)
-        let ids = Set(enabled.map(\.symbolID) + paperEngine.positions.map(\.symbolID) + paperEngine.openOrders.map(\.symbolID))
+        let ids = monitored(enabled)
         for id in ids {
             guard !Task.isCancelled else { return }
             guard let sym = SymbolCatalog.symbol(forID:id), sym.id == id, !sym.provider.requiresAPIKey else { continue }
@@ -626,6 +635,12 @@ final class AppEnvironment {
             }
         }
 
+        guard quote.tradable() else { return }
+        if paperEngine.spot.orders.contains(where:{ $0.symbolID == quote.symbolID }) {
+            let before = paperEngine.spot.orders.count
+            paperEngine.spot.observe(quote)
+            if before != paperEngine.spot.orders.count { Task { await persistPaperState() } }
+        }
         guard paperEngine.openOrders.contains(where:{ $0.symbolID == quote.symbolID }) ||
               paperEngine.positions.contains(where:{ $0.symbolID == quote.symbolID }) else { return }
         let ordersBefore = paperEngine.openOrders.count
@@ -694,7 +709,7 @@ final class AppEnvironment {
     }
 
     func freshPrice(_ id: String) -> Double? {
-        guard let q = quoteCells[id]?.value, q.freshness == .realTime, abs(q.timestamp.timeIntervalSinceNow) < 90 else { return nil }
+        guard let q = quoteCells[id]?.value, q.tradable() else { return nil }
         return q.price
     }
 

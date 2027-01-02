@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PaperTradingView: View {
     @Environment(AppEnvironment.self) private var env
+    @AppStorage("demo.futures") private var futures = false
     @State private var showOrderSheet = false
     @State private var selectedSegment = 0
     @State private var alertMessage: String?
@@ -21,7 +22,13 @@ struct PaperTradingView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 10) {
-                // Account Summary Glass Card
+                Picker("DEMO",selection:$futures) {
+                    Text("Spot").tag(false)
+                    Text("Futures").tag(true)
+                }.pickerStyle(.segmented).padding(.horizontal)
+                if !env.paperReady { ProgressView() }
+                else if !futures { SpotView() }
+                else {
                 VStack(spacing: 10) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -76,12 +83,18 @@ struct PaperTradingView: View {
                                 let pct = pos.unrealizedPnLPercent(currentPrice: current)
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack {
-                                        Text("\(pos.side.rawValue.uppercased()) \(pos.ticker)").font(.headline)
+                                        Text("\(pos.side == .buy ? "LONG":"SHORT") \(pos.ticker)".uppercased()).font(.headline)
                                         Spacer()
                                         Text(env.freshPrice(pos.symbolID) == nil ? "Awaiting live price" : "\(PriceFormatter.currency(pnl)) (\(PriceFormatter.signedPercent(pct)))")
                                             .font(.subheadline.monospacedDigit().bold())
                                             .foregroundStyle(pnl >= 0 ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                                     }
+                                    Text("Mark "+(env.freshPrice(pos.symbolID).map { PriceFormatter.format($0) } ?? "—")+" · "+String(Int(pos.leverage ?? 1))+"× · Margin "+PriceFormatter.currency(pos.margin))
+                                        .font(.caption.monospacedDigit())
+                                    Text("Est. liquidation "+PriceFormatter.format(pos.liquidation())+" · Funding "+PriceFormatter.currency(pos.funding()))
+                                        .font(.caption.monospacedDigit())
+                                    Text("SL "+(pos.stopLoss.map { PriceFormatter.format($0) } ?? "—")+" · TP "+(pos.takeProfit.map { PriceFormatter.format($0) } ?? "—"))
+                                        .font(.caption)
                                     if SymbolCatalog.symbol(forID:pos.symbolID)?.id != pos.symbolID {
                                         Text("Original venue unavailable. Simulation paused.").font(.caption).foregroundStyle(.orange)
                                     }
@@ -128,6 +141,7 @@ struct PaperTradingView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text("\(trade.side.rawValue) \(trade.ticker) • \(trade.exitReason)").font(.subheadline.bold())
+                                    Text("Fees "+PriceFormatter.currency(trade.fees ?? 0)+" · Funding "+PriceFormatter.currency(trade.fundingCost ?? 0)).font(.caption2)
                                     Text("Entry \(PriceFormatter.format(trade.entryPrice)) → Exit \(PriceFormatter.format(trade.exitPrice))")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
@@ -140,8 +154,9 @@ struct PaperTradingView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                }
             }
-            .navigationTitle("Paper Trading")
+            .navigationTitle("DEMO · Paper Trading").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showOrderSheet) {
                 OrderEntrySheet()
             }
@@ -166,6 +181,8 @@ struct OrderEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var side: OrderSide = .buy
     @State private var type: OrderType = .market
+    @State private var leverage = 1.0
+    @State private var funding = 1.0
     @State private var quantityText = "0.1"
     @State private var limitPriceText = ""
     @State private var stopLossText = ""
@@ -184,11 +201,13 @@ struct OrderEntrySheet: View {
                         get:{env.paperEngine.account.feeBps ?? 0},set:{env.paperEngine.account.feeBps = $0; Task { await env.persistPaperState() }}),in:0...500)
                     Stepper("Market slippage \(Int(env.paperEngine.account.slippageBps ?? 0)) bp",value:Binding(
                         get:{env.paperEngine.account.slippageBps ?? 0},set:{env.paperEngine.account.slippageBps = $0; Task { await env.persistPaperState() }}),in:0...500)
-                    Text("Requires a supported crypto pair. Full simulated fills only. Limits fill at the limit on observed ticks. USD and USDT use equal virtual units.").font(.caption)
+                    Stepper("Leverage \(Int(leverage))×",value:$leverage,in:1...20)
+                    Stepper("Funding \(Int(funding)) bp / 8h",value:$funding,in:-10...10)
+                    Text("Isolated futures simulation using the selected spot trade as mark. 0.5% maintenance. Fixed demo funding per full 8h held on entry value. Positive rates debit longs and credit shorts. Limits fill at the limit on observed trades. USD and USDT use equal virtual units.").font(.caption)
                 }
                 Section("Simulated Order • \(env.selectedSymbol.ticker)") {
                     Picker("Side", selection: $side) {
-                        ForEach(OrderSide.allCases) { Text($0.rawValue).tag($0) }
+                        Text("Long").tag(OrderSide.buy); Text("Short").tag(OrderSide.sell)
                     }
                     .pickerStyle(.segmented)
 
@@ -206,6 +225,10 @@ struct OrderEntrySheet: View {
                     TextField("Quantity", text: $quantityText).keyboardType(.decimalPad)
                     if type == .limit {
                         TextField("Limit Price", text: $limitPriceText).keyboardType(.decimalPad)
+                    }
+                    if let qty = Double(quantityText),qty > 0 {
+                        let px = type == .market ? currentPrice : Double(limitPriceText) ?? 0
+                        if px > 0 { LabeledContent("Initial margin ≈",value:PriceFormatter.currency(qty*px/leverage)) }
                     }
                     TextField("Stop Loss (Optional)", text: $stopLossText).keyboardType(.decimalPad)
                     TextField("Take Profit (Optional)", text: $takeProfitText).keyboardType(.decimalPad)
@@ -231,7 +254,7 @@ struct OrderEntrySheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     .bold()
-                    .disabled(env.selectedSymbol.provider.requiresAPIKey || (currentPrice <= 0 && type == .market))
+                    .disabled(currentPrice <= 0)
                 }
             }
             .navigationTitle("Order Ticket")
@@ -244,7 +267,9 @@ struct OrderEntrySheet: View {
     }
 
     private func submit() {
-        guard let qty = Double(quantityText), qty > 0 else {
+        guard currentPrice > 0,stopLossText.isEmpty || Double(stopLossText) != nil,
+              takeProfitText.isEmpty || Double(takeProfitText) != nil,
+              let qty = Double(quantityText), qty > 0 else {
             errorMessage = "Enter a valid quantity."
             return
         }
@@ -257,7 +282,7 @@ struct OrderEntrySheet: View {
                 currentMarketPrice: currentPrice,
                 limitPrice: Double(limitPriceText),
                 stopLoss: Double(stopLossText),
-                takeProfit: Double(takeProfitText)
+                takeProfit: Double(takeProfitText),leverage:leverage,fundingBps:funding
             )
             Task { await env.persistPaperState() }
             dismiss()

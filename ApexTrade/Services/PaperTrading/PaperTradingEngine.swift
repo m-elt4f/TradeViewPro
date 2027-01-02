@@ -2,6 +2,11 @@ import Foundation
 
 /// Pure simulated trading engine. NEVER places real-money orders.
 struct PaperTradingEngine: Codable, Sendable {
+    var spotBook: SpotBook?
+    var spot: SpotBook {
+        get { spotBook ?? SpotBook() }
+        set { spotBook = newValue }
+    }
     var account: PaperAccount
     var openOrders: [PaperOrder] = []
     var positions: [PaperPosition] = []
@@ -34,8 +39,10 @@ struct PaperTradingEngine: Codable, Sendable {
         currentMarketPrice: Double,
         limitPrice: Double? = nil,
         stopLoss: Double? = nil,
-        takeProfit: Double? = nil
+        takeProfit: Double? = nil,
+        leverage: Double = 1, fundingBps: Double = 0
     ) throws -> PaperOrder {
+        guard (1...20).contains(leverage),(-10...10).contains(fundingBps) else { throw EngineError.invalidPrice }
         guard quantity.isFinite, quantity > 0 else { throw EngineError.invalidQuantity }
         let executionPrice = (type == .market ? currentMarketPrice * (side == .buy ? 1+slip : 1-slip) : (limitPrice ?? 0))
         guard executionPrice.isFinite, executionPrice > 0 else { throw EngineError.invalidPrice }
@@ -43,7 +50,7 @@ struct PaperTradingEngine: Codable, Sendable {
         let direction = side == .buy ? 1.0 : -1.0
         if let sl = stopLoss, !sl.isFinite || sl <= 0 || (executionPrice-sl)*direction <= 0 { throw EngineError.invalidPrice }
         if let tp = takeProfit, !tp.isFinite || tp <= 0 || (tp-executionPrice)*direction <= 0 { throw EngineError.invalidPrice }
-        let requiredMargin = executionPrice * quantity * (1+fee)
+        let requiredMargin = executionPrice * quantity * (1/leverage+fee)
         guard account.cashBalance >= requiredMargin else {
             throw EngineError.insufficientBalance
         }
@@ -56,7 +63,7 @@ struct PaperTradingEngine: Codable, Sendable {
             quantity: quantity,
             limitPrice: limitPrice,
             stopLoss: stopLoss,
-            takeProfit: takeProfit
+            takeProfit: takeProfit, leverage:leverage, fundingBps:fundingBps
         )
 
         if type == .market {
@@ -89,9 +96,9 @@ struct PaperTradingEngine: Codable, Sendable {
             entryPrice: pos.entryPrice,
             exitPrice: exit,
             exitReason: reason,
-            openedAt: pos.openedAt, fees: fees
+            openedAt: pos.openedAt, fees: fees, fundingCost:pos.funding(), lossLimit:pos.margin+(pos.entryFee ?? 0)
         )
-        let notionalReturned = pos.entryPrice * pos.quantity + record.realizedPnL
+        let notionalReturned = pos.margin + record.realizedPnL
         account.cashBalance += notionalReturned + (pos.entryFee ?? 0)
         account.realizedPnL += record.realizedPnL
         closedTrades.insert(record, at: 0)
@@ -100,6 +107,7 @@ struct PaperTradingEngine: Codable, Sendable {
 
     /// Evaluates pending limit orders and open position Stop-Loss / Take-Profit levels on live ticks.
     mutating func processPriceTick(symbolID: String, price: Double) -> [ClosedTradeRecord] {
+        guard price.isFinite,price > 0 else { return [] }
         // 1. Check pending limit orders
         var remainingOrders: [PaperOrder] = []
         for var order in openOrders {
@@ -108,7 +116,7 @@ struct PaperTradingEngine: Codable, Sendable {
                 continue
             }
             let shouldFill = (order.side == .buy && price <= limit) || (order.side == .sell && price >= limit)
-            if shouldFill, account.cashBalance >= limit * order.quantity * (1+fee) {
+            if shouldFill, account.cashBalance >= limit * order.quantity * (1/(order.leverage ?? 1)+fee) {
                 fill(order: &order, at: limit)
             } else {
                 remainingOrders.append(order)
@@ -120,6 +128,11 @@ struct PaperTradingEngine: Codable, Sendable {
         var newlyClosed: [ClosedTradeRecord] = []
         let targets = positions.filter { $0.symbolID == symbolID }
         for pos in targets {
+            if (pos.side == .buy ? price <= pos.liquidation() : price >= pos.liquidation()),
+               let rec = try? closePosition(id:pos.id,at:price,reason:"Isolated liquidation") {
+                newlyClosed.append(rec)
+                continue
+            }
             if let sl = pos.stopLoss {
                 let hitSL = (pos.side == .buy && price <= sl) || (pos.side == .sell && price >= sl)
                 if hitSL, let rec = try? closePosition(id: pos.id, at: price, reason: "Stop-Loss Hit") {
@@ -140,7 +153,7 @@ struct PaperTradingEngine: Codable, Sendable {
     func totalEquity(livePrices: [String: Double]) -> Double {
         let positionValue = positions.reduce(0.0) { sum, pos in
             let current = livePrices[pos.symbolID] ?? pos.entryPrice
-            return sum + (pos.entryPrice * pos.quantity) + pos.unrealizedPnL(currentPrice: current)
+            return sum + pos.margin + pos.unrealizedPnL(currentPrice: current)
         }
         return account.cashBalance + positionValue
     }
@@ -160,7 +173,7 @@ struct PaperTradingEngine: Codable, Sendable {
 
     private mutating func fill(order: inout PaperOrder, at price: Double) {
         let cost = price * order.quantity
-        account.cashBalance -= cost * (1+fee)
+        account.cashBalance -= cost * (1/(order.leverage ?? 1)+fee)
         order.status = .filled
         order.filledPrice = price
         order.filledAt = Date()
@@ -172,7 +185,7 @@ struct PaperTradingEngine: Codable, Sendable {
             quantity: order.quantity,
             entryPrice: price,
             stopLoss: order.stopLoss,
-            takeProfit: order.takeProfit, entryFee: cost*fee
+            takeProfit: order.takeProfit, entryFee: cost*fee, leverage:order.leverage, fundingBps:order.fundingBps
         )
         positions.append(position)
     }

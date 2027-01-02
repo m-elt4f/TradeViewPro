@@ -23,19 +23,23 @@ enum Formula {
         return values
     }
 
-    static func evaluate(_ text: String, on bars: [Candle]) throws -> Series {
+    static func evaluate(_ text: String, on bars: [Candle], variables: [String:Series] = [:]) throws -> Series {
         let tokens = text.uppercased().split(whereSeparator:\.isWhitespace).map(String.init)
         guard tokens.count <= 48 else { throw Issue.invalid("48 tokens maximum") }
         var stack: [Series] = []
         for token in tokens {
             guard stack.count <= 10 else { throw Issue.invalid("Too many operands") }
+            if let named = variables[token] { stack.append(named); continue }
             switch token {
+            case "NOT":
+                guard let value = stack.popLast() else { throw Issue.invalid("NOT needs a value") }
+                stack.append(value.map { $0.map { $0 > 0 ? 0.0:1.0 } })
             case "O": stack.append(bars.map(\.open))
             case "H": stack.append(bars.map(\.high))
             case "L": stack.append(bars.map(\.low))
             case "C": stack.append(bars.map(\.close))
             case "V": stack.append(bars.map(\.volume))
-            case "+","-","*","/",">","<","AND","OR","CROSS":
+            case "+","-","*","/",">","<","AND","OR","CROSS","CROSSOVER","CROSSUNDER","==","!=",">=","<=":
                 guard let b = stack.popLast(), let a = stack.popLast() else { throw Issue.invalid(token + " needs two values") }
                 var result = Series(repeating:nil,count:bars.count)
                 for i in bars.indices {
@@ -48,11 +52,15 @@ enum Formula {
                     case "/": if y == 0 { continue }; val = x/y
                     case ">": val = x > y ? 1 : 0
                     case "<": val = x < y ? 1 : 0
+                    case "==": val = x == y ? 1:0
+                    case "!=": val = x != y ? 1:0
+                    case ">=": val = x >= y ? 1:0
+                    case "<=": val = x <= y ? 1:0
                     case "AND": val = x > 0 && y > 0 ? 1 : 0
                     case "OR": val = x > 0 || y > 0 ? 1 : 0
                     default:
                         guard i > 0, let p = a[i-1], let q = b[i-1] else { continue }
-                        val = x > y && p <= q ? 1 : 0
+                        val = token == "CROSSUNDER" ? (x < y && p >= q ? 1:0) : (x > y && p <= q ? 1:0)
                     }
                     if val.isFinite { result[i] = val }
                 }

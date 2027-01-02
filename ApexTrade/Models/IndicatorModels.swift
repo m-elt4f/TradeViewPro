@@ -132,6 +132,9 @@ struct IndicatorConfig: Identifiable, Codable, Hashable, Sendable {
     var secondaryColorHex: String
     var lineWidth: Double = 1.8
     var formula: String?
+    var script: String?
+    var scriptName: String?
+    var overlay: Bool?
     var parameters: [String: Double]
 
     init(type: IndicatorType, isEnabled: Bool = true) {
@@ -143,6 +146,7 @@ struct IndicatorConfig: Identifiable, Codable, Hashable, Sendable {
     }
 
     var displayLabel: String {
+        if let scriptName { return scriptName }
         if let p = parameters["period"] {
             return "\(type.shortName) \(Int(p))"
         }
@@ -190,7 +194,7 @@ struct IndicatorOutput: Codable, Sendable {
         self.configID = config.id
         self.type = config.type
         self.label = config.displayLabel
-        self.isOverlay = config.type.isOverlay
+        self.isOverlay = config.overlay ?? config.type.isOverlay
         self.colorHex = config.colorHex
         self.secondaryColorHex = config.secondaryColorHex
         self.lineWidth = config.lineWidth

@@ -7,6 +7,7 @@ struct IndicatorPickerView: View {
     @State private var templateName = ""
     @State private var showSaveTemplate = false
 
+    @State private var editor: IndicatorConfig?
     private var filteredTypes: [IndicatorType] {
         if searchText.isEmpty { return IndicatorType.allCases }
         return IndicatorType.allCases.filter { $0.rawValue.localizedCaseInsensitiveContains(searchText) }
@@ -15,9 +16,20 @@ struct IndicatorPickerView: View {
     var body: some View {
         NavigationStack {
             List {
+                Button {
+                    var new = IndicatorConfig(type:.custom)
+                    new.scriptName = "SMA crossover"
+                    new.script = ChartScript.example
+                    new.overlay = true
+                    editor = new
+                } label: { Label("Custom Indicator",systemImage:"chevron.left.forwardslash.chevron.right") }
+                .accessibilityIdentifier("indicator.custom")
                 if !env.activeIndicators.isEmpty {
                     Section("Active Indicators") {
                         ForEach(env.activeIndicators) { indicator in
+                            if indicator.script != nil {
+                                Button("Edit "+indicator.displayLabel) { editor = indicator }
+                            }
                             ActiveIndicatorRow(config: Binding(
                                 get: { env.activeIndicators.first { $0.id == indicator.id } ?? indicator },
                                 set: {
@@ -27,6 +39,7 @@ struct IndicatorPickerView: View {
                                 }
                             ))
                         }
+                        .onMove { env.activeIndicators.move(fromOffsets:$0,toOffset:$1); env.recomputeIndicators() }
                         .onDelete { offsets in
                             env.activeIndicators.remove(atOffsets: offsets)
                             env.recomputeIndicators()
@@ -80,11 +93,13 @@ struct IndicatorPickerView: View {
             }
             .searchable(text: $searchText, prompt: "Search indicators…")
             .navigationTitle("Indicators")
+            .sheet(item:$editor) { item in ScriptEditor(config:item) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Save Template") { showSaveTemplate = true }
                         .disabled(env.activeIndicators.isEmpty)
                 }
+                ToolbarItem(placement:.topBarTrailing) { EditButton() }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
@@ -116,7 +131,8 @@ private struct ActiveIndicatorRow: View {
                     Text(hex).foregroundStyle(Color(hex:hex)).tag(hex)
                 }
             }
-            if config.type == .custom {
+            Stepper("Width "+config.lineWidth.formatted(),value:$config.lineWidth,in:0.5...6,step:0.25).font(.caption)
+            if config.type == .custom && config.script == nil {
                 TextField("Formula",text:Binding(get:{config.formula ?? "C RSI14 EMA5"},set:{ config.formula = $0 }))
                     .autocorrectionDisabled().textInputAutocapitalization(.characters)
                 Text("Postfix • O H L C V, numbers, + − * /, SMA20 EMA12 RSI14 WMA9 LAG1. Chain studies with C RSI14 EMA5.").font(.caption)

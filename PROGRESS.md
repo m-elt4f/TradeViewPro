@@ -2,6 +2,8 @@
 
 ## Beta 7
 
+Implemented chart rule editor, chart markers, spot reservations, separate futures ledger using the existing paper_v2 store, per-position margin, funding and loss caps. Added regression tests for persistence, validation, market mapping, accounting, scripts, editor and trading UI, and long press handles. CI pending.
+
 Added verified Kraken FX pair keys, group filters in shared symbol search, optional Twelve Data identity checks, Treasury XML and Bank of Canada Valet. Checked real API payloads for EUR/USD, CEER and yields. Daily publications use line view. International benchmarks require matching data and may be unavailable.
 
 Local checkpoint. Keychain receipt migrates legacy tokens on successful validation. Five-minute recency guard, immediate foreground validation, hard expiry timer and online denial retained. Persist indicator configs on mutation. Added handle loupe and original robot. Awaiting simulator validation.

@@ -1,6 +1,33 @@
 import XCTest
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testCustomEditorAndDemoModes() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launchAuthorized()
+        app.buttons["chart.indicators"].firstMatch.tap()
+        let custom = app.buttons["indicator.custom"].firstMatch
+        XCTAssertTrue(custom.waitForExistence(timeout:12))
+        custom.tap()
+        let preview = app.buttons["Validate & Preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout:12))
+        preview.tap()
+        XCTAssertTrue(app.staticTexts["script.status"].firstMatch.waitForExistence(timeout:12))
+        capture("Script preview")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(custom.waitForExistence(timeout:10))
+        app.buttons["Done"].firstMatch.tap()
+        app.tabBars.buttons["Trade"].firstMatch.tap()
+        let futures = app.buttons["Futures"].firstMatch
+        XCTAssertTrue(futures.waitForExistence(timeout:10))
+        futures.tap()
+        capture("Futures")
+        app.buttons["Spot"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["SPOT · VIRTUAL PORTFOLIO"].firstMatch.waitForExistence(timeout:10))
+        capture("Spot")
+    }
+
     @MainActor func testRangeAndUndo() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -21,6 +48,10 @@ final class NavigationTests: XCTestCase {
         plot.coordinate(withNormalizedOffset:CGVector(dx:0.63,dy:0.56)).tap()
         XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout:6))
         capture("Measurement")
+        let grip = plot.coordinate(withNormalizedOffset:CGVector(dx:0.63,dy:0.56))
+        grip.press(forDuration:0.55,thenDragTo:plot.coordinate(withNormalizedOffset:CGVector(dx:0.62,dy:0.54)))
+        XCTAssertFalse(app.descendants(matching:.any)["drawing.loupe"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Duplicate"].firstMatch.exists)
         plot.coordinate(withNormalizedOffset:CGVector(dx:0.72,dy:0.17)).tap()
         XCTAssertTrue(app.buttons["chart.draw"].waitForExistence(timeout:8))
         capture("Deselected")
