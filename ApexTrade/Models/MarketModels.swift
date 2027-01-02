@@ -5,6 +5,8 @@ import Foundation
 enum AssetClass: String, Codable, CaseIterable, Identifiable, Sendable {
     case crypto = "Crypto"
     case altcoin = "Altcoins"
+    case currencyIndex = "Currency Indices"
+    case bond = "Bonds & Yields"
     case forex = "Forex"
     case stock = "Stocks"
     case etf = "ETFs"
@@ -17,6 +19,8 @@ enum AssetClass: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .crypto: return "circle.hexagongrid.fill"
         case .altcoin: return "hexagon.fill"
+        case .currencyIndex: return "globe"
+        case .bond: return "building.columns"
         case .forex: return "dollarsign.arrow.circlepath"
         case .stock: return "building.2.fill"
         case .etf: return "square.stack.3d.up.fill"
@@ -48,13 +52,14 @@ enum DataProviderID: String, Codable, CaseIterable, Identifiable, Sendable {
     case kraken = "Kraken"
     case coinbase = "Coinbase"
     case twelveData = "Twelve Data"
+    case official = "Official daily"
     case finnhub = "Finnhub"
 
     var id: String { rawValue }
 
     var requiresAPIKey: Bool {
         switch self {
-        case .coinbase, .kraken: return false
+        case .official, .coinbase, .kraken: return false
         case .twelveData, .finnhub: return true
         }
     }
@@ -249,15 +254,21 @@ struct Watchlist: Identifiable, Codable, Hashable, Sendable {
 // MARK: - Default Catalog
 
 extension MarketSymbol {
-    var isCrypto: Bool { provider == .coinbase || provider == .kraken }
+    var streams: Bool { provider == .coinbase || provider == .kraken }
+    var isCrypto: Bool { assetClass == .crypto || assetClass == .altcoin }
+    var daily: Bool { provider == .official }
+    var source: String { daily ? exchange : provider.rawValue }
     var base: String {
-        guard isCrypto else { return ticker }
+        guard streams else { return ticker }
         return String(providerSymbol.prefix { $0 != "/" && $0 != "-" })
     }
     var krakenPair: String {
         (["BTC":"XBT", "DOGE":"XDG"][base] ?? base) + quoteCurrency
     }
     var krakenResultKey: String {
+        if assetClass == .forex {
+            return ["EURUSD":"ZEURZUSD","GBPUSD":"ZGBPZUSD","USDCAD":"ZUSDZCAD","USDJPY":"ZUSDZJPY"][krakenPair] ?? krakenPair
+        }
         guard quoteCurrency == "USD" else { return krakenPair }
         return ["BTC":"XXBTZUSD","ETH":"XETHZUSD","XRP":"XXRPZUSD","LTC":"XLTCZUSD"][base] ?? krakenPair
     }
@@ -270,7 +281,7 @@ extension MarketSymbol {
     }
 
     var routes: [MarketSymbol] { [self] + (alternate.map { [$0] } ?? []) }
-    func supports(_ tf: Timeframe) -> Bool { isCrypto || (tf != .s1 && tf != .m3) }
+    func supports(_ tf: Timeframe) -> Bool { daily ? [.d1,.w1,.M1].contains(tf) : streams || (tf != .s1 && tf != .m3) }
 }
 
 enum SymbolCatalog {
@@ -295,8 +306,42 @@ enum SymbolCatalog {
     static let usd = markets(.coinbase, "USD")
     static let usdt = markets(.kraken, "USDT")
     static let crypto = usd + usdt + markets(.kraken, "USD") + markets(.coinbase, "USDT")
-    static let defaults = usd + usdt + traditional
-    static let searchable = crypto + traditional
+    static let fx: [MarketSymbol] = ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","AUD/JPY","EUR/AUD"].map {
+        MarketSymbol(ticker:$0,displayName:"Kraken spot FX",exchange:"KRAKEN",assetClass:.forex,quoteCurrency:String($0.suffix(3)),provider:.kraken,pricePrecision:$0.hasSuffix("JPY") ? 3:5)
+    }
+    static let streamed = crypto + fx
+    static let global: [MarketSymbol] = [
+        ("DXY","US Dollar Index","ICE",AssetClass.currencyIndex,"points"),
+        ("RUT","Russell 2000","INDEX",.index,"USD"),
+        ("UKX","FTSE 100","London",.index,"GBP"),
+        ("DAX","DAX","Frankfurt",.index,"EUR"),
+        ("CAC","CAC 40","Paris",.index,"EUR"),
+        ("N225","Nikkei 225","Tokyo",.index,"JPY"),
+        ("HSI","Hang Seng","Hong Kong",.index,"HKD"),
+        ("BRENT/USD","Brent crude oil","COMMODITY",.commodity,"USD"),
+        ("XNG/USD","Natural gas","COMMODITY",.commodity,"USD"),
+        ("TSM","Taiwan Semiconductor ADR","NYSE",.stock,"USD"),
+        ("TM","Toyota Motor ADR","NYSE",.stock,"USD"),
+        ("ASML","ASML Holding","NASDAQ",.stock,"USD"),
+        ("SAP","SAP ADR","NYSE",.stock,"USD"),
+        ("IWM","iShares Russell 2000 ETF","NYSE",.etf,"USD"),
+        ("TLT","iShares 20+ Year Treasury Bond ETF","NASDAQ",.etf,"USD"),
+        ("VTI","Vanguard Total Stock Market ETF","NYSE",.etf,"USD")
+    ].map { MarketSymbol(ticker:$0.0,displayName:$0.1,exchange:$0.2,assetClass:$0.3,quoteCurrency:$0.4,provider:.twelveData) }
+    static let observations: [MarketSymbol] = [
+        ("CEER","Canadian effective exchange rate · broad","CEER_BROADN"),
+        ("CEER-M","Canadian effective exchange rate · major currencies","CEER_MCN"),
+        ("CA10Y","Canada benchmark bond yield","BD.CDN.10YR.DQ.YLD"),
+        ("US2Y","US Treasury par yield · 2 years","BC_2YEAR"),
+        ("US5Y","US Treasury par yield · 5 years","BC_5YEAR"),
+        ("US10Y","US Treasury par yield · 10 years","BC_10YEAR"),
+        ("US30Y","US Treasury par yield · 30 years","BC_30YEAR")
+    ].map { row in
+        let index = row.0.hasPrefix("CEER")
+        return MarketSymbol(ticker:row.0,displayName:row.1,exchange:row.0.hasPrefix("US") ? "US Treasury":"Bank of Canada",assetClass:index ? .currencyIndex:.bond,quoteCurrency:index ? "points":"%",provider:.official,providerSymbol:row.2,pricePrecision:3)
+    }
+    static let defaults = usd + usdt + fx + observations + traditional + global
+    static let searchable = streamed + observations + traditional + global
     static let traditional: [MarketSymbol] = [
         // Stocks (Twelve Data / Finnhub API Key required)
         MarketSymbol(ticker: "AAPL", displayName: "Apple Inc.", exchange: "NASDAQ", assetClass: .stock, provider: .twelveData, pricePrecision: 2),
@@ -316,7 +361,7 @@ enum SymbolCatalog {
         // Forex
         MarketSymbol(ticker: "EUR/USD", displayName: "Euro / US Dollar", exchange: "FX", assetClass: .forex, provider: .twelveData, pricePrecision: 5),
         MarketSymbol(ticker: "GBP/USD", displayName: "British Pound / USD", exchange: "FX", assetClass: .forex, provider: .twelveData, pricePrecision: 5),
-        MarketSymbol(ticker: "USD/JPY", displayName: "US Dollar / Yen", exchange: "FX", assetClass: .forex, provider: .twelveData, pricePrecision: 3),
+        MarketSymbol(ticker: "USD/JPY", displayName: "US Dollar / Yen", exchange: "FX", assetClass: .forex, quoteCurrency: "JPY", provider: .twelveData, pricePrecision: 3),
         // Commodities
         MarketSymbol(ticker: "XAU/USD", displayName: "Gold Spot", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 2),
         MarketSymbol(ticker: "XAG/USD", displayName: "Silver Spot", exchange: "COMMODITY", assetClass: .commodity, provider: .twelveData, pricePrecision: 3),

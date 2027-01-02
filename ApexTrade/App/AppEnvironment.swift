@@ -10,7 +10,7 @@ struct ChartPreference: Equatable {
     let timeframe: Timeframe
     init(_ symbol: MarketSymbol,_ interval: Timeframe) {
         self.symbol = symbol
-        timeframe = symbol.supports(interval) ? interval:.m1
+        timeframe = symbol.supports(interval) ? interval:(symbol.daily ? .d1:.m1)
     }
     func store(in defaults: UserDefaults = .standard) {
         defaults.set(["market":symbol.id,"interval":timeframe.rawValue],forKey:"chart.selection")
@@ -292,7 +292,7 @@ final class AppEnvironment {
     }
 
     func quotePlaceholder(_ symbol: MarketSymbol) -> String {
-        if !symbol.isCrypto { return hasStockKey ? "—" : "Key required" }
+        if !symbol.streams { return symbol.daily || hasStockKey ? "Unavailable" : "Optional key" }
         for route in symbol.routes {
             if let price = pricesOnly[route.id] {
                 return route.exchange + " · " + PriceFormatter.format(price,precision:route.pricePrecision)
@@ -311,6 +311,7 @@ final class AppEnvironment {
         async let kraken: Void = TradeHub.shared.run(.kraken)
         async let stats: Void = refreshSnapshots(.coinbase)
         async let tickers: Void = refreshSnapshots(.kraken)
+        async let rates: Void = refreshRates()
         async let recovery: Void = recoverChart()
         while !Task.isCancelled {
             let batch = await TradeHub.shared.drain()
@@ -318,7 +319,17 @@ final class AppEnvironment {
             publish(batch)
             try? await Task.sleep(for:.milliseconds(200))
         }
-        _ = await (coinbase,kraken,stats,tickers,recovery)
+        _ = await (coinbase,kraken,stats,tickers,rates,recovery)
+    }
+
+    private func refreshRates() async {
+        while !Task.isCancelled {
+            for symbol in SymbolCatalog.observations {
+                if Task.isCancelled { return }
+                if let q = try? await MarketDataManager.shared.fetchQuote(symbol:symbol) { quotes[symbol.id] = q }
+            }
+            try? await Task.sleep(for:.seconds(3600))
+        }
     }
 
     private func refreshSnapshots(_ venue: DataProviderID) async {
@@ -378,7 +389,7 @@ final class AppEnvironment {
     private func recoverChart() async {
         while !Task.isCancelled {
             try? await Task.sleep(for:.seconds(5))
-            guard !Task.isCancelled, !isLoadingChart, !loadingHistory, selectedSymbol.isCrypto else { continue }
+            guard !Task.isCancelled, !isLoadingChart, !loadingHistory, selectedSymbol.streams else { continue }
             let symbol = selectedSymbol, token = requestID, tf = timeframe
             let generation = await TradeHub.shared.revision(symbol.provider)
             guard token == requestID else { continue }
@@ -470,7 +481,7 @@ final class AppEnvironment {
             lastErrorMessage = error.localizedDescription
         }
         isLoadingChart = false
-        if !symbol.isCrypto, let quote = try? await MarketDataManager.shared.fetchQuote(symbol:symbol), token == requestID {
+        if !symbol.streams, let quote = try? await MarketDataManager.shared.fetchQuote(symbol:symbol), token == requestID {
             quotes[symbol.id] = quote
         }
     }
@@ -542,7 +553,7 @@ final class AppEnvironment {
         guard watchlists.indices.contains(activeWatchlistIndex) else { return }
         let ids = watchlists[activeWatchlistIndex].symbolIDs
         for id in ids {
-            guard let symbol = SymbolCatalog.symbol(forID: id), !symbol.isCrypto else { continue }
+            guard let symbol = SymbolCatalog.symbol(forID: id), !symbol.streams else { continue }
             if let q = try? await MarketDataManager.shared.fetchQuote(symbol: symbol) {
                 if let previous = quotes[id], previous.timestamp > q.timestamp { continue }
                 quotes[id] = q

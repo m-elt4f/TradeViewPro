@@ -141,7 +141,7 @@ private struct WatchLine: View {
                                 .foregroundStyle(q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning)
                         }
                     }
-                    Text(quote.map { $0.venue + " · " + $0.period } ?? sym.displayName)
+                    Text(quote.map { $0.sourceLabel } ?? sym.displayName)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     if let q = quote, q.high > 0 {

@@ -14,8 +14,15 @@ struct MarketDay {
     static let early: Set<Int> = [20261127,20261224,20271126,20280703,20281124,20290703,20291123,20291224]
     static func session(_ symbol: MarketSymbol,_ now: Date,_ status: String? = nil) -> Self {
         let utc = TimeZone(secondsFromGMT:0)!
-        if symbol.isCrypto {
+        if symbol.streams {
             return Self(zone:utc,hours:0..<24,title:status == "online" ? "Open · 24/7" : "24/7 · "+(status ?? "Status unverified"),next:nil,open:status == "online" ? true : (status == "offline" ? false : nil))
+        }
+        if symbol.daily {
+            return Self(zone:TimeZone(identifier:"America/New_York")!,hours:nil,title:"Daily publication · No trading session",next:nil,open:nil)
+        }
+        if symbol.assetClass == .currencyIndex || (symbol.assetClass == .index && symbol.exchange != "INDEX") {
+            let zones = ["Tokyo":"Asia/Tokyo","Hong Kong":"Asia/Hong_Kong","London":"Europe/London","Frankfurt":"Europe/Berlin","Paris":"Europe/Paris","ICE":"America/New_York"]
+            return Self(zone:TimeZone(identifier:zones[symbol.exchange] ?? "UTC") ?? utc,hours:nil,title:status ?? "Schedule unverified",next:nil,open:status.map { $0 == "open" })
         }
         guard ["NASDAQ","NYSE","INDEX"].contains(symbol.exchange) else {
             let zone = TimeZone(identifier:"Australia/Sydney") ?? utc
@@ -106,7 +113,7 @@ struct SessionBadge: View {
         }
         .task(id:symbol.id) {
             status = nil
-            guard symbol.isCrypto else { return }
+            guard symbol.streams else { return }
             while !Task.isCancelled {
                 let state = await ProductStatus.shared.read(symbol)
                 guard !Task.isCancelled else { return }
@@ -136,9 +143,10 @@ struct SessionBadge: View {
                             Spacer()
                             Button("Done") { showing = false }
                         }
+                        Text(symbol.source+" · "+symbol.quoteCurrency).font(.caption)
                         Text(s.title).font(.title2.bold())
                         Text(s.zone.identifier+" · "+local).font(.subheadline.monospacedDigit())
-                        if !symbol.isCrypto,let status {
+                        if !symbol.streams,let status {
                             Text("Twelve Data quote · "+status).font(.subheadline.bold())
                         }
                         if let next = s.next {
@@ -159,7 +167,7 @@ struct SessionBadge: View {
                             if n > 0 { Spacer() }
                             Text(String(format:"%02d",n))
                         }}.font(.caption.monospacedDigit())
-                        Text(symbol.isCrypto ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. For OTC products the bar shows the 24-hour aggregate feed window in Sydney time. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
+                        Text(symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
                     }.padding(24)
                 }
             }.presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)

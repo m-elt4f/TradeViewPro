@@ -215,8 +215,13 @@ struct ChartScreenView: View {
         if let replay { return "REPLAY \(replay)" }
         if ticks > 0 { return "\(ticks) ticks" }
         if multiple > 1 { return "\(multiple) × \(env.timeframe.rawValue)" }
+        if env.dataFreshness == .cached { return "STALE" }
+        if !env.selectedSymbol.streams,let last = env.candles.last {
+            if MarketDay.session(env.selectedSymbol,date).open == false { return "CLOSED" }
+            if date.timeIntervalSince(last.timestamp) > max(env.timeframe.seconds*2,env.selectedSymbol.daily ? 345600:1800) { return "STALE" }
+        }
         guard env.dataFreshness == .realTime else { return env.dataFreshness.badgeText }
-        guard let stamp = env.livePriceTick?.time else { return "REST" }
+        guard let stamp = env.livePriceTick?.time else { return env.rowQuote(env.selectedSymbol)?.freshness == .cached ? "STALE":"REST" }
         guard env.connected.contains(env.selectedSymbol.provider) else { return "STALE" }
         return date.timeIntervalSince(stamp) < 60 ? "LIVE" : "STALE"
     }
@@ -240,9 +245,10 @@ struct ChartScreenView: View {
     }
 
     private var chartCanvas: some View {
-        let rows = ChartTransformations.display(source,type:env.chartType,box:box)
+        let kind: ChartType = env.selectedSymbol.daily && env.timeframe == .d1 ? .line : env.chartType
+        let rows = ChartTransformations.display(source,type:kind,box:box)
         let studies = replay == nil && ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
-        return NativeChart(data:rows,outputs:studies,type:env.chartType,precision:env.selectedSymbol.pricePrecision,
+        return NativeChart(data:rows,outputs:studies,type:kind,precision:env.selectedSymbol.pricePrecision,
                            view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,findings:showPatterns && replay == nil && ticks == 0 && multiple == 1 ? env.findings : [])
             .overlay {
                 if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
@@ -497,7 +503,7 @@ struct SymbolSearchSheetContent: View {
                 || sym.ticker.localizedCaseInsensitiveContains(query)
                 || sym.displayName.localizedCaseInsensitiveContains(query)
                 || sym.exchange.localizedCaseInsensitiveContains(query)
-                || (sym.isCrypto && (sym.base + sym.quoteCurrency).localizedCaseInsensitiveContains(query))
+                || (sym.streams && (sym.base + sym.quoteCurrency).localizedCaseInsensitiveContains(query))
             return matchesCat && matchesQuery
         }
     }
@@ -533,6 +539,12 @@ struct SymbolSearchSheetContent: View {
         .searchable(text: $query, prompt: "Search ticker or asset…")
         .navigationTitle("Symbols")
         .toolbar {
+            ToolbarItem(placement:.topBarTrailing) {
+                Menu(selectedCategory?.rawValue ?? "All markets") {
+                    Button("All markets") { selectedCategory = nil }
+                    ForEach(AssetClass.allCases) { c in Button(c.rawValue) { selectedCategory = c } }
+                }
+            }
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { dismiss() }
             }

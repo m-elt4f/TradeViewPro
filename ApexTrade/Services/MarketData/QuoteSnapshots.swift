@@ -11,7 +11,11 @@ extension MarketQuote {
         }
     }
 
-    var sourceLabel: String { venue + " · " + period + " · " + freshness.badgeText }
+    var sourceLabel: String {
+        guard let s = SymbolCatalog.symbol(forID:symbolID), !s.isCrypto else { return venue + " · " + period + " · " + freshness.badgeText }
+        let stale = freshness == .cached || (!s.streams && -timestamp.timeIntervalSinceNow > (s.daily ? 4*86400 : 1800))
+        return s.source+" · "+s.quoteCurrency+" · "+(stale ? "STALE":freshness.badgeText)
+    }
 
     func updating(price: Double, time: Date, now: Date = Date()) -> MarketQuote {
         MarketQuote(symbolID:symbolID,price:price,open:open,high:max(high,price),low:min(low,price),
@@ -28,7 +32,7 @@ extension MarketQuote {
 /// Two bulk REST requests seed the entire board. Receipt time is never a trade timestamp.
 enum QuoteSnapshots {
     static func fetch(_ venue: DataProviderID) async throws -> [MarketQuote] {
-        let symbols = SymbolCatalog.crypto.filter { $0.provider == venue }
+        let symbols = SymbolCatalog.streamed.filter { $0.provider == venue }
         let pairs = symbols.map(\.krakenPair).joined(separator:",")
         let endpoint = venue == .coinbase ? "https://api.exchange.coinbase.com/products/stats" :
             "https://api.kraken.com/0/public/Ticker?pair=" + pairs
@@ -43,7 +47,7 @@ enum QuoteSnapshots {
         guard let root = try JSONSerialization.jsonObject(with:data) as? [String:Any] else { throw NetworkError.noData }
         if venue == .kraken && (root["error"] as? [String])?.isEmpty != true { throw NetworkError.noData }
         let result = root["result"] as? [String:Any] ?? [:]
-        return SymbolCatalog.crypto.filter { $0.provider == venue }.compactMap { symbol in
+        return SymbolCatalog.streamed.filter { $0.provider == venue }.compactMap { symbol in
             if venue == .kraken {
                 guard let row = result[symbol.krakenResultKey] as? [String:Any] else { return nil }
                 return kraken(row,symbol,now)

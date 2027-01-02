@@ -110,6 +110,7 @@ actor MarketDataManager {
     private func resolveProvider(for symbol: MarketSymbol) -> any MarketDataProvider {
         if let provider = overrides[symbol.provider] { return provider }
         switch symbol.provider {
+        case .official: return DailyRates.shared
         case .kraken: return kraken
         case .coinbase: return coinbase
         case .twelveData, .finnhub: return twelveData

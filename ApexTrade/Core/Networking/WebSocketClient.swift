@@ -122,7 +122,7 @@ actor TradeHub {
     private var sessions: [DataProviderID:UUID] = [:]
     private var connections = Set<DataProviderID>()
     private var generations: [DataProviderID:Int] = [:]
-    private let symbols = Dictionary(uniqueKeysWithValues:SymbolCatalog.crypto.map { ($0.providerSymbol,$0) })
+    private let symbols = Dictionary(uniqueKeysWithValues:SymbolCatalog.streamed.map { ($0.providerSymbol,$0) })
 
     func subscribe(_ symbol: MarketSymbol) -> AsyncStream<TradePrint> {
         let (stream,sink) = AsyncStream<TradePrint>.makeStream(bufferingPolicy:.bufferingNewest(4096))

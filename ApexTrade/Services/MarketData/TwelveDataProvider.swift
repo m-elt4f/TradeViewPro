@@ -17,7 +17,7 @@ struct TwelveDataProvider: MarketDataProvider {
             throw NetworkError.invalidURL
         }
         let dto = try await HTTPClient.shared.getJSON(TimeSeriesDTO.self, url: url)
-        guard let values = dto.values, !values.isEmpty else {
+        guard let meta = dto.meta,meta.matches(symbol),let values = dto.values, !values.isEmpty else {
             throw NetworkError.noData
         }
 
@@ -50,7 +50,8 @@ struct TwelveDataProvider: MarketDataProvider {
             throw NetworkError.invalidURL
         }
         let dto = try await HTTPClient.shared.getJSON(QuoteDTO.self, url: url)
-        guard let price = Double(dto.close),
+        guard dto.matches(symbol),let timestamp = dto.timestamp,timestamp > 0,timestamp <= Date().timeIntervalSince1970+10,
+              let price = Double(dto.close),
               let open = Double(dto.open),
               let high = Double(dto.high),
               let low = Double(dto.low),
@@ -66,12 +67,27 @@ struct TwelveDataProvider: MarketDataProvider {
             low: low,
             previousClose: prev,
             volume: Double(dto.volume ?? "0") ?? 0,
-            timestamp: Date(),
+            timestamp: Date(timeIntervalSince1970:timestamp),
             freshness: .delayed
         )
     }
 
+    private struct Identity: Decodable {
+        let symbol: String
+        let type, currency, exchange: String?
+        func matches(_ asset: MarketSymbol) -> Bool {
+            guard symbol == asset.providerSymbol else { return false }
+            let category = type?.lowercased() ?? ""
+            switch asset.assetClass {
+            case .index,.currencyIndex: return category.contains("index")
+            case .commodity: return category.contains("commodity") || category.contains("precious")
+            case .stock,.etf: return currency == asset.quoteCurrency && (exchange == asset.exchange || (asset.exchange == "NYSE" && exchange?.contains("NYSE") == true))
+            default: return true
+            }
+        }
+    }
     private struct TimeSeriesDTO: Decodable {
+        let meta: Identity?
         let values: [ValueDTO]?
     }
     private struct ValueDTO: Decodable {
@@ -83,6 +99,12 @@ struct TwelveDataProvider: MarketDataProvider {
         let volume: String?
     }
     private struct QuoteDTO: Decodable {
+        let symbol: String
+        let type, currency, exchange: String?
+        let timestamp: Double?
+        func matches(_ asset: MarketSymbol) -> Bool {
+            Identity(symbol:symbol,type:type,currency:currency,exchange:exchange).matches(asset)
+        }
         let open: String
         let high: String
         let low: String

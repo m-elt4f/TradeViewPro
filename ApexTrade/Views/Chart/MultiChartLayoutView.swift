@@ -43,12 +43,12 @@ private struct GridPane: View {
                     }
                 }
             } label: {
-                Text("\(resolved.ticker) \(tf.rawValue) \(index == 0 ? env.dataFreshness.badgeText : status)")
+                Text("\(resolved.ticker) \(tf.rawValue) \(index == 0 ? (env.dataFreshness == .realTime && env.livePriceTick == nil ? "REST":env.dataFreshness.badgeText) : status)")
                     .font(.system(size:10,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6)
             }
             SessionBadge(symbol:resolved,compact:true)
             }
-            NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:.candlestick,
+            NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:symbol.daily && tf == .d1 ? .line:.candlestick,
                         precision:symbol.pricePrecision,view:env.isSynchronized ? $shared : $local)
                 .overlay(alignment:.bottomLeading) { ChartNews(symbol:resolved) }
         }
@@ -64,7 +64,7 @@ private struct GridPane: View {
                 let through = Date()
                 rows = Array(result.candles.suffix(1600))
                 status = result.freshness == .realTime ? "REST" : result.freshness.badgeText
-                guard result.symbol.isCrypto else { return }
+                guard result.symbol.streams else { return }
                 let stream = await TradeHub.shared.subscribe(result.symbol)
                 for await event in stream {
                     if Task.isCancelled { return }

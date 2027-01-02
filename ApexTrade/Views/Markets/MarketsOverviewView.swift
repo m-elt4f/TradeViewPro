@@ -132,6 +132,12 @@ private struct MarketLine: View {
             }
         }
         .buttonStyle(.plain)
+        .task(id:sym.id) {
+            guard sym.provider == .twelveData, env.hasStockKey, q == nil else { return }
+            try? await Task.sleep(for:.milliseconds(650))
+            guard !Task.isCancelled else { return }
+            if let value = try? await MarketDataManager.shared.fetchQuote(symbol:sym) { env.quotes[sym.id] = value }
+        }
         .accessibilityIdentifier((q == nil ? "pending." : "quote.") + sym.ticker)
     }
 }
