@@ -65,7 +65,7 @@ struct MarketsOverviewView: View {
     }
 
     private var heatmapGrid: some View {
-        let items = SymbolCatalog.defaults.filter { env.displayQuote($0) != nil }
+        let items = SymbolCatalog.defaults.filter { (env.displayQuote($0)?.previousClose ?? 0) > 0 }
         return ScrollView {
             if items.isEmpty {
                 ContentUnavailableView(
@@ -85,7 +85,7 @@ struct MarketsOverviewView: View {
                                     MarketIcon(symbol:sym,size:20)
                                     Text(sym.ticker).font(.caption.bold())
                                     Text(q.sourceLabel).font(.system(size:9)).lineLimit(1).minimumScaleFactor(0.65)
-                                    Text(PriceFormatter.signedPercent(q.changePercent))
+                                    Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
                                         .font(.caption2.monospacedDigit().weight(.semibold))
                                 }
                                 .foregroundStyle(.white)
@@ -120,7 +120,7 @@ private struct MarketLine: View {
                 if let q {
                     VStack(alignment: .trailing) {
                         Text(PriceFormatter.format(q.price, precision: sym.pricePrecision)).font(.caption.monospacedDigit().bold())
-                        Text(PriceFormatter.signedPercent(q.changePercent))
+                        Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
                             .font(.caption2.monospacedDigit().bold())
                             .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                     }

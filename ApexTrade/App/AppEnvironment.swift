@@ -294,7 +294,7 @@ final class AppEnvironment {
     }
 
     func quotePlaceholder(_ symbol: MarketSymbol) -> String {
-        if !symbol.streams { return symbol.daily || hasStockKey ? "Unavailable" : "Optional key" }
+        if !symbol.streams { return symbol.daily || symbol.sampled || hasStockKey ? "Unavailable" : "Optional key" }
         for route in symbol.routes {
             if let price = pricesOnly[route.id] {
                 return route.exchange + " · " + PriceFormatter.format(price,precision:route.pricePrecision)
@@ -313,6 +313,7 @@ final class AppEnvironment {
         async let kraken: Void = TradeHub.shared.run(.kraken)
         async let stats: Void = refreshSnapshots(.coinbase)
         async let tickers: Void = refreshSnapshots(.kraken)
+        async let metals: Void = refreshMetals()
         async let rates: Void = refreshRates()
         async let recovery: Void = recoverChart()
         while !Task.isCancelled {
@@ -321,7 +322,26 @@ final class AppEnvironment {
             publish(batch)
             try? await Task.sleep(for:.milliseconds(200))
         }
-        _ = await (coinbase,kraken,stats,tickers,rates,recovery)
+        _ = await (coinbase,kraken,stats,tickers,metals,rates,recovery)
+    }
+
+    private func refreshMetals() async {
+        while !Task.isCancelled {
+            for s in SymbolCatalog.metals {
+                guard !Task.isCancelled else { return }
+                if let q = try? await MarketDataManager.shared.fetchQuote(symbol:s) {
+                    quotes[s.id] = q
+                    if selectedSymbol == s,!isLoadingChart {
+                        let id = requestID
+                        if let result = try? await MarketDataManager.shared.fetchCandles(symbol:s,timeframe:timeframe),
+                           requestID == id,!Task.isCancelled { install(result,generation:nil) }
+                        else if requestID == id { dataFreshness = .cached }
+                    }
+                }
+                try? await Task.sleep(for:.seconds(2))
+            }
+            try? await Task.sleep(for:.seconds(30))
+        }
     }
 
     private func refreshRates() async {

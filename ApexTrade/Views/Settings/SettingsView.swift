@@ -51,11 +51,11 @@ struct SettingsView: View {
                         await updateCacheSize()
                     }
                 }
-                Button("Reset Paper Trading Account ($100,000)", role: .destructive) {
+                Button("Reset both demo balances ($100,000 each)", role: .destructive) {
                     reset = true
-                }.confirmationDialog("Erase virtual positions, orders and history?",isPresented:$reset,titleVisibility:.visible) {
+                }.confirmationDialog("Erase Spot and Futures positions, orders and history?",isPresented:$reset,titleVisibility:.visible) {
                     Button("Reset paper account",role:.destructive) {
-                        env.paperEngine = PaperTradingEngine(account:PaperAccount())
+                        env.paperEngine = PaperTradingEngine(account:PaperAccount(feeBps:5,slippageBps:2))
                         Task { await env.persistPaperState() }
                     }
                 }

@@ -36,6 +36,10 @@ actor MarketDataManager {
                 let fresh = try await provider.fetchCandles(symbol:route,timeframe:timeframe,limit:limit)
                 try Task.checkCancellation()
                 guard !History.merge([],fresh).isEmpty else { throw NetworkError.noData }
+                if route.sampled {
+                    let q = try await provider.fetchQuote(symbol:route)
+                    return HistoryResult(candles:fresh,freshness:q.freshness,symbol:route)
+                }
                 let key = "ohlc_v2_\(route.id)_\(timeframe.rawValue)"
                 let old = await store.load([Candle].self,key:key,isCache:true) ?? []
                 let merged = History.merge(old,fresh)
@@ -110,6 +114,7 @@ actor MarketDataManager {
     private func resolveProvider(for symbol: MarketSymbol) -> any MarketDataProvider {
         if let provider = overrides[symbol.provider] { return provider }
         switch symbol.provider {
+        case .metals: return MetalFeed.shared
         case .official: return DailyRates.shared
         case .kraken: return kraken
         case .coinbase: return coinbase

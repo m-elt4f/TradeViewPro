@@ -166,7 +166,7 @@ struct ChartScreenView: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(price.map { PriceFormatter.format($0,precision:env.selectedSymbol.pricePrecision) } ?? "—")
                     .font(.subheadline.monospacedDigit().weight(.bold))
-                if let q = quote {
+                if let q = quote, q.previousClose > 0 {
                     Text(q.period + " " + PriceFormatter.signedPercent(q.changePercent))
                         .font(.system(size:10,weight:.semibold).monospacedDigit())
                         .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
@@ -215,6 +215,10 @@ struct ChartScreenView: View {
         if let replay { return "REPLAY \(replay)" }
         if ticks > 0 { return "\(ticks) ticks" }
         if multiple > 1 { return "\(multiple) × \(env.timeframe.rawValue)" }
+        if env.selectedSymbol.sampled {
+            guard let q = env.rowQuote(env.selectedSymbol) else { return "OFFLINE" }
+            return q.freshness == .cached || date.timeIntervalSince(q.timestamp) > 120 ? "STALE":"SAMPLED"
+        }
         if env.dataFreshness == .cached { return "STALE" }
         if !env.selectedSymbol.streams,let last = env.candles.last {
             if MarketDay.session(env.selectedSymbol,date).open == false { return "CLOSED" }
@@ -245,13 +249,16 @@ struct ChartScreenView: View {
     }
 
     private var chartCanvas: some View {
-        let kind: ChartType = env.selectedSymbol.daily && env.timeframe == .d1 ? .line : env.chartType
+        let kind: ChartType = env.selectedSymbol.sampled || (env.selectedSymbol.daily && env.timeframe == .d1) ? .line : env.chartType
         let rows = ChartTransformations.display(source,type:kind,box:box)
         let studies = replay == nil && ticks == 0 && multiple == 1 ? env.indicatorOutputs : []
         return NativeChart(data:rows,outputs:studies,type:kind,precision:env.selectedSymbol.pricePrecision,
                            view:Binding(get:{viewport.value},set:{viewport.value = $0}),editable:true,findings:showPatterns && replay == nil && ticks == 0 && multiple == 1 ? env.findings : [])
             .overlay {
-                if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
+                if env.selectedSymbol.sampled && !rows.isEmpty {
+                      Text("Gold API · Sampled while open · No volume or backfill").font(.caption2).padding(4).background(.thinMaterial,in:Capsule()).frame(maxHeight:.infinity,alignment:.top).allowsHitTesting(false)
+                  }
+                  if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
             }
             .clipped()
     }

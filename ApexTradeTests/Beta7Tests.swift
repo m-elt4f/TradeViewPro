@@ -26,6 +26,14 @@ final class Beta7Tests: XCTestCase {
         XCTAssertFalse(SessionVault.Receipt(token:r.token,checked:now,until:now).usable(now))
     }
 
+    func testMetalIdentityAndTimestamps() throws {
+        let snapshot = MetalFeed.Snapshot(symbol:"XAU",currency:"USD",updatedAt:"2026-01-01T00:00:00Z",price:23)
+        let now = Date(timeIntervalSince1970:1800000000)
+        XCTAssertEqual(try snapshot.point(SymbolCatalog.metals[0],now:now).close,23)
+        XCTAssertThrowsError(try snapshot.point(SymbolCatalog.metals[1],now:now))
+        XCTAssertThrowsError(try snapshot.point(SymbolCatalog.metals[0],now:.distantPast))
+    }
+
     func testMarketIdentityAndObservationHygiene() throws {
         XCTAssertEqual(Set(SymbolCatalog.searchable.map(\.id)).count,SymbolCatalog.searchable.count)
         XCTAssertEqual(Set(SymbolCatalog.defaults.map(\.assetClass)),Set(AssetClass.allCases))

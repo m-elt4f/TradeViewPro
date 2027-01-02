@@ -52,6 +52,7 @@ enum DataProviderID: String, Codable, CaseIterable, Identifiable, Sendable {
     case kraken = "Kraken"
     case coinbase = "Coinbase"
     case twelveData = "Twelve Data"
+    case metals = "Gold API"
     case official = "Official daily"
     case finnhub = "Finnhub"
 
@@ -59,7 +60,7 @@ enum DataProviderID: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var requiresAPIKey: Bool {
         switch self {
-        case .official, .coinbase, .kraken: return false
+        case .metals, .official, .coinbase, .kraken: return false
         case .twelveData, .finnhub: return true
         }
     }
@@ -256,6 +257,7 @@ struct Watchlist: Identifiable, Codable, Hashable, Sendable {
 extension MarketSymbol {
     var streams: Bool { provider == .coinbase || provider == .kraken }
     var isCrypto: Bool { assetClass == .crypto || assetClass == .altcoin }
+    var sampled: Bool { provider == .metals }
     var daily: Bool { provider == .official }
     var source: String { daily ? exchange : provider.rawValue }
     var base: String {
@@ -281,7 +283,7 @@ extension MarketSymbol {
     }
 
     var routes: [MarketSymbol] { [self] + (alternate.map { [$0] } ?? []) }
-    func supports(_ tf: Timeframe) -> Bool { daily ? [.d1,.w1,.M1].contains(tf) : streams || (tf != .s1 && tf != .m3) }
+    func supports(_ tf: Timeframe) -> Bool { sampled ? [.m1,.m5,.m15,.m30,.h1,.h4,.d1].contains(tf) : daily ? [.d1,.w1,.M1].contains(tf) : streams || (tf != .s1 && tf != .m3) }
 }
 
 enum SymbolCatalog {
@@ -340,8 +342,12 @@ enum SymbolCatalog {
         let index = row.0.hasPrefix("CEER")
         return MarketSymbol(ticker:row.0,displayName:row.1,exchange:row.0.hasPrefix("US") ? "US Treasury":"Bank of Canada",assetClass:index ? .currencyIndex:.bond,quoteCurrency:index ? "points":"%",provider:.official,providerSymbol:row.2,pricePrecision:3)
     }
-    static let defaults = usd + usdt + fx + observations + traditional + global
-    static let searchable = streamed + observations + traditional + global
+    static let metals = [
+        MarketSymbol(ticker:"XAU/USD",displayName:"Gold · sampled USD quotes",exchange:"Gold API",assetClass:.commodity,provider:.metals,providerSymbol:"XAU"),
+        MarketSymbol(ticker:"XAG/USD",displayName:"Silver · sampled USD quotes",exchange:"Gold API",assetClass:.commodity,provider:.metals,providerSymbol:"XAG",pricePrecision:3)
+    ]
+    static let defaults = usd + usdt + fx + observations + metals + traditional + global
+    static let searchable = streamed + observations + metals + traditional + global
     static let traditional: [MarketSymbol] = [
         // Stocks (Twelve Data / Finnhub API Key required)
         MarketSymbol(ticker: "AAPL", displayName: "Apple Inc.", exchange: "NASDAQ", assetClass: .stock, provider: .twelveData, pricePrecision: 2),

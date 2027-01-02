@@ -5,6 +5,7 @@ extension MarketQuote {
 
     var period: String {
         switch SymbolCatalog.symbol(forID:symbolID)?.provider {
+        case .metals: return "Prev sample"
         case .kraken: return "UTC day"
         case .coinbase: return "24h"
         default: return "Prev close"
@@ -13,6 +14,7 @@ extension MarketQuote {
 
     var sourceLabel: String {
         guard let s = SymbolCatalog.symbol(forID:symbolID), !s.isCrypto else { return venue + " · " + period + " · " + freshness.badgeText }
+        if s.sampled { return "Gold API · USD · "+(freshness == .cached || -timestamp.timeIntervalSinceNow > 120 ? "STALE":"vs prior sample") }
         let stale = freshness == .cached || (!s.streams && -timestamp.timeIntervalSinceNow > (s.daily ? 4*86400 : 1800))
         return s.source+" · "+s.quoteCurrency+" · "+(stale ? "STALE":freshness.badgeText)
     }

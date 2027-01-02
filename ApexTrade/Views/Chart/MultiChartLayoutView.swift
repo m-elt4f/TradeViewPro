@@ -48,7 +48,7 @@ private struct GridPane: View {
             }
             SessionBadge(symbol:resolved,compact:true)
             }
-            NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:symbol.daily && tf == .d1 ? .line:.candlestick,
+            NativeChart(data:data,outputs:index == 0 ? env.indicatorOutputs : [],type:symbol.sampled || (symbol.daily && tf == .d1) ? .line:.candlestick,
                         precision:symbol.pricePrecision,view:env.isSynchronized ? $shared : $local)
                 .overlay(alignment:.bottomLeading) { ChartNews(symbol:resolved) }
         }

@@ -144,7 +144,7 @@ private struct WatchLine: View {
                     Text(quote.map { $0.sourceLabel } ?? sym.displayName)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    if let q = quote, q.high > 0 {
+                    if let q = quote, !sym.sampled, !sym.daily, q.high > 0 {
                         Text("H \(PriceFormatter.format(q.high, precision: sym.pricePrecision))  L \(PriceFormatter.format(q.low, precision: sym.pricePrecision))  Vol \(PriceFormatter.compactVolume(q.volume))")
                             .font(.system(size: 10).monospacedDigit())
                             .foregroundStyle(.secondary)
@@ -155,7 +155,7 @@ private struct WatchLine: View {
                     Text(quote.map { PriceFormatter.format($0.price, precision: sym.pricePrecision) } ?? env.quotePlaceholder(sym))
                         .font(.subheadline.monospacedDigit().weight(.bold))
                     if let q = quote {
-                        Text(PriceFormatter.signedPercent(q.changePercent))
+                        Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
                             .font(.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                     }

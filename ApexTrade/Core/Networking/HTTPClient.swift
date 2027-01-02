@@ -31,7 +31,7 @@ actor HTTPClient {
     private var nextRequest: [String: Date] = [:]
 
     private func throttle(_ host: String) async throws {
-        let spacing: Double = host.contains("kraken") ? 1.1 : host.contains("twelvedata") ? 8 : 0.25
+        let spacing: Double = host.contains("gold-api.com") ? 1.5 : host.contains("kraken") ? 1.1 : host.contains("twelvedata") ? 8 : 0.25
         while let next = nextRequest[host], next > Date() {
             if let pause = pausedUntil[host], pause > Date() { throw NetworkError.httpStatus(429,"Retry later") }
             try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))

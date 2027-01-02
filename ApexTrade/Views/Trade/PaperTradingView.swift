@@ -249,7 +249,7 @@ struct OrderEntrySheet: View {
                 }
 
                 Section {
-                    Button("Submit Simulated \(side.rawValue) Order") {
+                    Button(side == .buy ? "Submit demo long" : "Submit demo short") {
                         submit()
                     }
                     .frame(maxWidth: .infinity)

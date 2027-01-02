@@ -2,6 +2,8 @@
 
 ## Beta 7
 
+Run 53250708573 caught an actor-isolated property access in the loupe. Moved draft generation outside the rendering helper. Gold API XAU and XAG snapshots verified over HTTPS. Kept sampled history distinct from exchange bars and excluded it from order fills and AI. Strengthened malformed price rejection, edited script controls and locked cached validation after online failures. Next inspect simulator logs and verify the device build.
+
 Implemented chart rule editor, chart markers, spot reservations, separate futures ledger using the existing paper_v2 store, per-position margin, funding and loss caps. Added regression tests for persistence, validation, market mapping, accounting, scripts, editor and trading UI, and long press handles. CI pending.
 
 Added verified Kraken FX pair keys, group filters in shared symbol search, optional Twelve Data identity checks, Treasury XML and Bank of Canada Valet. Checked real API payloads for EUR/USD, CEER and yields. Daily publications use line view. International benchmarks require matching data and may be unavailable.

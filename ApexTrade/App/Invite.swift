@@ -188,7 +188,12 @@ enum AccessAPI {
             let problem = error as? AccessError ?? .offline
             if code == nil {
                 if problem == .denied { invalidate() }
-                else { if let model { parked = model }; model = nil; restoring = true }
+                else {
+                    if let token = SessionVault.read() { try? SessionVault.save(token,until:.distantPast) }
+                    if let model { parked = model }
+                    model = nil
+                    restoring = true
+                }
             }
             message = problem.rawValue
         }

@@ -79,6 +79,7 @@ struct ChartResearch {
         func t(_ en: String,_ fa: String) -> String { english ? en:fa }
         func price(_ value: Double) -> String { PriceFormatter.format(value,precision:symbol.pricePrecision) }
         let header = "\(symbol.exchange) · \(symbol.ticker) · \(tf.rawValue)\n"
+        if symbol.sampled { return header+t("Locally sampled quotes only. Full candles and volume unavailable.","تنها نمونه‌های قیمت موجود است. کندل کامل و حجم در دسترس نیست.") }
         let boundary = History.bucket(now,tf)
         let bars = rows.suffix(300).filter { $0.timestamp < boundary }
         guard bars.count >= 55,let last = bars.last,

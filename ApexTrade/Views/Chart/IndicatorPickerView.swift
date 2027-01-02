@@ -27,6 +27,7 @@ struct IndicatorPickerView: View {
                 if !env.activeIndicators.isEmpty {
                     Section("Active Indicators") {
                         ForEach(env.activeIndicators) { indicator in
+                            VStack(alignment:.leading) {
                             if indicator.script != nil {
                                 Button("Edit "+indicator.displayLabel) { editor = indicator }
                             }
@@ -38,6 +39,7 @@ struct IndicatorPickerView: View {
                                     env.recomputeIndicators()
                                 }
                             ))
+                            }
                         }
                         .onMove { env.activeIndicators.move(fromOffsets:$0,toOffset:$1); env.recomputeIndicators() }
                         .onDelete { offsets in
@@ -129,6 +131,13 @@ private struct ActiveIndicatorRow: View {
             Picker("Color",selection:$config.colorHex) {
                 ForEach(Array(Set([config.type.defaultColorHex,"#38BDF8","#F59E0B","#F43F5E","#10B981","#C084FC"])).sorted(),id:\.self) { hex in
                     Text(hex).foregroundStyle(Color(hex:hex)).tag(hex)
+                }
+            }
+            if config.script != nil {
+                Picker("Second plot",selection:$config.secondaryColorHex) {
+                    ForEach(["#38BDF8","#F59E0B","#F43F5E","#10B981","#C084FC"],id:\.self) { hex in
+                        Text(hex).foregroundStyle(Color(hex:hex)).tag(hex)
+                    }
                 }
             }
             Stepper("Width "+config.lineWidth.formatted(),value:$config.lineWidth,in:0.5...6,step:0.25).font(.caption)

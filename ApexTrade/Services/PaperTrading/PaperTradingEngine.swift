@@ -42,7 +42,7 @@ struct PaperTradingEngine: Codable, Sendable {
         takeProfit: Double? = nil,
         leverage: Double = 1, fundingBps: Double = 0
     ) throws -> PaperOrder {
-        guard (1...20).contains(leverage),(-10...10).contains(fundingBps) else { throw EngineError.invalidPrice }
+        guard currentMarketPrice.isFinite,currentMarketPrice > 0,(1...20).contains(leverage),(-10...10).contains(fundingBps) else { throw EngineError.invalidPrice }
         guard quantity.isFinite, quantity > 0 else { throw EngineError.invalidQuantity }
         let executionPrice = (type == .market ? currentMarketPrice * (side == .buy ? 1+slip : 1-slip) : (limitPrice ?? 0))
         guard executionPrice.isFinite, executionPrice > 0 else { throw EngineError.invalidPrice }
@@ -51,7 +51,7 @@ struct PaperTradingEngine: Codable, Sendable {
         if let sl = stopLoss, !sl.isFinite || sl <= 0 || (executionPrice-sl)*direction <= 0 { throw EngineError.invalidPrice }
         if let tp = takeProfit, !tp.isFinite || tp <= 0 || (tp-executionPrice)*direction <= 0 { throw EngineError.invalidPrice }
         let requiredMargin = executionPrice * quantity * (1/leverage+fee)
-        guard account.cashBalance >= requiredMargin else {
+        guard requiredMargin.isFinite,requiredMargin > 0,account.cashBalance >= requiredMargin else {
             throw EngineError.insufficientBalance
         }
 

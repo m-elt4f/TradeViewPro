@@ -17,6 +17,7 @@ struct MarketDay {
         if symbol.streams {
             return Self(zone:utc,hours:0..<24,title:status == "online" ? "Open · 24/7" : "24/7 · "+(status ?? "Status unverified"),next:nil,open:status == "online" ? true : (status == "offline" ? false : nil))
         }
+        if symbol.sampled { return Self(zone:utc,hours:nil,title:"Sampled USD quotes · Session unverified",next:nil,open:nil) }
         if symbol.daily {
             return Self(zone:TimeZone(identifier:"America/New_York")!,hours:nil,title:"Daily publication · No trading session",next:nil,open:nil)
         }
@@ -167,7 +168,7 @@ struct SessionBadge: View {
                             if n > 0 { Spacer() }
                             Text(String(format:"%02d",n))
                         }}.font(.caption.monospacedDigit())
-                        Text(symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
+                        Text(symbol.sampled ? "Prices observed while the app runs. No exchange volume, historical backfill or verified market hours. Timestamps indicate provider updates." : symbol.daily ? "Daily observations only. Weekly and monthly ranges summarize published values. No intraday extremes or volume." : symbol.streams ? "Continuous schedule. Midnight UTC is a daily candle rollover. Product status checks every minute and may change during maintenance." : s.next == nil ? "No verified next transition. Trading availability varies by venue." : "Regular US cash session · Scheduled hours only. Excludes extended trading and unexpected halts.").font(.footnote).foregroundStyle(.secondary)
                     }.padding(24)
                 }
             }.presentationDetents([.medium,.large]).presentationBackground(.ultraThinMaterial).presentationDragIndicator(.visible)

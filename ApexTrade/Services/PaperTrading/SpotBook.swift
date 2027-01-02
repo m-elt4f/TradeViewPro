@@ -4,7 +4,7 @@ extension MarketQuote {
     func tradable(at now: Date = Date()) -> Bool {
         guard let market = SymbolCatalog.symbol(forID:symbolID),market.id == symbolID,
               market.streams,["USD","USDT"].contains(market.quoteCurrency) else { return false }
-        return freshness == .realTime && (-2..<60).contains(now.timeIntervalSince(timestamp)) && price.isFinite && price > 0
+        return freshness == .realTime && (-2..<60).contains(now.timeIntervalSince(timestamp)) && price.isFinite && price > 0 && price < 1e15 && high.isFinite && low.isFinite && low > 0 && low <= price && price <= high && volume.isFinite && volume >= 0
     }
 }
 

@@ -151,25 +151,31 @@ struct NativeChart: View {
                     .equatable()
                 Canvas { context, _ in
                 guard !frame.rows.isEmpty else { return }
-                func inks(_ context: GraphicsContext) {
-                var layer = context
-                layer.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
-                for item in drawings {
-                    let actual = working?.id == item.id ? working ?? item : item
-                    layer.paint(actual,in:frame,selected:item.id == selected)
-                }
+                var pending: DrawingObject?
+                var dot: CGPoint?
                 if editable, let tool = env.activeDrawingTool {
                     var anchors = draft
                     if let preview { anchors.append(preview) }
                     if anchors.count > 1 {
                         let kind: DrawingToolType = anchors.count < tool.requiredAnchorCount ? .trendLine : tool
-                        layer.paint(make(kind,anchors),in:frame,selected:true)
+                        pending = make(kind,anchors)
                     } else if let first = anchors.first {
-                        let p = frame.point(first)
-                        layer.fill(Path(ellipseIn:CGRect(x:p.x-5,y:p.y-5,width:10,height:10)),with:.color(.cyan))
-                        if tool.requiredAnchorCount == 1 { layer.paint(make(tool,anchors),in:frame,selected:true) }
+                        dot = frame.point(first)
+                        if tool.requiredAnchorCount == 1 { pending = make(tool,anchors) }
                     }
                 }
+                let active = working
+                func inks(_ context: GraphicsContext) {
+                    var layer = context
+                    layer.clip(to:Path(CGRect(x:0,y:0,width:frame.width,height:frame.bottom)))
+                    for item in drawings {
+                        let actual = active?.id == item.id ? active ?? item : item
+                        layer.paint(actual,in:frame,selected:item.id == selected)
+                    }
+                    if let p = dot {
+                        layer.fill(Path(ellipseIn:CGRect(x:p.x-5,y:p.y-5,width:10,height:10)),with:.color(.cyan))
+                    }
+                    if let pending { layer.paint(pending,in:frame,selected:true) }
                 }
                 inks(context)
                 drawCursor(&context,frame)
