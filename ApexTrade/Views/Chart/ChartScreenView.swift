@@ -9,6 +9,9 @@ struct ChartScreenView: View {
     @AppStorage("patterns") private var showPatterns = false
     private var viewport: ChartViewport { env.viewport }
     @State private var quick = false
+    @State private var intervals = false
+    @State private var more = false
+    @State private var afterMore: (() -> Void)?
     @State private var spread = false
     @State private var showFlow = false
     @State private var showOptions = false
@@ -89,6 +92,12 @@ struct ChartScreenView: View {
             .onChange(of:env.activeDrawingTool) { if env.activeDrawingTool != nil { quick = false } }
             .navigationBarHidden(true)
             .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
+            .sheet(isPresented:$intervals) { intervalPicker }
+            .sheet(isPresented:$more,onDismiss:{
+                let action = afterMore
+                afterMore = nil
+                action?()
+            }) { moreTools }
             .sheet(isPresented:$spread) { SpreadView(primary:env.selectedSymbol,bars:env.candles,timeframe:env.timeframe) }
             .sheet(isPresented:$showFlow) {
                 let data = source
@@ -173,20 +182,33 @@ struct ChartScreenView: View {
     }
 
     private var timeframeBar: some View {
-        Menu {
-            ForEach(Timeframe.allCases.filter { env.selectedSymbol.supports($0) }) { tf in
-                Button {
-                    let symbol = env.selectedSymbol
-                    ChartPreference(symbol,tf).store()
-                    Task { await env.loadChart(symbol:symbol,timeframe:tf) }
-                } label: {
-                    if env.timeframe == tf { Label(tf.rawValue,systemImage:"checkmark") }
-                    else { Text(tf.rawValue) }
-                }.accessibilityIdentifier("interval."+tf.rawValue)
-            }
-        } label: {
+        Button { intervals = true } label: {
             Text(env.timeframe.rawValue).font(.subheadline.bold()).frame(minWidth:40,minHeight:40).liquidGlassPill()
         }.accessibilityIdentifier("chart.interval").accessibilityLabel(env.timeframe.rawValue).accessibilityValue(env.timeframe.rawValue)
+    }
+
+    private var intervalPicker: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:76),spacing:10)],spacing:12) {
+                    ForEach(Timeframe.allCases.filter { env.selectedSymbol.supports($0) }) { tf in
+                        Button {
+                            intervals = false
+                            let symbol = env.selectedSymbol
+                            guard env.timeframe != tf else { return }
+                            ChartPreference(symbol,tf).store()
+                            Task { await env.loadChart(symbol:symbol,timeframe:tf) }
+                        } label: {
+                            Text(tf.rawValue).font(.headline.monospacedDigit())
+                                .frame(maxWidth:.infinity,minHeight:46)
+                                .background(tf == env.timeframe ? Color.cyan.opacity(0.23):Color.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:14))
+                        }.accessibilityIdentifier("interval."+tf.rawValue)
+                    }
+                }.padding()
+            }
+            .navigationTitle("Timeframe").navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { intervals = false } }
+        }.presentationDetents([.height(344),.large]).presentationDragIndicator(.visible)
     }
 
     private func badge(at date: Date) -> String {
@@ -311,38 +333,56 @@ struct ChartScreenView: View {
             Button { showIndicators = true } label: {
                 Image(systemName:"function").frame(width:39,height:42).contentShape(Rectangle())
             }.accessibilityLabel("Indicators").accessibilityIdentifier("chart.indicators")
-            Menu {
-                Button("Chart controls",systemImage:"slider.horizontal.3") { showOptions = true }
-                Button("Drawing favorites",systemImage:"star") { env.layoutMode = .single; quick = true }
-                Menu("Chart type",systemImage:env.chartType.iconName) {
-                    ForEach(ChartType.allCases) { type in
-                        Button(type.rawValue,systemImage:type.iconName) { env.layoutMode = .single; env.chartType = type }
-                    }
-                }
-                Menu("Layout",systemImage:"rectangle.split.2x2") {
-                    ForEach(MultiChartLayoutMode.allCases) { mode in
-                        Button(mode.rawValue) { reset(); env.layoutMode = mode }
-                    }
-                    Toggle("Sync Charts",isOn:Binding(get:{ env.isSynchronized },set:{ env.isSynchronized = $0 }))
-                    ForEach(env.savedLayouts) { layout in
-                        Button(layout.name) { reset(); Task { await env.restore(layout) } }
-                    }
-                    Button("Save Layout…") { showSaveLayoutAlert = true }
-                }
-                Section("Analysis") {
-                    Button("Spread…",systemImage:"chart.line.uptrend.xyaxis") { spread = true }
-                    Button("Flow",systemImage:"chart.bar.xaxis") { showFlow = true }
-                    Button("Signals",systemImage:"gauge.with.needle") { showAnalysisSheet = true }
-                }
-                Section {
-                    Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
-                    Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
-                    Button("Fullscreen",systemImage:"arrow.up.left.and.arrow.down.right") { isFullscreen = true }
-                }
-            } label: {
+            Button { more = true } label: {
                 Image(systemName:"ellipsis").frame(width:39,height:42).contentShape(Rectangle())
             }.accessibilityLabel("More").accessibilityIdentifier("chart.more")
         }.font(.body.weight(.medium)).liquidGlassPill()
+    }
+
+    private func choose(_ action: @escaping () -> Void) {
+        afterMore = action
+        more = false
+    }
+
+    private var moreTools: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button("Chart controls",systemImage:"slider.horizontal.3") { choose { showOptions = true } }
+                    Button("Drawing favorites",systemImage:"star") { choose { env.layoutMode = .single; quick = true } }
+                    Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false); more = false }.disabled(env.undoStack.isEmpty)
+                    Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true); more = false }.disabled(env.redoStack.isEmpty)
+                }
+                Section("Display") {
+                    NavigationLink {
+                        List(ChartType.allCases) { type in
+                            Button(type.rawValue,systemImage:type.iconName) {
+                                env.layoutMode = .single; env.chartType = type; more = false
+                            }
+                        }.navigationTitle("Chart type")
+                    } label: { Label(env.chartType.rawValue,systemImage:env.chartType.iconName) }
+                    NavigationLink {
+                        List {
+                            ForEach(MultiChartLayoutMode.allCases) { mode in
+                                Button(mode.rawValue) { reset(); env.layoutMode = mode; more = false }
+                            }
+                            Toggle("Sync Charts",isOn:Binding(get:{ env.isSynchronized },set:{ env.isSynchronized = $0 }))
+                            ForEach(env.savedLayouts) { layout in
+                                Button(layout.name) { reset(); more = false; Task { await env.restore(layout) } }
+                            }
+                            Button("Save Layout…") { choose { showSaveLayoutAlert = true } }
+                        }.navigationTitle("Layout")
+                    } label: { Label("Layout",systemImage:"rectangle.split.2x2") }
+                    Button("Fullscreen",systemImage:"arrow.up.left.and.arrow.down.right") { choose { isFullscreen = true } }
+                }
+                Section("Analysis") {
+                    Button("Spread…",systemImage:"chart.line.uptrend.xyaxis") { choose { spread = true } }
+                    Button("Flow",systemImage:"chart.bar.xaxis") { choose { showFlow = true } }
+                    Button("Signals",systemImage:"gauge.with.needle") { choose { showAnalysisSheet = true } }
+                }
+            }.navigationTitle("Chart tools").navigationBarTitleDisplayMode(.inline)
+             .toolbar { Button("Done") { more = false } }
+        }.presentationDetents([.fraction(0.79),.large]).presentationDragIndicator(.visible)
     }
 
     private var symbolSearchSheet: some View {

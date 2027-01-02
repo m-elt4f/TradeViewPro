@@ -28,6 +28,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout:6))
         app.buttons["Undo"].firstMatch.tap()
         app.more("Redo")
+        XCTAssertTrue(app.buttons["Redo"].firstMatch.waitForNonExistence(timeout:12))
         app.openMore()
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
     }
@@ -50,8 +51,10 @@ final class NavigationTests: XCTestCase {
         button.tap()
         let analyze = app.buttons["research.current"].firstMatch
         XCTAssertTrue(analyze.waitForExistence(timeout:10))
+        let analysisStart = ProcessInfo.processInfo.systemUptime
         analyze.tap()
         XCTAssertTrue(app.staticTexts["research.result"].firstMatch.waitForExistence(timeout:25))
+        print("UI elapsed chat submit to accessible result",ProcessInfo.processInfo.systemUptime-analysisStart)
         capture("Research")
         XCTAssertTrue(app.buttons["research.photo"].firstMatch.exists)
         app.buttons["research.close"].firstMatch.tap()
@@ -128,10 +131,12 @@ final class NavigationTests: XCTestCase {
         func location(_ x: CGFloat,_ y: CGFloat) -> XCUICoordinate {
             plot.coordinate(withNormalizedOffset:CGVector(dx:x,dy:y))
         }
+        let gestureStart = ProcessInfo.processInfo.systemUptime
         plot.pinch(withScale:1.45,velocity:1.5)
         location(0.3,0.4).press(forDuration:0.05,thenDragTo:location(0.55,0.4))
         location(0.45,0.45).press(forDuration:0.6)
         XCTAssertEqual(plot.value as? String,"Inspecting candle")
+        print("UI elapsed pinch, pan and held crosshair",ProcessInfo.processInfo.systemUptime-gestureStart)
         capture("Crosshair")
         location(0.4,0.4).tap()
         app.more("Drawing favorites")
@@ -194,6 +199,7 @@ final class NavigationTests: XCTestCase {
         capture("Tools")
         XCTAssertFalse(app.descendants(matching:.any)["chart.assistant"].firstMatch.exists)
         app.descendants(matching:.any)["Settings & API Keys"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:10))
         XCTAssertFalse(app.buttons["Replay welcome"].exists)
         app.tabBars.buttons["Charts"].tap()
         app.more("Chart controls")
@@ -216,6 +222,7 @@ final class NavigationTests: XCTestCase {
             menu.tap()
             let entry = app.descendants(matching:.any)["interval."+period].firstMatch
             if entry.waitForExistence(timeout:3) { entry.tap() } else { app.buttons[period].firstMatch.tap() }
+            XCTAssertTrue(entry.waitForNonExistence(timeout:12))
             verify(period)
         }
         select("5m")
@@ -250,13 +257,17 @@ extension XCUIApplication {
     @MainActor func openMore() {
         let menu = descendants(matching:.any)["chart.more"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout:15))
+        let start = ProcessInfo.processInfo.systemUptime
         menu.tap()
+        XCTAssertTrue(navigationBars["Chart tools"].waitForExistence(timeout:15))
+        print("UI elapsed more to accessible sheet",ProcessInfo.processInfo.systemUptime-start)
     }
     @MainActor func more(_ label: String) {
         openMore()
         let entry = buttons[label].firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout:12))
         entry.tap()
+        XCTAssertTrue(navigationBars["Chart tools"].waitForNonExistence(timeout:12))
     }
     @MainActor func submitInvite(_ code: String) {
         let field = secureTextFields["access.code"]

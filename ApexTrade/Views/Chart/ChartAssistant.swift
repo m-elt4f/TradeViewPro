@@ -93,7 +93,7 @@ struct ChartMessage: Identifiable {
     let rtl: Bool
     var thumbnail: CGImage?
     static func preview(_ bytes: Data) async -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(bytes as CFData,nil) else { return nil }
+        guard let source = CGImageSourceCreateWithData(bytes as CFData,nil),CGImageSourceGetCount(source)>0 else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source,0,[
             kCGImageSourceCreateThumbnailFromImageAlways:true,
             kCGImageSourceCreateThumbnailWithTransform:true,
@@ -265,7 +265,9 @@ private struct ResearchPanel: View {
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .onChange(of:thread.messages.last?.id,initial:true) {
-                        if let id = thread.messages.last?.id { proxy.scrollTo(id,anchor:.top) }
+                        let messages = thread.messages
+                        let first = messages.last?.user == false ? messages.dropLast().last:messages.last
+                        if let id = first?.id { proxy.scrollTo(id,anchor:.top) }
                     }
                 }
                 composer
