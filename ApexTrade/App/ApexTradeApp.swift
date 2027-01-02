@@ -44,7 +44,8 @@ struct ApexTradeApp: App {
                             }
                             _ = await feeds
                         }
-                } else { InviteView(access:access) }
+                } else if access.restoring { SessionCheckView(access:access) }
+                else { InviteView(access:access) }
             }
             .overlay { if phase == .background { Color.black.ignoresSafeArea() } }
             .onChange(of:phase) { if phase == .background { access.suspend() } }

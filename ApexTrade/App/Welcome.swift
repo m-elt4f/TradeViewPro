@@ -4,8 +4,7 @@ struct Welcome: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     let finish: () -> Void
     @State private var show = false
-    @State private var skipped = false
-    private var still: Bool { skipped || reduced || ProcessInfo.processInfo.arguments.contains("-stillIntro") }
+    private var still: Bool { reduced || ProcessInfo.processInfo.arguments.contains("-stillIntro") }
     private let bars: [(CGFloat,CGFloat)] = [(372,555),(417,507),(464,475),(512,481),(559,506),(607,541),(658,462),(703,421),(750,397),(799,417),(846,378),(893,344)]
     private func glass(_ title: String, _ size: CGFloat, _ delay: Double) -> some View {
         Text(title).font(.system(size:size,weight:.medium,design:.rounded))
@@ -59,8 +58,6 @@ struct Welcome: View {
                             Text("Continue").font(.headline).frame(width:205,height:48).liquidGlassPill(isActive:true)
                         }.buttonStyle(.plain)
                             .accessibilityIdentifier("intro.finish")
-                        Button("Skip animation") { skipped = true }
-                            .font(.footnote).opacity(still ? 0:0.85).disabled(still)
                     }.padding(.bottom,12)
                 }.frame(width:g.size.width,height:g.size.height)
             }

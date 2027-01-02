@@ -5,6 +5,28 @@ import Observation
     var value: MarketQuote?
 }
 
+struct ChartPreference: Equatable {
+    let symbol: MarketSymbol
+    let timeframe: Timeframe
+    init(_ symbol: MarketSymbol,_ interval: Timeframe) {
+        self.symbol = symbol
+        timeframe = symbol.supports(interval) ? interval:.m1
+    }
+    func store(in defaults: UserDefaults = .standard) {
+        defaults.set(["market":symbol.id,"interval":timeframe.rawValue],forKey:"chart.selection")
+    }
+    static func restore(from defaults: UserDefaults = .standard) -> Self? {
+        guard let record = defaults.dictionary(forKey:"chart.selection") as? [String:String],
+              let id = record["market"],let symbol = SymbolCatalog.symbol(forID:id),
+              let raw = record["interval"],let tf = Timeframe(rawValue:raw) else { return nil }
+        return Self(symbol,tf)
+    }
+}
+
+@Observable final class ChartViewport {
+    var value = Viewport()
+}
+
 /// Central @Observable application store wired into SwiftUI environment.
 /// Manages watchlists, chart layouts, indicators, drawings, alerts, paper trading, journal, and theme state.
 @MainActor
@@ -16,7 +38,10 @@ final class AppEnvironment {
     // Active Chart State
     var selectedSymbol: MarketSymbol = SymbolCatalog.usd[0]
     var timeframe: Timeframe = .h1
-    var chartType: ChartType = .candlestick
+    let viewport = ChartViewport()
+    var chartType: ChartType = .candlestick {
+        didSet { UserDefaults.standard.set(chartType.rawValue,forKey:"chart.kind") }
+    }
     var candles: [Candle] = []
     var dataFreshness: DataFreshness = .unavailable
     var lastErrorMessage: String?
@@ -169,6 +194,11 @@ final class AppEnvironment {
     }
 
     init(automatic: Bool = true) {
+        if let selection = ChartPreference.restore() {
+            selectedSymbol = selection.symbol
+            timeframe = selection.timeframe
+        }
+        if let kind = UserDefaults.standard.string(forKey:"chart.kind"),let chart = ChartType(rawValue:kind) { chartType = chart }
         if automatic { Task { await bootstrap() } }
     }
 
@@ -223,7 +253,10 @@ final class AppEnvironment {
         }
 
         if let state = await LocalStore.shared.load(PaperTradingEngine.self,key:"paper_v2") { paperEngine = state }
-        if !isLoadingChart && candles.isEmpty { await loadChart(symbol: selectedSymbol, timeframe: timeframe) }
+        if !isLoadingChart && candles.isEmpty {
+            if ChartPreference.restore() == nil, let id = recentSymbolIDs.first, let symbol = SymbolCatalog.symbol(forID:id) { selectedSymbol = symbol }
+            await loadChart(symbol:selectedSymbol,timeframe:timeframe)
+        }
     }
 
     // MARK: - Chart Loading & Live Streaming
@@ -384,7 +417,10 @@ final class AppEnvironment {
     var tape: [TradePrint] = []
 
     func loadChart(symbol: MarketSymbol, timeframe: Timeframe) async {
-        let timeframe = symbol.supports(timeframe) ? timeframe : Timeframe.m1
+        let preference = ChartPreference(symbol,timeframe)
+        preference.store()
+        let timeframe = preference.timeframe
+        if symbol.id != selectedSymbol.id || timeframe != self.timeframe { viewport.value = Viewport() }
         chartGeneration = nil
         chartThrough = Date()
         needsHistory = true

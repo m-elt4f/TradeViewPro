@@ -1,9 +1,5 @@
 import SwiftUI
 
-@Observable private final class ChartViewport {
-    var value = Viewport()
-}
-
 struct ChartScreenView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.colorScheme) private var colorScheme
@@ -11,7 +7,8 @@ struct ChartScreenView: View {
     @State private var showDrawingTools = false
     @State private var showSymbolPicker = false
     @AppStorage("patterns") private var showPatterns = false
-    @State private var viewport = ChartViewport()
+    private var viewport: ChartViewport { env.viewport }
+    @State private var quick = false
     @State private var spread = false
     @State private var showFlow = false
     @State private var showOptions = false
@@ -33,26 +30,22 @@ struct ChartScreenView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 10) {
-                if !isFullscreen {
+            VStack(spacing: 2) {
+                if env.layoutMode == .single && (quick || env.selectedDrawingID != nil || env.activeDrawingTool != nil) {
+                    HStack(spacing:2) {
+                        Button { showDrawingTools = true } label: { Image(systemName:"pencil.and.ruler").frame(width:38,height:44) }.accessibilityLabel("Drawing tools")
+                        QuickDrawingBar { showDrawingTools = true }
+                        Button {
+                            env.selectedDrawingID = nil; env.activeDrawingTool = nil; quick = false
+                        } label: { Image(systemName:"xmark").frame(width:38,height:44) }.accessibilityLabel("Close drawing controls")
+                    }.frame(height:44)
+                } else {
                     headerCard
-                    if vertical != .compact { timeframeBar }
                 }
-
-                if env.layoutMode == .single && !isFullscreen && vertical != .compact {
-                    QuickDrawingBar { showDrawingTools = true }.padding(.horizontal,12)
-                }
-
-                if isFullscreen {
-                    HStack { Text(env.selectedSymbol.ticker); SessionBadge(symbol:env.selectedSymbol); Spacer() }.padding(.horizontal)
-                }
-                // Main Chart Card with Drawing Overlay
+                // Reserve a single strip outside the plot so drawing coordinates stay stable.
                 ZStack {
                     if env.layoutMode == .single {
                         chartCanvas
-                            .overlay(alignment:.bottomLeading) {
-                                ChartNews(symbol:env.selectedSymbol).padding(.bottom,16)
-                            }
                     } else {
                         MultiChartLayoutView(mode: env.layoutMode)
                     }
@@ -81,10 +74,7 @@ struct ChartScreenView: View {
                         .padding()
                     }
                 }
-                .liquidGlassCard(cornerRadius: 20)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay { ChartAssistant(replay:replay) }
-                .padding(.horizontal, isFullscreen ? 0 : 4)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
                 if let replay, env.candles.count > 1 {
                     HStack {
                         Button(playing ? "Pause" : "Play") { playing.toggle() }
@@ -95,25 +85,9 @@ struct ChartScreenView: View {
                     }.padding(.horizontal)
                 }
 
-                if !isFullscreen {
-                    bottomToolbar
-                } else {
-                    HStack {
-                        Spacer()
-                        Button {
-                            withAnimation(.spring(duration: 0.25)) { isFullscreen = false }
-                        } label: {
-                            Label("Exit Fullscreen", systemImage: "arrow.down.right.and.arrow.up.left")
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .liquidGlassPill(isActive: true)
-                        }
-                        .padding(.trailing, 12)
-                    }
-                }
             }
-            .padding(.bottom, 8)
+            .overlay { ChartAssistant(replay:replay) }
+            .onChange(of:env.activeDrawingTool) { if env.activeDrawingTool != nil { quick = false } }
             .navigationBarHidden(true)
             .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
             .sheet(isPresented:$spread) { SpreadView(primary:env.selectedSymbol,bars:env.candles,timeframe:env.timeframe) }
@@ -152,31 +126,21 @@ struct ChartScreenView: View {
         let quote = replay == nil ? env.rowQuote(env.selectedSymbol) : nil
         let lastPrice = quote?.price ?? env.livePriceTick?.price ?? env.candles.last?.close
         let price = replay.flatMap { env.candles.prefix($0).last?.close } ?? lastPrice
-        return HStack(spacing: 8) {
+        return HStack(spacing:1) {
             Button { showSymbolPicker = true } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        MarketIcon(symbol:env.selectedSymbol,size:22)
-                        Text(env.selectedSymbol.ticker)
-                            .font(.headline.weight(.bold))
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        TimelineView(.periodic(from:.now,by:10)) { tick in
-                            Text(badge(at:tick.date))
-                        }
-                            .font(.system(size: 9, weight: .bold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(freshnessColor.opacity(0.22), in: Capsule())
-                            .foregroundStyle(freshnessColor)
+                VStack(alignment:.leading,spacing:2) {
+                    HStack(spacing:3) {
+                        Text(env.selectedSymbol.ticker).font(.subheadline.bold()).minimumScaleFactor(0.7)
+                        Image(systemName:"chevron.down").font(.system(size:8,weight:.heavy))
                     }
-                    Text("\(env.selectedSymbol.displayName) • \(env.selectedSymbol.exchange)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .buttonStyle(.plain)
+                    HStack(spacing:3) {
+                        Text(env.selectedSymbol.exchange).foregroundStyle(.secondary)
+                        TimelineView(.periodic(from:.now,by:10)) { tick in
+                            Text(badge(at:tick.date)).foregroundStyle(freshnessColor)
+                        }
+                    }.font(.system(size:9,weight:.semibold)).minimumScaleFactor(0.65)
+                }.frame(minWidth:66,idealWidth:90,minHeight:44,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("chart.symbol")
             .contextMenu {
                 Button("Add to Favorites") {
                     let id = env.selectedSymbol.id
@@ -188,43 +152,42 @@ struct ChartScreenView: View {
             }
 
             SessionBadge(symbol:env.selectedSymbol)
+            timeframeBar
             Spacer(minLength:0)
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text(price.map { PriceFormatter.format($0,precision:env.selectedSymbol.pricePrecision) } ?? "—")
-                    .font(.headline.monospacedDigit().weight(.bold))
+                    .font(.subheadline.monospacedDigit().weight(.bold))
                 if let q = quote {
                     Text(q.period + " " + PriceFormatter.signedPercent(q.changePercent))
-                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .font(.system(size:10,weight:.semibold).monospacedDigit())
                         .foregroundStyle(q.isPositive ? LiquidGlassTheme.bullish : LiquidGlassTheme.bearish)
                 }
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .liquidGlassCard(cornerRadius: 18)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
+            }.minimumScaleFactor(0.65).padding(.horizontal,4)
+            ChartNews(symbol:env.selectedSymbol)
+            if isFullscreen {
+                Button { isFullscreen = false } label: {
+                    Image(systemName:"arrow.down.right.and.arrow.up.left").frame(width:44,height:44)
+                }.accessibilityLabel("Exit Fullscreen")
+            } else { compactTools }
+        }.lineLimit(1).frame(height:44).padding(.horizontal,5)
     }
 
     private var timeframeBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Timeframe.allCases.filter { env.selectedSymbol.supports($0) }) { tf in
-                    Button {
-                        Task { await env.loadChart(symbol: env.selectedSymbol, timeframe: tf) }
-                    } label: {
-                        Text(tf.rawValue)
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .liquidGlassPill(isActive: env.timeframe == tf)
-                    }
-                    .buttonStyle(.plain)
-                }
+        Menu {
+            ForEach(Timeframe.allCases.filter { env.selectedSymbol.supports($0) }) { tf in
+                Button {
+                    let symbol = env.selectedSymbol
+                    ChartPreference(symbol,tf).store()
+                    Task { await env.loadChart(symbol:symbol,timeframe:tf) }
+                } label: {
+                    if env.timeframe == tf { Label(tf.rawValue,systemImage:"checkmark") }
+                    else { Text(tf.rawValue) }
+                }.accessibilityIdentifier("interval."+tf.rawValue)
             }
-            .padding(.horizontal, 12)
-        }
+        } label: {
+            Text(env.timeframe.rawValue).font(.subheadline.bold()).frame(minWidth:40,minHeight:40).liquidGlassPill()
+        }.accessibilityIdentifier("chart.interval").accessibilityValue(env.timeframe.rawValue)
     }
 
     private func badge(at date: Date) -> String {
@@ -263,7 +226,7 @@ struct ChartScreenView: View {
             .overlay {
                 if rows.isEmpty && !env.candles.isEmpty { Text(ticks > 0 ? "Waiting for trades" : "No price reversal yet") }
             }
-            .clipShape(RoundedRectangle(cornerRadius:16))
+            .clipped()
     }
 
     private var options: some View {
@@ -341,86 +304,46 @@ struct ChartScreenView: View {
         }
     }
 
-    private var bottomToolbar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button { showOptions = true } label: {
-                    Image(systemName:"slider.horizontal.3").padding(9).liquidGlassPill()
-                }.accessibilityLabel("Chart controls")
-                Menu {
-                    Button("Spread…") { spread = true }
+    private var compactTools: some View {
+        HStack(spacing:0) {
+            Button { env.layoutMode = .single; showDrawingTools = true } label: {
+                Image(systemName:"pencil.tip").frame(width:39,height:42).contentShape(Rectangle())
+            }.accessibilityLabel("Drawing tools").accessibilityIdentifier("chart.draw")
+            Button { showIndicators = true } label: {
+                Image(systemName:"function").frame(width:39,height:42).contentShape(Rectangle())
+            }.accessibilityLabel("Indicators").accessibilityIdentifier("chart.indicators")
+            Menu {
+                Button("Chart controls",systemImage:"slider.horizontal.3") { showOptions = true }
+                Button("Drawing favorites",systemImage:"star") { env.layoutMode = .single; quick = true }
+                Menu("Chart type",systemImage:env.chartType.iconName) {
                     ForEach(ChartType.allCases) { type in
-                        Button {
-                            env.layoutMode = .single
-                            env.chartType = type
-                        } label: {
-                            Label(type.rawValue, systemImage: type.iconName)
-                        }
+                        Button(type.rawValue,systemImage:type.iconName) { env.layoutMode = .single; env.chartType = type }
                     }
-                } label: {
-                    Label(env.chartType.rawValue, systemImage: env.chartType.iconName)
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .liquidGlassPill()
                 }
-
-                Button { showIndicators = true } label: {
-                    Label("Indicators (\(env.activeIndicators.filter(\.isEnabled).count))", systemImage: "function")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .liquidGlassPill()
-                }
-
-                Button { env.layoutMode = .single; showDrawingTools = true } label: {
-                    Label(env.activeDrawingTool?.rawValue ?? "Draw", systemImage: "pencil.and.ruler")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .liquidGlassPill(isActive: env.activeDrawingTool != nil)
-                }
-
-                Button { showFlow = true } label: {
-                    Label("Flow",systemImage:"chart.bar.xaxis").font(.caption.bold()).padding(9).liquidGlassPill()
-                }
-                Button { showAnalysisSheet = true } label: {
-                    Label("Signals", systemImage: "gauge.with.needle")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .liquidGlassPill()
-                }
-
-                Menu {
+                Menu("Layout",systemImage:"rectangle.split.2x2") {
                     ForEach(MultiChartLayoutMode.allCases) { mode in
                         Button(mode.rawValue) { reset(); env.layoutMode = mode }
                     }
-                    Divider()
-                    Toggle("Sync Charts", isOn: Binding(get: { env.isSynchronized }, set: { env.isSynchronized = $0 }))
+                    Toggle("Sync Charts",isOn:Binding(get:{ env.isSynchronized },set:{ env.isSynchronized = $0 }))
                     ForEach(env.savedLayouts) { layout in
                         Button(layout.name) { reset(); Task { await env.restore(layout) } }
                     }
                     Button("Save Layout…") { showSaveLayoutAlert = true }
-                } label: {
-                    Label("Layout", systemImage: "rectangle.split.2x2")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .liquidGlassPill()
                 }
-
-                Button {
-                    withAnimation(.spring(duration: 0.25)) { isFullscreen = true }
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.caption.weight(.semibold))
-                        .padding(9)
-                        .liquidGlassPill()
+                Section("Analysis") {
+                    Button("Spread…",systemImage:"chart.line.uptrend.xyaxis") { spread = true }
+                    Button("Flow",systemImage:"chart.bar.xaxis") { showFlow = true }
+                    Button("Signals",systemImage:"gauge.with.needle") { showAnalysisSheet = true }
                 }
-            }
-            .padding(.horizontal, 12)
-        }
+                Section {
+                    Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
+                    Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
+                    Button("Fullscreen",systemImage:"arrow.up.left.and.arrow.down.right") { isFullscreen = true }
+                }
+            } label: {
+                Image(systemName:"ellipsis").frame(width:39,height:42).contentShape(Rectangle())
+            }.accessibilityLabel("More").accessibilityIdentifier("chart.more")
+        }.font(.body.weight(.medium)).liquidGlassPill()
     }
 
     private var symbolSearchSheet: some View {

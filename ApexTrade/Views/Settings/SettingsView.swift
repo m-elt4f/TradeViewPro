@@ -8,12 +8,9 @@ struct SettingsView: View {
     @State private var saveBanner: String?
     @State private var cacheSizeText = "0 KB"
 
-    @State private var welcome = false
     var body: some View {
         Form {
             Section("Appearance") {
-                Button("Replay welcome",systemImage:"play.circle") { welcome = true }
-                    .fullScreenCover(isPresented:$welcome) { Welcome { welcome = false } }
                 Picker("Theme", selection: Binding(
                     get: { env.preferredScheme },
                     set: {
@@ -65,7 +62,7 @@ struct SettingsView: View {
             }
 
             Section("About Trade World") {
-                LabeledContent("Version", value: "1.0 Beta 5")
+                LabeledContent("Version", value: "1.0 Beta 6")
                 LabeledContent("Privacy", value: "Local storage • Optional online translation")
                 LabeledContent("Real-money execution", value: "Disabled (Paper Only)")
             }

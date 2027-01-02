@@ -34,12 +34,15 @@ enum SessionVault {
         kSecAttrService as String:"com.apextrade.personal.access",
         kSecAttrAccount as String:"session"
     ]
-    static func read() -> String? {
+    static func read() -> String? { try? load() }
+    static func load() throws -> String? {
         var q = query
         q[kSecReturnData as String] = true
         var result: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary,&result) == errSecSuccess,let bytes = result as? Data else { return nil }
-        return String(data:bytes,encoding:.utf8)
+        let status = SecItemCopyMatching(q as CFDictionary,&result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess,let bytes = result as? Data, let token = String(data:bytes,encoding:.utf8) else { throw AccessError.storage }
+        return token
     }
     static func clear() { SecItemDelete(query as CFDictionary) }
     static func save(_ token: String) throws {
@@ -93,34 +96,52 @@ enum AccessAPI {
 @MainActor @Observable final class AccessModel {
     private(set) var model: AppEnvironment?
     private(set) var seen: Bool
+    private(set) var restoring = true
+    @ObservationIgnored private var parked: AppEnvironment?
+    static func onboarded(_ defaults: UserDefaults) -> Bool {
+        ["intro.completed","intro.build5","intro.build4"].contains { defaults.bool(forKey:$0) }
+    }
     init() {
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-testIntro") {
-            UserDefaults.standard.removeObject(forKey:"intro.build5")
+            for key in ["intro.completed","intro.build5","intro.build4"] { UserDefaults.standard.removeObject(forKey:key) }
             SessionVault.clear()
         }
         #endif
-        seen = UserDefaults.standard.bool(forKey:"intro.build5")
+        seen = Self.onboarded(.standard)
+        if seen { UserDefaults.standard.set(true,forKey:"intro.completed") }
     }
     private(set) var busy = false
     private(set) var message = ""
     private var epoch = 0
     private var deadline = Date.distantPast
     func proceed() {
-        UserDefaults.standard.set(true,forKey:"intro.build5")
+        UserDefaults.standard.set(true,forKey:"intro.completed")
+        restoring = false
         seen = true
     }
-    func suspend() { epoch += 1; model?.stopWork(); model = nil; busy = false }
+    func suspend() {
+        epoch += 1
+        if let model { parked = model; restoring = true }
+        model = nil
+        busy = false
+    }
+    private func invalidate() {
+        model?.stopWork(); parked?.stopWork()
+        model = nil; parked = nil; restoring = false
+        SessionVault.clear()
+    }
     func check(_ code: String? = nil) async {
         guard seen,!busy else { return }
-        guard let value = code ?? SessionVault.read() else {
-            if model != nil { suspend(); message = AccessError.storage.rawValue }
-            return
-        }
         let generation = epoch
         busy = true; message = ""
         defer { if generation == epoch { busy = false } }
         do {
+            guard let value = try code ?? SessionVault.load() else {
+                model?.stopWork(); parked?.stopWork(); parked = nil; model = nil
+                restoring = false
+                return
+            }
             let result = try await AccessAPI.send(code == nil ? "validate":"activate",value:value)
             guard epoch == generation,!Task.isCancelled else { return }
             if code != nil {
@@ -128,12 +149,16 @@ enum AccessAPI {
                 try SessionVault.save(token)
             }
             deadline = Date(timeIntervalSince1970:result.expiry/1000)
-            if model == nil { model = AppEnvironment() }
+            if model == nil { model = parked ?? AppEnvironment() }
+            parked = nil; restoring = false
         } catch {
             guard epoch == generation,!Task.isCancelled else { return }
             let problem = error as? AccessError ?? .offline
-            if problem == .denied && code == nil { SessionVault.clear() }
-            model?.stopWork(); model = nil; message = problem.rawValue
+            if code == nil {
+                if problem == .denied { invalidate() }
+                else { if let model { parked = model }; model = nil; restoring = true }
+            }
+            message = problem.rawValue
         }
     }
     func monitor() async {
@@ -142,10 +167,24 @@ enum AccessAPI {
             let wait = model == nil ? 30.0:min(30.0,max(0,deadline.timeIntervalSinceNow))
             do { try await Task.sleep(for:.seconds(wait)) } catch { return }
             if model != nil {
-                if deadline <= Date() { model?.stopWork(); model = nil; SessionVault.clear(); message = AccessError.denied.rawValue }
+                if deadline <= Date() { invalidate(); message = AccessError.denied.rawValue }
                 else { await check() }
             }
         }
+    }
+}
+
+struct SessionCheckView: View {
+    let access: AccessModel
+    var body: some View {
+        VStack(spacing:16) {
+            if access.message.isEmpty || access.busy { ProgressView("Checking access…") }
+            else {
+                Text(access.message).multilineTextAlignment(.center)
+                Button("Retry") { Task { await access.check() } }.buttonStyle(.borderedProminent)
+            }
+        }.padding().frame(maxWidth:.infinity,maxHeight:.infinity)
+         .background(Color.black.ignoresSafeArea()).environment(\.colorScheme,.dark)
     }
 }
 
@@ -179,7 +218,7 @@ struct InviteView: View {
                     if access.busy { ProgressView("Verifying access…") }
                     if !access.message.isEmpty {
                         Text(access.message).foregroundStyle(.orange).accessibilityIdentifier("access.error")
-                        Button("Retry saved session") { Task { await access.check() } }.disabled(access.busy || SessionVault.read() == nil)
+
                     }
                 }.padding(28).padding(.top,10).frame(maxWidth:490).frame(maxWidth:.infinity)
             }.scrollDismissesKeyboard(.interactively)
