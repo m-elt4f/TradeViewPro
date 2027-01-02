@@ -2,7 +2,25 @@
 
 ## Beta 11
 
-Restored minimum position span and separated zone fills from foreground marks. Versioned Full Candle preference. Baseline from run 53306513741. Run 53335539379 completed with one UI retry on the lock toggle. Inspected dark and light wick fixtures and selected and resting positions. Isolated the native switch touch target and added a state wait. Added a second binary search for the end of visible indicator series. Awaiting clean regression evidence.
+[Released v1.0.0-beta.11](https://github.com/m-elt4f/TradeViewPro/releases/tag/v1.0.0-beta.11) from 8ba1fa2e4bebb78a0cb7f93cbcead5c8ddca52f9. [Final run 53340439434](https://github.com/m-elt4f/TradeViewPro/actions/runs/53340439434) passed 72 unit/integration and 13 UI tests on iPhone 17 Pro Max without skips, retries or failures. The separate local Node access regression passed. The first job lacked a runner. Preliminary run 53335539379 needed one retry on the lock switch. Isolated the native toggle and waited for its accessibility value. The final run also verifies Tools and Settings navigation bar heights.
+
+Downloaded the public TradeWorld-v1.0-Beta11.ipa to Windows Downloads. SHA-256 ea4bc7d2118df8cfe9bd78c54152eca1b2777a9385c33e7c372e70a6d51ce055 matched the CI artifact, GitHub digest and SHA256SUMS.txt. Verified 3,306,624 bytes, nine CRCs, unsigned arm64 iOS device Mach-O, 100755 permissions, 1.0.0 build 11 and com.apextrade.personal.app. Compared with Beta 10 icons, minimum OS, paths and permissions. Public key and onboarding identifiers retained.
+
+| Same simulator workload | Beta 10 (53306513741) | Beta 11 final |
+|---|---:|---:|
+| Dense overlay, 20 steps, ms | 24 | 27 |
+| Viewport, 500 operations, ms | 2 | 1 |
+| EMA40, 40,000 closes, ms | 9 | 7 |
+| Peak physical memory during EMA, kB | 112400 | 115002 |
+| Markets drag/deceleration, s | 2.473 | 2.485 |
+| Two swipes, automation s | 6.032 | 6.195 |
+| Pinch, pan and crosshair, automation s | 8.590 | 7.510 |
+| More to accessible sheet, mean s | 2.993 | 3.074 |
+| Chat to accessible reply, s | 1.849 | 2.095 |
+| Callback intervals above 50 ms | 101/1367 | 80/1257 |
+| Longest callback interval, ms | 1093 | 1387 |
+
+The dense test projects 96 anchors and four series. Its relative standard deviation was 17.9% in Beta 10 and 23.1% in the final build. The preliminary Beta 11 run measured 18 ms. Hosted-runner variation precludes a general speedup claim. The label pass borrows occupied rectangles once per placement, the loupe bounds its candle iteration and visible series use two binary searches. Indicator formulas stayed unchanged. Journey-wide callback measurements include automation, idle time, transitions and system work. They cannot pinpoint the longest stall or measure device FPS. Next investigate long gaps with Instruments on hardware. No device, energy or exhaustive accessibility testing. See [reviewed images](docs/FEATURES.md#beta-11). Local evidence under build/53340439434.
 
 ## Beta 10
 

@@ -1,6 +1,6 @@
 # Trade World
 
-Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 10 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
+Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts directly from local candle and trade data. Beta 11 requires an online invitation. There is no brokerage integration, advertising or paid AI service.
 
 - [Build and signing](docs/INSTALLATION.md)
 - [Provider coverage and sample boundaries](docs/API_KEYS_AND_LICENSING.md)
@@ -8,7 +8,15 @@ Native iPhone market analysis and paper trading. SwiftUI Canvas draws charts dir
 - [Engineering handoff and verification](PROGRESS.md)
 - [Actions](https://github.com/m-elt4f/TradeViewPro/actions) · [Releases](https://github.com/m-elt4f/TradeViewPro/releases)
 
-## Trade World 1.0 Beta 10
+## Trade World 1.0 Beta 11
+
+[Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.11/TradeWorld-v1.0-Beta11.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.11/SHA256SUMS.txt) · [85 simulator tests passed](https://github.com/m-elt4f/TradeViewPro/actions/runs/53340439434)
+
+One-tap ranges include both wicks. Choose Body in Drawings → Style to measure open to close. Position shading stays behind candles after deselection. Screen titles and comparable controls now share compact native sizing.
+
+[Visual evidence](docs/FEATURES.md#beta-11) · [Measurements](PROGRESS.md#beta-11). Simulator gesture automation took 7.51 s versus 8.59 s in Beta 10. The dense benchmark rose from 24 to 27 ms. No physical-device measurements.
+
+## Previous · Trade World 1.0 Beta 10
 
 [Download the unsigned IPA](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.10/TradeWorld-v1.0-Beta10.ipa) · [SHA-256](https://github.com/m-elt4f/TradeViewPro/releases/download/v1.0.0-beta.10/SHA256SUMS.txt) · [83 passing iPhone 17 Pro Max simulator tests](https://github.com/m-elt4f/TradeViewPro/actions/runs/53306513741)
 

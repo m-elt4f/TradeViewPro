@@ -1,5 +1,31 @@
 # Implementation report
 
+## Beta 11
+
+The shared Desk styles use inline navigation titles, Dynamic Type text roles, 48-point minimum list rows and 44-point control targets. Lists can grow for wrapped text. Comparable filters and information sheets share modifiers. Native menus keep system sizing. See [Drawings, Indicators, More, ratio, risk, Settings, Status and Controls](beta11/Menus.png). Reviewed primary tabs, tickets, analysis, English and Dari chat, news, calendar, access and welcome. Some simulator feeds were unavailable or stale. The earlier run also showed populated markets. Coverage includes representative layouts, not every language, orientation and text size combination.
+
+### One-tap ranges
+
+Date and Price Range, Price Range and Date Range default to the same bar’s low and high on eligible source charts. The new preference ignores the old Body default because an explicit legacy Body choice is indistinguishable. Reselect Body in Drawings → Style if preferred. Existing snapshots and manual drawings remain intact. The first and last edges use the rendered width. Duration uses the source interval. Tests include adjacent bars, panning, zoom, log scale, rotation, serialization and 5m through 4h.
+
+![Production Canvas rendered in the simulator with controlled five-minute bullish, bearish and doji test bars, dark and light](beta11/Wicks.png)
+
+### Position drawings
+
+Beta 8 reserved horizontal space. Beta 10 allowed nearly zero width and multiplied already translucent fills by style opacity. Beta 11 reserves up to 84 points as a minimum display span, limited by plot width, with matching hit geometry. The stored time and price anchors remain unchanged. New placements accept either order of two levels straddling entry. Invalid saved levels remain editable with a warning. A separate underlay keeps fills behind candles. The foreground draws borders, one entry line and price badges. Select to see details and handles. The ratio lock and demo sizing use the original price calculations.
+
+**Beta 10 selected Long and Short**
+
+![Earlier simulator capture](beta11/Before.png)
+
+**Beta 11 selected and deselected Long, then selected and deselected Short**
+
+![BTC-USD on the simulator with existing personal chart overlays from earlier UI tests](beta11/Positions.png)
+
+![Dark and light landscape](beta11/Wide.png)
+
+These are independent simulator captures. Market prices and other drawings differ between runs. [85 tests passed](https://github.com/m-elt4f/TradeViewPro/actions/runs/53340439434). [Performance and verification](../PROGRESS.md#beta-11).
+
 ## Beta 10
 
 ### Measuring one candle
