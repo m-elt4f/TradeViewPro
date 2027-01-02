@@ -128,7 +128,7 @@ extension GraphicsContext {
         if f.synthetic && [.anchoredVWAP,.fixedProfile,.anchoredProfile,.barsPattern,.ghostFeed].contains(item.type) {
             panel(["Switch to OHLC candles"],at:a,in:f,color:color); return
         }
-        let bars = item.sample(f)
+        let bars = [.anchoredVWAP,.fixedProfile,.anchoredProfile,.barsPattern,.ghostFeed].contains(item.type) ? item.sample(f):f.rows
         func guide(_ p: CGPoint,_ q: CGPoint) { line(p,q,color,item.lineWidth,dash:style.dash) }
         switch item.type {
         case .sector:
@@ -137,17 +137,21 @@ extension GraphicsContext {
             guide(a,points[2])
         case .datePrice,.dateRange,.priceRange,.positionForecast:
             let start = item.anchors[0],end = item.anchors[1]
-            let count = Int(abs(f.coordinate(end.time)-f.coordinate(start.time)).rounded())
-            let interval = Duration.seconds(abs(end.time-start.time)).formatted(.time(pattern:.hourMinuteSecond))
             var lines = [String]()
-            if item.type == .positionForecast { lines.append("Manual scenario") }
-            if item.type != .dateRange { lines.append("Δ "+Study.price(end.price-start.price)+" → "+Study.change(start.price,end.price)) }
-            if item.type != .priceRange { lines.append("\(count) bars · "+interval) }
-            if item.type == .datePrice {
-                let box = CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(a.x-b.x),height:abs(a.y-b.y))
-                fill(Path(box),with:.color(color.opacity(0.12))); stroke(Path(box),with:.color(color),style:style)
+            if selected {
+                let count = item.candleInterval != nil ? 1:Int(abs(f.coordinate(end.time)-f.coordinate(start.time)).rounded())
+                let interval = Duration.seconds(abs(end.time-start.time)).formatted(.time(pattern:.hourMinuteSecond))
+                if item.type == .positionForecast { lines.append("Manual scenario") }
+                if item.type != .dateRange { lines.append("Δ "+Study.price(end.price-start.price)+" → "+Study.change(start.price,end.price)) }
+                if item.type != .priceRange { lines.append("\(count) \(count == 1 ? "bar":"bars") · "+interval) }
             }
-            if item.type == .dateRange { guide(a,CGPoint(x:b.x,y:a.y)); guide(CGPoint(x:b.x,y:a.y),b) }
+            if item.type == .datePrice || item.candleInterval != nil {
+                let box = CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(a.x-b.x),height:abs(a.y-b.y))
+                fill(Path(box),with:.color(color.opacity(0.12))); stroke(Path(box),with:.color(color),style:item.candleInterval == nil ? style:StrokeStyle(lineWidth:min(1.25,item.lineWidth),dash:style.dash))
+            }
+            if item.candleInterval != nil {
+                if abs(a.y-b.y) < 0.8 { guide(a,b) }
+            } else if item.type == .dateRange { guide(a,CGPoint(x:b.x,y:a.y)); guide(CGPoint(x:b.x,y:a.y),b) }
             else { guide(a,b) }
             if item.type == .positionForecast {
                 fill(Path(ellipseIn:CGRect(x:b.x-5,y:b.y-5,width:10,height:10)),with:.color(color))

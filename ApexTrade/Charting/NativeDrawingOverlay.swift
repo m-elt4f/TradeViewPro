@@ -6,7 +6,7 @@ extension DrawingToolType {
 
 extension DrawingObject {
     func hit(_ p: CGPoint, frame f: ChartFrame) -> Bool {
-        let points = anchors.map(f.point)
+        let points = handles(in:f)
         guard let a = points.first, points.count >= type.requiredAnchorCount else { return false }
         let b = points.count > 1 ? points[1] : a
         let c = points.count > 2 ? points[2] : b
@@ -31,7 +31,10 @@ extension DrawingObject {
         case .sector: return near(a,b) || near(a,c) || sectorPath(a,b,c).contains(p)
         case .anchoredVWAP,.anchoredProfile,.barsPattern,.ghostFeed:
             return studyHit(p,f,points)
-        case .rectangle,.supportResistanceZone,.longPosition,.shortPosition:
+        case .longPosition,.shortPosition:
+            let zones = PositionBounds(a,b,c)
+            return zones.target.union(zones.stop).insetBy(dx:-10,dy:-10).contains(p)
+        case .rectangle,.supportResistanceZone:
             let left = type == .supportResistanceZone ? 0 : min(a.x,b.x,c.x)
             let right = type == .supportResistanceZone ? f.width : max(a.x,b.x,c.x,points.count == 3 ? a.x+45 : a.x)
             return (left-9...right+9).contains(p.x) && (min(a.y,b.y,c.y)-9...max(a.y,b.y,c.y)+9).contains(p.y)
@@ -82,7 +85,7 @@ private extension Color {
 
 extension GraphicsContext {
     func paint(_ object: DrawingObject, in f: ChartFrame, selected: Bool) {
-        let points = object.anchors.map { f.point($0) }
+        let points = object.handles(in:f)
         guard let a = points.first, points.count >= object.type.requiredAnchorCount else { return }
         let b = points.count >= 2 ? points[1] : a
         let c = points.count >= 3 ? points[2] : b
@@ -103,27 +106,34 @@ extension GraphicsContext {
             fill(Path(box),with:.color(color.opacity(0.16)))
             stroke(Path(box),with:.color(color),style:StrokeStyle(lineWidth:w,dash:dash))
         case .longPosition, .shortPosition:
-            let left = min(a.x,b.x,c.x), right = max(a.x+45,b.x,c.x)
-            let labelX = min(f.width,max(0,right))
-            line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w)
+            let regions = PositionBounds(a,b,c)
             guard let plan = PositionPlan(object) else {
                 line(a,b,.orange,w); line(a,c,.orange,w)
                 f.labels?.add(object.type == .longPosition ? "Long · SL < Entry < TP":"Short · TP < Entry < SL",a,.orange,selected ? 3:1)
                 if selected { for p in points { fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.orange)) } }
                 return
             }
-            for (p,tint) in [(b,Color(hex:"#E63951")),(c,Color(hex:"#00AB64"))] {
-                let zone = Path(CGRect(x:left,y:min(p.y,a.y),width:right-left,height:abs(p.y-a.y)))
-                fill(zone,with:.color(tint.opacity(0.22*object.opacity)))
-                stroke(zone,with:.color(tint.opacity(object.opacity)),style:StrokeStyle(lineWidth:w,dash:dash))
+            let left = regions.target.minX, right = regions.target.maxX
+            guard right >= -8 && left <= f.width+8 else { return }
+            let gain = Color(hex:f.light ? "#008558":"#18D799")
+            let loss = Color(hex:f.light ? "#CF203F":"#FF5268")
+            let alpha = max(0.35,object.opacity)
+            for (zone,tint,outer) in [(regions.stop,loss,b.y),(regions.target,gain,c.y)] {
+                fill(Path(zone),with:.color(tint.opacity((f.light ? 0.20:0.24)*alpha)))
+                var edge = Path()
+                edge.move(to:CGPoint(x:left,y:a.y))
+                edge.addLine(to:CGPoint(x:left,y:outer))
+                edge.addLine(to:CGPoint(x:right,y:outer))
+                edge.addLine(to:CGPoint(x:right,y:a.y))
+                stroke(edge,with:.color(tint.opacity(alpha*0.86)),style:StrokeStyle(lineWidth:min(1.5,w*0.65),dash:dash))
             }
-            line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,w+0.5)
-            if right >= 0 && left <= f.width {
-                let rank = selected ? 3:1
-                let rr = selected ? String(format:" · 1 : %.2f",plan.ratio):""
-                f.labels?.add("Entry "+Study.price(plan.entry)+rr,CGPoint(x:labelX,y:a.y),color,rank)
-                f.labels?.add("TP "+Study.price(plan.target)+(selected ? String(format:"  +%.2f%%",plan.reward/plan.entry*100):""),CGPoint(x:labelX,y:c.y),.green,rank)
-                f.labels?.add("SL "+Study.price(plan.stop)+(selected ? String(format:"  −%.2f%%",plan.risk/plan.entry*100):""),CGPoint(x:labelX,y:b.y),.red,rank)
+            self.line(CGPoint(x:left,y:a.y),CGPoint(x:right,y:a.y),color,min(w,3))
+            f.labels?.axis("Entry",plan.entry,a.y,selected)
+            f.labels?.axis("TP",plan.target,c.y,selected)
+            f.labels?.axis("SL",plan.stop,b.y,selected)
+            if selected {
+                let detail = String(format:"1 : %.2f\nTP +%.2f%%  SL −%.2f%%",plan.ratio,plan.reward/plan.entry*100,plan.risk/plan.entry*100)
+                f.labels?.add(detail,CGPoint(x:min(f.width,max(0,right)),y:a.y),color,3)
             }
         case .fibRetracement, .fibExtension, .fibChannel:
             for ratio in DrawingObject.ratios {
@@ -163,6 +173,7 @@ extension GraphicsContext {
         }
         if selected && !object.isLocked {
             for p in points where !object.type.free || p == a || p == points.last {
+                f.labels?.reserve(CGRect(x:p.x-6,y:p.y-6,width:12,height:12))
                 fill(Path(ellipseIn:CGRect(x:p.x-7,y:p.y-7,width:14,height:14)),with:.color(.black))
                 fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.white))
                 fill(Path(ellipseIn:CGRect(x:p.x-4,y:p.y-4,width:8,height:8)),with:.color(color))

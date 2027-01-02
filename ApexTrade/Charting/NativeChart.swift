@@ -9,6 +9,8 @@ struct Viewport: Equatable {
 
     func position(_ data: [Candle]) -> Double {
         guard let right, offset > 0, !data.isEmpty else { return offset }
+        let hint = data.count-1-Int(offset)
+        if hint >= 0 && data[hint].timestamp == right { return offset }
         let i = ChartFrame.lowerBound(data,right.timeIntervalSince1970)
         return max(0,Double(data.count-1-i) + offset.truncatingRemainder(dividingBy:1))
     }
@@ -36,6 +38,9 @@ struct ChartFrame {
     let width, height, dx, bottom: CGFloat
     let low, span, base: Double
     let scale: String
+    var interval:Timeframe?
+    var volumeScale:Double?
+    var axisPrecision:Int?
     var labels: ChartLabels?
     var light = false
     private var cachedStudies: StudyCache?
@@ -58,9 +63,12 @@ struct ChartFrame {
         dx = width * (view.projection ? 0.74 : 1) / max(1,visible)
         var minP = slice.first?.low ?? 0, maxP = slice.first?.high ?? 1
         slice.withUnsafeBufferPointer { buffer in
-            for index in buffer.indices {
-                if buffer[index].low < minP { minP = buffer[index].low }
-                if buffer[index].high > maxP { maxP = buffer[index].high }
+            var index = 1
+            while index < buffer.count {
+                let candle = buffer[index]
+                if candle.low < minP { minP = candle.low }
+                if candle.high > maxP { maxP = candle.high }
+                index += 1
             }
         }
         for level in levels where level.isFinite { minP = min(minP,level); maxP = max(maxP,level) }
@@ -153,13 +161,15 @@ struct NativeChart: View {
     @AppStorage("chart.scale") private var scale = "Linear"
     @AppStorage("chart.up") private var up = "#13BB94"
     @AppStorage("chart.down") private var down = "#F43F5E"
+    @AppStorage("drawing.fullCandle") private var fullCandle = false
     @AppStorage("drawing.wicks") private var wickSnap = true
     @AppStorage("drawing.snap") private var magnet = false
 
     var body: some View {
         GeometryReader { geo in
-            let frame = chartFrame(geo.size)
             let drawings = editable ? env.drawings.filter { $0.symbolID == env.selectedSymbol.id && $0.hidden != true } : []
+            let positionAxis = drawings.contains { $0.isPosition } || (editable && (env.activeDrawingTool == .longPosition || env.activeDrawingTool == .shortPosition))
+            let frame = chartFrame(geo.size,positionAxis:positionAxis)
             let selected = editable ? env.selectedDrawingID : nil
             let prices = PriceLayer(f:frame,outputs:outputs,type:type,precision:precision,findings:findings,up:up,down:down)
             ZStack {
@@ -205,8 +215,8 @@ struct NativeChart: View {
                 prices.annotate(frame)
                 drawCursor(&context,frame)
                 frame.labels?.paint(context,frame)
-                if let anchor = focus,frame.width > 98,frame.bottom > 70 {
-                    let p = frame.point(anchor)
+                if positionAxis { frame.labels?.paintAxis(context,frame,precision:precision) }
+                if let p = focusPoint(frame),frame.width > 98,frame.bottom > 70 {
                     let side = min(114,frame.width*0.47,frame.bottom-12)
                     let box = CGRect(x:p.x > frame.width/2 ? 6 : frame.width-side-6,y:6,width:side,height:side)
                     let lens = Path(roundedRect:box,cornerRadius:18)
@@ -231,7 +241,7 @@ struct NativeChart: View {
                     ChartCadence().frame(width:2,height:2).allowsHitTesting(false)
                 }
                 #endif
-                if focus != nil {
+                if focusPoint(frame) != nil {
                     Color.clear.accessibilityElement().accessibilityIdentifier("drawing.loupe").allowsHitTesting(false)
                 }
             }
@@ -253,8 +263,13 @@ struct NativeChart: View {
         .clipped()
     }
 
-    private func chartFrame(_ size: CGSize) -> ChartFrame {
+    private func chartFrame(_ size: CGSize,positionAxis:Bool) -> ChartFrame {
         var frame = ChartFrame(data,view,size,scale,oscillator:outputs.contains { !$0.isOverlay },levels:levels)
+        if editable {
+            frame.interval = snapSource ? env.timeframe:nil
+            frame.axisPrecision = positionAxis ? precision:nil
+        }
+        if type == .volume { frame.volumeScale = frame.rows.reduce(0.0) { max($0,$1.volume) } }
         frame.light = appearance == .light
         frame.analysis = analysis
         frame.synthetic = [.heikinAshi,.renko,.range,.kagi,.pointFigure].contains(type)
@@ -267,10 +282,10 @@ struct NativeChart: View {
                       text:env.penText,inkStyle:env.penStyle)
     }
 
-    private var focus: DrawingAnchor? {
+    private func focusPoint(_ f:ChartFrame) -> CGPoint? {
         guard start != nil else { return nil }
-        if let i = moving,let item = working ?? original,item.anchors.indices.contains(i) { return item.anchors[i] }
-        return preview ?? (drawingStroke ? draft.last:nil)
+        if let i = moving,let item = working ?? original,item.anchors.indices.contains(i) { return item.handles(in:f)[i] }
+        return (preview ?? (drawingStroke ? draft.last:nil)).map(f.point)
     }
 
     private func clearGesture() {
@@ -288,7 +303,12 @@ struct NativeChart: View {
     private func place(_ tool: DrawingToolType,_ p: CGPoint,_ f: ChartFrame) {
         if !tool.free { draft.append(f.anchor(p,magnet:magnet)) }
         guard draft.count >= tool.requiredAnchorCount else { return }
-        let object = make(tool,draft)
+        var object = make(tool,draft)
+        if object.isPosition,object.anchors.count == 3 {
+            let end = abs(draft[1].time-draft[0].time) > abs(draft[2].time-draft[0].time) ? draft[1].time:draft[2].time
+            object.anchors[1].time = end
+            object.anchors[2].time = end
+        }
         env.editDrawings { $0.append(object) }
         env.selectDrawing(object)
         draft = []
@@ -304,8 +324,8 @@ struct NativeChart: View {
             if tool == nil {
                 guard editable,let item = env.drawings.first(where:{
                     $0.id == env.selectedDrawingID && !$0.isLocked && $0.hidden != true
-                }),item.anchors.indices.contains(where:{ i in
-                    (!item.type.free || i == 0 || i == item.anchors.count-1) && distance(f.point(item.anchors[i]),p) < 24
+                }),item.handles(in:f).enumerated().contains(where:{ i,handle in
+                    (!item.type.free || i == 0 || i == item.anchors.count-1) && distance(handle,p) < 26
                 }) else { return false }
             }
             _ = handle(.start(p),f)
@@ -324,8 +344,9 @@ struct NativeChart: View {
                 return false
             }
             if let tool {
-                if wickSnap,snapSource,draft.isEmpty,let pair = f.candleRange(at:p,tool:tool,tf:env.timeframe) {
-                    let object = make(tool,pair)
+                if wickSnap,snapSource,draft.isEmpty,let pair = f.candleRange(at:p,tool:tool,tf:env.timeframe,full:fullCandle) {
+                    var object = make(tool,pair)
+                    object.candleInterval = env.timeframe
                     env.editDrawings { $0.append(object) }
                     env.selectDrawing(object)
                 } else if !tool.free { place(tool,p,f) }
@@ -355,9 +376,10 @@ struct NativeChart: View {
             if editable, let selected = env.drawings.first(where:{
                 $0.id == env.selectedDrawingID && $0.hidden != true && !$0.isLocked && $0.symbolID == env.selectedSymbol.id
             }) {
-                var closest = 24.0
+                let handles = selected.handles(in:f)
+                var closest = 26.0
                 for i in selected.anchors.indices where !selected.type.free || i == 0 || i == selected.anchors.count-1 {
-                    let d = distance(f.point(selected.anchors[i]),p)
+                    let d = distance(handles[i],p)
                     if d < closest { moving = i; closest = d }
                 }
                 if moving != nil { original = selected; return false }
@@ -384,8 +406,19 @@ struct NativeChart: View {
                     if !tool.free { drawingStroke = false }
                 }
             } else if var item = original {
+                if hypot(p.x-touch.x,p.y-touch.y) < 0.5 { working = nil; return false }
+                item.releaseCandle(in:f)
                 if let moving {
-                    item.anchors[moving] = f.anchor(p,magnet:magnet)
+                    let next = f.anchor(p,magnet:magnet)
+                    guard item.setHandle(moving,to:next,tick:pow(10.0,-Double(precision))) else {
+                        if end,let valid = working {
+                            env.editDrawings { items in
+                                if let i = items.firstIndex(where:{ $0.id == valid.id && !$0.isLocked }) { items[i] = valid }
+                            }
+                        }
+                        return false
+                    }
+                    if item.isPosition && moving != 0 { item.anchors[moving == 1 ? 2:1].time = next.time }
                 } else {
                     item.anchors = item.translated(dx:p.x-touch.x,dy:p.y-touch.y,frame:f)
                 }
@@ -445,7 +478,7 @@ private struct PriceLayer: View, Equatable {
         let x = a.f, y = b.f
         return x.origin == y.origin && x.dx == y.dx && x.bottom == y.bottom &&
             x.width == y.width && x.height == y.height && x.low == y.low && x.span == y.span &&
-            x.scale == y.scale && a.up == b.up && a.down == b.down && a.type == b.type &&
+            x.scale == y.scale && x.axisPrecision == y.axisPrecision && x.light == y.light && a.up == b.up && a.down == b.down && a.type == b.type &&
             a.precision == b.precision && sameBuffer(x.data,y.data) &&
             sameBuffer(a.outputs,b.outputs) && sameBuffer(a.findings,b.findings)
     }
@@ -486,15 +519,13 @@ private struct PriceLayer: View, Equatable {
         guard let first = f.rows.first, let last = f.rows.last else { return }
         let green = Color(hex:up), red = Color(hex:down)
         let grid = Color.secondary.opacity(0.16)
+        if lensX == nil && f.axisPrecision == nil { ChartLabels.gridNotes(g,f,precision:precision,occupied:[]) }
         let divisions = max(1,Int(f.bottom/58))
         for i in 0...divisions {
             let y = max(8,min(f.bottom-8,f.bottom * Double(i)/Double(divisions)))
             g.line(CGPoint(x:0,y:y), CGPoint(x:f.width,y:y), grid)
-            let p = f.price(y)
-            let label = f.scale == "Percent" && f.base != 0 ? PriceFormatter.signedPercent((p/f.base-1)*100) : PriceFormatter.format(p,precision:precision)
-            if f.bottom > 32 { g.note(label,x:f.width+4,y:y,color:.primary.opacity(0.8)) }
         }
-        let maxVolume = f.rows.reduce(0.0) { max($0,$1.volume) }
+        let maxVolume = f.volumeScale ?? f.rows.reduce(0.0) { max($0,$1.volume) }
         var plot = g
         plot.clip(to:Path(CGRect(x:0,y:0,width:f.width,height:f.bottom)))
         var rising = Path(), falling = Path(), positive = Path(), negative = Path()
@@ -504,7 +535,7 @@ private struct PriceLayer: View, Equatable {
             let c = f.rows[i], x = f.x(i), y = f.y(c.close), o = f.y(c.open)
             let color = c.isBullish ? green : red
             let ratio = maxVolume > 0 ? c.volume/maxVolume : 0
-            let w = max(0.6, f.dx * (type == .volume ? 0.2 + 0.78 * sqrt(ratio) : 0.72))
+            let w = f.candleWidth(c)
             let rect = CGRect(x:x-w/2,y:min(y,o),width:w,height:max(0.8,abs(y-o)))
             let end = CGPoint(x:x,y:y)
             let high = CGPoint(x:x,y:f.y(c.high)), low = CGPoint(x:x,y:f.y(c.low))
@@ -604,6 +635,7 @@ private struct PriceLayer: View, Equatable {
             let limit = max(4,Int(f.width/6.5))
             g.note(names.count > limit ? String(names.prefix(limit-1))+"…":names,x:6,y:f.bottom+7,color:.primary)
         }
+        guard lensX == nil else { return }
         g.note(first.timestamp.formatted(date:.abbreviated,time:.shortened),x:4,y:f.height+11)
         if f.width > 294 { g.note(last.timestamp.formatted(date:.abbreviated,time:.shortened),x:f.width,y:f.height+11,anchor:.trailing) }
     }

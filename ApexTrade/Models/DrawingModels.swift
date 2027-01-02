@@ -112,6 +112,10 @@ struct DrawingObject: Identifiable, Codable, Hashable, Sendable {
     var inkStyle: InkStyle?
     var targetPrice: Double?
     var stopLossPrice: Double?
+    // Optional metadata preserves the exact anchors of drawings saved before build 10.
+    var candleInterval: Timeframe?
+    var lockedRewardPerRisk: Double?
+    var keepTarget: Bool?
 }
 
 enum MultiChartLayoutMode: String, Codable, CaseIterable, Identifiable, Sendable {

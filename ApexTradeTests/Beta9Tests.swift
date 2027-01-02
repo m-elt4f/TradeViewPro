@@ -39,7 +39,7 @@ final class Beta9Tests:XCTestCase {
         let rows = bars(.m15)
         var frame = ChartFrame(rows,Viewport(),CGSize(width:440,height:600),"Log",oscillator:true)
         let c = rows[78],p = CGPoint(x:frame.x(78),y:frame.y(rows[78].high))
-        let pair = try XCTUnwrap(frame.candleRange(at:p,tool:.datePrice,tf:.m15))
+        let pair = try XCTUnwrap(frame.candleRange(at:p,tool:.datePrice,tf:.m15,full:true))
         XCTAssertEqual(pair.map(\.price),[c.low,c.high])
         XCTAssertEqual(pair[0].time,c.timestamp.timeIntervalSince1970)
         XCTAssertEqual(pair[1].time-pair[0].time,900)

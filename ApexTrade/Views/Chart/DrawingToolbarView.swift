@@ -26,6 +26,7 @@ struct QuickDrawingBar: View {
     @Environment(AppEnvironment.self) private var env
     @AppStorage("drawing.favorites") var favorites = "Trend Line|Horizontal Line|Rectangle"
     @AppStorage("drawing.snap") var magnet = false
+    @State private var ratioItem:DrawingObject?
     @State private var sizing:DrawingObject?
     let edit: () -> Void
 
@@ -34,6 +35,10 @@ struct QuickDrawingBar: View {
             HStack(spacing:0) {
                 if let id = env.selectedDrawingID, let item = env.drawings.first(where:{ $0.id == id }) {
                     if [.longPosition,.shortPosition].contains(item.type) {
+                        Button { ratioItem = item } label: {
+                            Text(item.lockedRewardPerRisk == nil ? "R:R":"R:R 🔒").font(.subheadline.weight(.semibold))
+                        }.accessibilityLabel("Risk and reward ratio").accessibilityIdentifier("drawing.ratio")
+                            .disabled(item.isLocked)
                         Button("Demo risk",systemImage:"percent") { sizing = item }.accessibilityIdentifier("drawing.risk")
                     }
                     Button("Edit",systemImage:"slider.horizontal.3",action:edit)
@@ -75,12 +80,13 @@ struct QuickDrawingBar: View {
                     .foregroundStyle(magnet ? Color.orange : Color.secondary)
                 Button("Undo",systemImage:"arrow.uturn.backward") { env.historyStep(redo:false) }.disabled(env.undoStack.isEmpty)
                 Button("Redo",systemImage:"arrow.uturn.forward") { env.historyStep(redo:true) }.disabled(env.redoStack.isEmpty)
-            }.sheet(item:$sizing) { RiskPlanView(item:$0) }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(.body.weight(.medium)).padding(.horizontal,6)
+            }.sheet(item:$ratioItem) { PositionRatioSheet(item:$0) }.sheet(item:$sizing) { RiskPlanView(item:$0) }.labelStyle(.iconOnly).buttonStyle(QuickToolStyle()).font(.body.weight(.medium)).padding(.horizontal,6)
         }.liquidGlassPill()
     }
 }
 
 struct DrawingToolbarView: View {
+    @AppStorage("drawing.fullCandle") private var full = false
     @AppStorage("drawing.wicks") private var wicks = true
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
@@ -134,7 +140,14 @@ struct DrawingToolbarView: View {
                     @Bindable var model = env
                     Toggle("Snap to OHLC",isOn:$magnet)
                     Toggle("One-tap candle range",isOn:$wicks)
-                    Text("Tap a wick or body with a range tool for the complete high and low. Drag for a manual range.").font(.caption)
+                    if wicks {
+                        Picker("Candle bounds",selection:$full) {
+                            Text("Body").tag(false)
+                            Text("Full Candle").tag(true)
+                        }.pickerStyle(.segmented)
+                        Text(full ? "Tap to measure high to low, including wicks. Drag for a manual range.":"Tap to measure the open and close. Drag for a manual range.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     TextField("Annotation",text:$model.penText)
                     Picker("Ink",selection:$model.penColor) {
                         ForEach(["#38BDF8","#10B981","#F43F5E","#FBBF24","#C084FC"],id:\.self) { value in

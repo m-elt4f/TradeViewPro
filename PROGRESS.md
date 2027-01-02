@@ -2,6 +2,8 @@
 
 ## Beta 10
 
+Implemented Body and Full Candle modes using real interval anchors and chart-space handle projection. Added shared TP/SL geometry, axis collision slots and a per-drawing ratio editor with optional lock. Pending unit/UI checks, responses and benchmark comparison.
+
 Baseline uses released code, 96 anchors, four EMA overlays and 20 viewport steps. Running the full existing workflow with one additional benchmark.
 
 ## Beta 9
