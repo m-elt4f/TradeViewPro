@@ -5,8 +5,8 @@ enum LiquidGlassTheme {
     // MARK: - Brand & Semantic Colors
     static let accent = Color(hex: "#5ED9F2")
     static let accentSecondary = Color(hex: "#818CF8")
-    static let bullish = Color(hex: "#38DBAA")
-    static let bearish = Color(hex: "#FF6479")
+    static let bullish = Color(uiColor:UIColor { $0.userInterfaceStyle == .light ? UIColor(red:0.0,green:0.43,blue:0.28,alpha:1):UIColor(red:0.22,green:0.86,blue:0.67,alpha:1) })
+    static let bearish = Color(uiColor:UIColor { $0.userInterfaceStyle == .light ? UIColor(red:0.76,green:0.09,blue:0.2,alpha:1):UIColor(red:1,green:0.39,blue:0.47,alpha:1) })
     static let warning = Color(hex: "#F59E0B")
     static let neutral = Color.secondary
 

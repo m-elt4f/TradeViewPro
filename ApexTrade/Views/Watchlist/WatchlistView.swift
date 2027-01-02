@@ -133,7 +133,7 @@ private struct WatchLine: View {
                         Text(sym.ticker).font(.headline)
                         if let q = quote {
                             Text(q.freshness == .realTime ? q.timestamp.formatted(date:.omitted,time:.shortened) : q.freshness.badgeText)
-                                .font(.system(size: 8, weight: .bold))
+                                .font(.caption2.bold())
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
                                 .background((q.freshness == .realTime ? LiquidGlassTheme.bullish : LiquidGlassTheme.warning).opacity(0.2), in: Capsule())
@@ -145,7 +145,7 @@ private struct WatchLine: View {
                         .foregroundStyle(.secondary)
                     if let q = quote, !sym.sampled, !sym.daily, q.high > 0 {
                         Text("H \(PriceFormatter.format(q.high, precision: sym.pricePrecision))  L \(PriceFormatter.format(q.low, precision: sym.pricePrecision))  Vol \(PriceFormatter.compactVolume(q.volume))")
-                            .font(.system(size: 10).monospacedDigit())
+                            .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }

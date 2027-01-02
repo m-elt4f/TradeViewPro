@@ -37,6 +37,7 @@ struct ChartFrame {
     let low, span, base: Double
     let scale: String
     var labels = ChartLabels()
+    var light = false
     var analysis = StudyCache()
     var synthetic = false
 
@@ -120,6 +121,7 @@ extension GraphicsContext {
 
 struct NativeChart: View {
     @Environment(AppEnvironment.self) var env
+    @Environment(\.colorScheme) private var appearance
     let data: [Candle]
     let outputs: [IndicatorOutput]
     let type: ChartType
@@ -155,8 +157,8 @@ struct NativeChart: View {
                 prices
                     .equatable()
                 Canvas { context, _ in
-                guard !frame.rows.isEmpty else { return }
                 var frame = frame
+                guard !frame.rows.isEmpty else { return }
                 frame.labels = ChartLabels()
                 var pending: DrawingObject?
                 var dot: CGPoint?
@@ -238,6 +240,7 @@ struct NativeChart: View {
 
     private func chartFrame(_ size: CGSize) -> ChartFrame {
         var frame = ChartFrame(data,view,size,scale,oscillator:outputs.contains { !$0.isOverlay },levels:levels)
+        frame.light = appearance == .light
         frame.analysis = analysis
         frame.synthetic = [.heikinAshi,.renko,.range,.kagi,.pointFigure].contains(type)
         return frame
@@ -468,13 +471,13 @@ private struct PriceLayer: View, Equatable {
         guard let first = f.rows.first, let last = f.rows.last else { return }
         let green = Color(hex:up), red = Color(hex:down)
         let grid = Color.secondary.opacity(0.16)
-        let divisions = max(2,Int(f.bottom/62))
+        let divisions = max(1,Int(f.bottom/58))
         for i in 0...divisions {
             let y = max(8,min(f.bottom-8,f.bottom * Double(i)/Double(divisions)))
             g.line(CGPoint(x:0,y:y), CGPoint(x:f.width,y:y), grid)
             let p = f.price(y)
             let label = f.scale == "Percent" && f.base != 0 ? PriceFormatter.signedPercent((p/f.base-1)*100) : PriceFormatter.format(p,precision:precision)
-            g.note(label,x:f.width+4,y:y)
+            if f.bottom > 32 { g.note(label,x:f.width+4,y:y,color:.primary.opacity(0.8)) }
         }
         let maxVolume = f.rows.reduce(0.0) { max($0,$1.volume) }
         var plot = g
@@ -582,7 +585,10 @@ private struct PriceLayer: View, Equatable {
             }
         }
         let names = outputs.filter { !$0.isOverlay }.map(\.label).joined(separator:" · ")
-        if !names.isEmpty { g.note(names,x:6,y:f.bottom+7) }
+        if !names.isEmpty && f.height-f.bottom > 16 {
+            let limit = max(4,Int(f.width/6.5))
+            g.note(names.count > limit ? String(names.prefix(limit-1))+"…":names,x:6,y:f.bottom+7,color:.primary)
+        }
         g.note(first.timestamp.formatted(date:.abbreviated,time:.shortened),x:4,y:f.height+11)
         if f.width > 294 { g.note(last.timestamp.formatted(date:.abbreviated,time:.shortened),x:f.width,y:f.height+11,anchor:.trailing) }
     }

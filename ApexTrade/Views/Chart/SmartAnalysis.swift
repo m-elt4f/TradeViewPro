@@ -112,6 +112,23 @@ struct SmartAnalysis:View {
                         }
                         Text(current.text).font(.callout).lineSpacing(3).textSelection(.enabled)
                     }
+                    DisclosureGroup("Chart labels") {
+                        ForEach(env.findings) { finding in
+                            Button(finding.title+" · "+Study.price(finding.price)) { pin([finding.price]) }
+                        }
+                        let values = env.indicatorOutputs.flatMap { $0.horizontalLevels }
+                        ForEach(values.indices,id:\.self) { i in
+                            if values.indices.contains(i) {
+                                Button(values[i].label+" · "+Study.price(values[i].price)) { pin([values[i].price]) }
+                            }
+                        }
+                        ForEach(env.drawings.filter { $0.symbolID == symbol.id && $0.hidden != true }) { item in
+                            Button(item.type == .textAnnotation ? item.text:item.type.rawValue) {
+                                env.selectDrawing(item)
+                                dismiss()
+                            }
+                        }
+                    }
                 } else { ProgressView("Checking closed candles") }
             }.deskList().navigationTitle("Smart analysis").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Done") { dismiss() } }

@@ -71,13 +71,23 @@ extension DrawingObject {
     }
 }
 
+private extension Color {
+    var mixOnPaper:Color {
+        var r:CGFloat = 0,g:CGFloat = 0,b:CGFloat = 0,a:CGFloat = 0
+        guard UIColor(self).getRed(&r,green:&g,blue:&b,alpha:&a) else { return self }
+        let k = min(1,0.46/max(0.01,0.21*r+0.72*g+0.07*b))
+        return Color(red:Double(r*k),green:Double(g*k),blue:Double(b*k))
+    }
+}
+
 extension GraphicsContext {
     func paint(_ object: DrawingObject, in f: ChartFrame, selected: Bool) {
         let points = object.anchors.map { f.point($0) }
         guard let a = points.first, points.count >= object.type.requiredAnchorCount else { return }
         let b = points.count >= 2 ? points[1] : a
         let c = points.count >= 3 ? points[2] : b
-        let color = Color(hex:object.colorHex).opacity(object.opacity)
+        let ink = Color(hex:object.colorHex)
+        let color = (f.light ? ink.mixOnPaper:ink).opacity(object.opacity)
         let w = max(1,object.lineWidth)
         let dash = object.inkStyle?.dash ?? []
         func line(_ p: CGPoint,_ q: CGPoint,_ tint: Color,_ width: CGFloat) {

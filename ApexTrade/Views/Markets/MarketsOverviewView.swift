@@ -83,7 +83,7 @@ struct MarketsOverviewView: View {
                                 VStack(spacing: 4) {
                                     MarketIcon(symbol:sym,size:20)
                                     Text(sym.ticker).font(.caption.bold())
-                                    Text(q.sourceLabel).font(.system(size:9)).lineLimit(1).minimumScaleFactor(0.65)
+                                    Text(q.sourceLabel).font(.caption2).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
                                     Text(q.previousClose > 0 ? PriceFormatter.signedPercent(q.changePercent):"—")
                                         .font(.caption2.monospacedDigit().weight(.semibold))
                                 }

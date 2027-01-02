@@ -90,7 +90,7 @@ final class NavigationTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-drawing.favorites","Date and Price Range|Trend Line"]
+        app.launchArguments = ["-drawing.favorites","Date and Price Range|Trend Line","-drawing.wicks","NO"]
         app.launchAuthorized()
         _ = app.staticTexts["LIVE"].waitForExistence(timeout:8)
         app.more("Drawing favorites")
@@ -359,6 +359,58 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Indicators"].waitForExistence(timeout:10))
         app.buttons["Done"].firstMatch.tap()
         select("1h")
+    }
+
+    @MainActor func testWorkspacePracticeAndSmart() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-drawing.favorites","Long Position|Fib Retracement","-patterns","YES"]
+        app.launchAuthorized()
+        _ = app.staticTexts["LIVE"].firstMatch.waitForExistence(timeout:10)
+        app.buttons["chart.smart"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Smart analysis"].waitForExistence(timeout:12))
+        let level = app.buttons["smart.level.0"].firstMatch
+        _ = level.waitForExistence(timeout:6)
+        capture("Analysis")
+        app.buttons["Compare"].firstMatch.tap()
+        _ = app.buttons["Open 1h chart"].firstMatch.waitForExistence(timeout:18)
+        capture("Intervals")
+        app.buttons["Done"].firstMatch.tap()
+        app.openMore()
+        let replay = app.buttons["Replay practice"].firstMatch
+        XCTAssertTrue(replay.waitForExistence(timeout:10))
+        if !replay.isEnabled { throw XCTSkip("History unavailable") }
+        replay.tap()
+        let next = app.buttons["practice.next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout:12))
+        let value = app.staticTexts["practice.progress"].firstMatch
+        let prior = value.label
+        next.tap()
+        XCTAssertNotEqual(value.label,prior)
+        capture("Practice")
+        app.buttons["Ledger"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Practice ledger"].waitForExistence(timeout:12))
+        capture("Ledger")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["End"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["chart.more"].firstMatch.waitForExistence(timeout:12))
+        app.more("Drawing favorites")
+        let long = app.buttons["quick.Long Position"].firstMatch
+        XCTAssertTrue(long.waitForExistence(timeout:12))
+        long.tap()
+        let plot = app.descendants(matching:.any)["chart.plot"].firstMatch
+        for p in [CGVector(dx:0.22,dy:0.32),CGVector(dx:0.50,dy:0.44),CGVector(dx:0.57,dy:0.12)] {
+            plot.coordinate(withNormalizedOffset:p).tap()
+        }
+        let risk = app.buttons["drawing.risk"].firstMatch
+        XCTAssertTrue(risk.waitForExistence(timeout:10))
+        app.buttons["Duplicate"].firstMatch.tap()
+        capture("Dense")
+        risk.tap()
+        XCTAssertTrue(app.navigationBars["Demo risk"].waitForExistence(timeout:10))
+        capture("Sizing")
+        app.buttons["Done"].firstMatch.tap()
     }
 
     @MainActor private func capture(_ name: String) {

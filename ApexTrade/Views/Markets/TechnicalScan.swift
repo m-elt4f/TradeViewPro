@@ -46,7 +46,7 @@ struct TechnicalScan: View {
                         Button("Scan \(env.timeframe.rawValue)") { scan() }
                     } else { Text("Check your filter").foregroundStyle(.orange) }
                 } else { Button("Stop scan") { job?.cancel() } }
-                Text(status).font(.caption)
+                if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
             }
             ForEach(matching) { sym in
                 Button { onSelect(sym) } label: {
